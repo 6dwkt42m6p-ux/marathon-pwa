@@ -7,7 +7,7 @@
     {"python": "streams.data_quality_score", "ts": "src/lib/analytics.ts#dataQualityScore", "guard": "fixture", "note": "T-171 Stream-Fixtures"},
     {"python": "streams.durability_signals", "ts": "src/lib/durability.ts#durabilitySignals", "guard": "fixture", "note": "T-171 Stream-Fixtures"},
     {"python": "streams.session_execution_quality", "ts": "src/lib/analytics.ts#sessionExecutionQuality", "guard": "fixture", "note": "T-171 Stream-Fixtures"},
-    {"python": "streams.match_blocks_to_plan", "ts": "src/lib/analytics.ts#matchBlocksToPlan", "guard": "fixture", "note": "T-247 Stream-Fixtures; Rundung ueber src/lib/pyRound.ts (Python-round-Semantik, T-292)"},
+    {"python": "streams.match_blocks_to_plan", "ts": "src/lib/analytics.ts#matchBlocksToPlan", "guard": "fixture", "note": "T-247 Stream-Fixtures; Rundung ueber src/lib/pyRound.ts (Python-round-Semantik, T-292); Plan-first-Pfad T-304 (streams_plan_match), PWA-Zwilling ausstehend T-307 (PLAN_FIRST_PENDING_T307) — Fixtures sichern bis dahin nur match_blocks_generic"},
     {"python": "streams.cardiac_drift_pct", "ts": "src/lib/durability.ts#cardiacDriftPct", "guard": "fixture", "note": "indirekt ueber durability_signals (Stream-Fixtures)"},
     {"python": "streams._gap_factor_for_grade", "ts": "src/lib/vdot.ts#gapFactorForGrade", "guard": "fixture", "note": "indirekt ueber durability_signals (Stream-Fixtures)"},
     {"python": "streams.analyze_workout_laps", "ts": "src/lib/vdot.ts#analyzeWorkoutLaps", "guard": "none", "note": ""},
