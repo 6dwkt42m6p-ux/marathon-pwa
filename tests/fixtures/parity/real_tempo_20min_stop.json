@@ -6,21 +6,12 @@
    "strides": [],
    "tempo_blocks": [
     {
-     "avg_hr": 171.3,
-     "avg_pace_sec": 258,
-     "distance_m": 2293,
-     "duration_sec": 590,
-     "pace_deviation": 0.4,
+     "avg_hr": 174.8,
+     "avg_pace_sec": 260,
+     "distance_m": 4662,
+     "duration_sec": 1214,
+     "pace_deviation": 1.2,
      "start_sec": 620,
-     "zone": "T"
-    },
-    {
-     "avg_hr": 178.1,
-     "avg_pace_sec": 261,
-     "distance_m": 2275,
-     "duration_sec": 595,
-     "pace_deviation": 2.3,
-     "start_sec": 1239,
      "zone": "T"
     }
    ],
@@ -124,12 +115,28 @@
    "pace_fade_pct": 2.39
   },
   "match_blocks_generic": {
-   "execution": null,
-   "found_reps": 0,
-   "label": "0×20 min",
-   "matched": false,
+   "execution": {
+    "color": "#2ECC71",
+    "label": "Sauber ausgeführt",
+    "n_reps": 1,
+    "rep_fade_pct": 0.0,
+    "split_cv_pct": 0.0,
+    "time_in_target_pct": 100.0,
+    "verdict": "sauber"
+   },
+   "found_reps": 1,
+   "label": "1×20 min · Ø 4:20 vs. 4:19 Soll (+1 s)",
+   "matched": true,
    "planned_reps": 1,
-   "reps": [],
+   "reps": [
+    {
+     "avg_hr": 174.8,
+     "delta_sec": 1,
+     "distance_m": 4662,
+     "duration_sec": 1214,
+     "pace_sec": 260
+    }
+   ],
    "target_pace_sec": 259,
    "zone": "T"
   },
@@ -180,10 +187,10 @@
   "session_execution_quality": {
    "color": "#2ECC71",
    "label": "Sauber ausgeführt",
-   "n_reps": 2,
-   "rep_fade_pct": 1.2,
+   "n_reps": 1,
+   "rep_fade_pct": 0.0,
    "session_type": "tempo",
-   "split_cv_pct": 0.6,
+   "split_cv_pct": 0.0,
    "time_in_target_pct": 100.0,
    "verdict": "sauber",
    "zone": "T"
