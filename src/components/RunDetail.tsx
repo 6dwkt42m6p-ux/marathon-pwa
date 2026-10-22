@@ -23,6 +23,7 @@ import {
   type PlanMatchResult,
 } from '../lib/strava/planMatch'
 import { pyRound } from '../lib/pyRound'
+import { helpText } from '../lib/glossary'
 import { pushNoteMutations } from '../lib/syncActions'
 import {
   buildSaveNoteMutation, buildDeleteNoteMutation,
@@ -203,6 +204,15 @@ export function showPlanMatch(match: PlanMatchResult | null): match is PlanMatch
   return !!match && (match.source === 'plan' || match.matched)
 }
 
+/** T-307 (Desktop T-311): bei plan-gefundener Einheit (found/partial) ersetzt dieser Satz den Ø-Pace-Hinweis
+ * (der mittelt Aufwaermen und Plan-Anteile, z.B. „passt zur Stride-Einheit“ am MP-Finish-Tag); sonst null. */
+export function planMatchSentence(match: PlanMatchResult | null, planned: WorkoutStrukturDaten, paceFmt: string): string | null {
+  if (!match || match.source !== 'plan' || match.status === 'missed') return null
+  const kindLabel = PLAN_KIND_HEADER_LABELS[planned.kind] ?? `📋 ${planned.kind}`
+  return `Plan-Abgleich: ${kindLabel} (${planMatchHeaderSuffix(match)}) — Ø-Pace ${paceFmt} /km mittelt Aufwärmen ` +
+    'und Plan-Anteile; maßgeblich sind die Segmente der geplanten Einheit.'
+}
+
 const kmFmt = (km: number) => pyRound(km, 1).toFixed(1).replace('.', ',')
 const durFmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')} min`
 const deltaFmt = (d: number | null) => d == null ? '—' : `${d >= 0 ? '+' : '-'}${Math.abs(d)} s`
@@ -246,7 +256,10 @@ export function PlanMatchPanel({ match, planned, totalKm }: { match: PlanMatchRe
 
   return (
     <div style={{ background: 'var(--surface2)', borderRadius: '6px', padding: '8px 10px', fontSize: '12px' }}>
-      <div style={{ fontWeight: 700, marginBottom: '6px' }}>{kindLabel} ({planMatchHeaderSuffix(match)})</div>
+      <div style={{ fontWeight: 700, marginBottom: '6px' }}
+        title={[planned.kind === 'longrun_ff' ? helpText('MP-Finish') : '', helpText('Plan-Abgleich')].filter(Boolean).join('\n')}>
+        {kindLabel} ({planMatchHeaderSuffix(match)})
+      </div>
       {badge ? (
         <div style={{ color: badge.color, fontWeight: 600, marginBottom: '4px' }}>
           🎯 {badge.label} — {match.label}
@@ -447,6 +460,7 @@ export default function RunDetail({
       ? matchBlocksToPlan(classification, plannedStruktur, streams, vdot)
       : null
   const usePlanMatch = showPlanMatch(planMatch)
+  const planSentence = usePlanMatch && plannedStruktur ? planMatchSentence(planMatch, plannedStruktur, act.paceFmt) : null
   const streamKm = streams?.distance?.length ? (streams.distance[streams.distance.length - 1] ?? 0) / 1000 : 0
 
   return (
@@ -662,7 +676,11 @@ export default function RunDetail({
         {act.elevationM > 0 && <span>↑ {act.elevationM} m</span>}
       </div>
 
-      {analysis.hrNote && !analysis.strideDetected && (
+      {planSentence ? (
+        <div style={{ fontSize: '12px', color: 'var(--text-2)', fontStyle: 'italic' }}>
+          💬 {planSentence}
+        </div>
+      ) : analysis.hrNote && !analysis.strideDetected && (
         <div style={{ fontSize: '12px', color: 'var(--text-2)', fontStyle: 'italic' }}>
           💬 {analysis.hrNote}
         </div>

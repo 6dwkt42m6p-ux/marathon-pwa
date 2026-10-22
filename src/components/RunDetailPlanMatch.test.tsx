@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PlanMatchPanel, showPlanMatch, planCheck } from './RunDetail'
+import { PlanMatchPanel, showPlanMatch, planCheck, planMatchSentence } from './RunDetail'
 import { classifyWorkoutStructure, type ActivityStreams, type ActivitySummary } from '../lib/strava'
 import { matchBlocksToPlan } from '../lib/strava/planMatch'
 import { analyzeRun } from '../lib/vdot'
@@ -49,6 +49,7 @@ describe('PlanMatchPanel (T-307)', () => {
     expect(text).not.toContain('⚠️')
     const bar = el.querySelector('[data-testid="plan-segment-bar"]')!
     expect(bar.querySelectorAll('div[title]').length).toBe(1)
+    expect(el.querySelector('div[title^="MP-Finish"]')?.getAttribute('title')).toContain('Plan-Abgleich (Plan-first-Erkennung)')
   })
 
   it('Strides-Tag als Dauerblock: missed mit schnellstem Fenster, Header „nicht gefunden“', () => {
@@ -93,5 +94,17 @@ describe('planCheck mit Plan-Abgleich (T-307, Desktop T-311)', () => {
     const missed = { ...match, status: 'missed' as const }
     expect(planCheck(session, act_, cls, analysis, missed).map(c => c.text).join(' | ')).toMatch(/Strides:/)
     expect(planCheck(session, act_, cls, analysis).map(c => c.text).join(' | ')).toMatch(/Strides:/)
+  })
+})
+
+describe('planMatchSentence (T-307, Desktop T-311)', () => {
+  it('found ersetzt den Ø-Pace-Hinweis, missed nicht', () => {
+    const { planned, match } = load('real_longrun_ff_18km_mp')
+    expect(planMatchSentence(match, planned, '4:51')).toBe(
+      'Plan-Abgleich: 🏁 MP-Finish (1×~9,0 km) — Ø-Pace 4:51 /km mittelt Aufwärmen und Plan-Anteile; ' +
+      'maßgeblich sind die Segmente der geplanten Einheit.')
+    const missed = load('real_tempo_2x10min')
+    expect(planMatchSentence(missed.match, missed.planned, '4:40')).toBeNull()
+    expect(planMatchSentence(null, planned, '4:51')).toBeNull()
   })
 })

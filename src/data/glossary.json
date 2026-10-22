@@ -100,6 +100,10 @@
     "short": "Zielpace fürs Marathon-Renntempo — leicht unter Schwelle, lange am Stück haltbar.",
     "unit": "s/km"
   },
+  "MP-Finish": {
+    "name": "MP-Finish (Fast-Finish-Longrun)",
+    "short": "Langer Lauf, dessen letzter Abschnitt im Marathon-Renntempo (M-Pace) gelaufen wird; Länge und Soll-Pace kommen aus dem Plan."
+  },
   "NP": {
     "name": "Normalized Power (NP)",
     "short": "Geglättete, gewichtete Leistungskennzahl (Rad), die Leistungsspitzen stärker gewichtet als der reine Durchschnitt. Basis für IF und TSS.",
@@ -119,6 +123,10 @@
     "name": "Pace-Fade",
     "short": "Geländebereinigte Pace-Verschlechterung in der 2. Hälfte eines langen Laufs — Proxy für Marathon-Durability (Sub-Ziel-Limiter).",
     "unit": "%"
+  },
+  "Plan-Abgleich": {
+    "name": "Plan-Abgleich (Plan-first-Erkennung)",
+    "short": "Sucht die geplante Struktur (Anzahl, Länge, Soll-Pace) gezielt im Lauf: gefunden, teilweise oder nicht gefunden – mit schnellstem Fenster als Beleg."
   },
   "Plan-Badges": {
     "name": "Plan-Badges",
