@@ -19,7 +19,8 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 
 import { classifyWorkoutStructure, detectStrides, type ActivityStreams } from './strava'
-import { sessionExecutionQuality, dataQualityScore, matchBlocksToPlan } from './analytics'
+import { sessionExecutionQuality, dataQualityScore, matchBlocksGeneric } from './analytics'
+import { matchBlocksToPlan } from './strava/planMatch'
 import type { WorkoutStrukturDaten } from './plan'
 import { durabilitySignals } from './durability'
 import { analyzeRun } from './vdot'
@@ -217,8 +218,20 @@ describe('T-171 Parity-Gate: TS-Ports gegen Python-Referenz', () => {
         streams.heartrate.length ? streams.heartrate : undefined, vdot,
         streams.distance as number[] | undefined,
       )
-      const diffs = compare(normalise(matchBlocksToPlan(cls, planned, streams)),
+      // T-307: Plan-first-Fassade mit VDOT wie in der App (Python streams_plan_match = Referenz).
+      const diffs = compare(normalise(matchBlocksToPlan(cls, planned, streams, vdot)),
                             fx.expected.match_blocks_to_plan, 'match_blocks_to_plan')
+      expect(diffs, diffs.join('\n  ')).toEqual([])
+    })
+
+    it(`${fx.name}: matchBlocksGeneric`, () => {
+      const cls = classifyWorkoutStructure(
+        streams.time as number[], streams.velocity_smooth as number[],
+        streams.heartrate.length ? streams.heartrate : undefined, vdot,
+        streams.distance as number[] | undefined,
+      )
+      const diffs = compare(normalise(matchBlocksGeneric(cls, planned, streams)),
+                            fx.expected.match_blocks_generic, 'match_blocks_generic')
       expect(diffs, diffs.join('\n  ')).toEqual([])
     })
   }

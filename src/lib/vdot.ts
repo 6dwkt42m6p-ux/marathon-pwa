@@ -19,7 +19,8 @@ export const ZONES = {
 
 export type ZoneKey = keyof typeof ZONES
 
-function vo2AtVelocity(v: number): number {
+// T-307: exportiert fuer strava/planMatch (VDOT aus Soll-Pace invertiert, Python _vo2_at_velocity).
+export function vo2AtVelocity(v: number): number {
   return -4.60 + 0.182258 * v + 0.000104 * v * v
 }
 

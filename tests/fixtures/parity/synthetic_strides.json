@@ -144,12 +144,176 @@
    "gap_adjusted": true,
    "pace_fade_pct": 5.91
   },
-  "match_blocks_to_plan": null,
+  "match_blocks_generic": {
+   "execution": null,
+   "found_reps": 0,
+   "label": "0×~0,1 km",
+   "matched": false,
+   "planned_reps": 6,
+   "reps": [],
+   "target_pace_sec": 229,
+   "zone": "R"
+  },
+  "match_blocks_to_plan": {
+   "execution": {
+    "color": "#2ECC71",
+    "label": "Sauber ausgeführt",
+    "n_reps": 6,
+    "rep_fade_pct": 0.0,
+    "split_cv_pct": 0.0,
+    "time_in_target_pct": 100.0,
+    "verdict": "sauber"
+   },
+   "fastest_pace_sec": 179,
+   "found_reps": 6,
+   "label": "6×~0,1 km · Ø 2:59 vs. 3:49 Soll (-50 s)",
+   "matched": true,
+   "planned_reps": 6,
+   "reps": [
+    {
+     "avg_hr": 165.0,
+     "delta_sec": -50,
+     "distance_m": 101,
+     "duration_sec": 18,
+     "pace_sec": 179
+    },
+    {
+     "avg_hr": 165.0,
+     "delta_sec": -50,
+     "distance_m": 101,
+     "duration_sec": 18,
+     "pace_sec": 179
+    },
+    {
+     "avg_hr": 165.0,
+     "delta_sec": -50,
+     "distance_m": 101,
+     "duration_sec": 18,
+     "pace_sec": 179
+    },
+    {
+     "avg_hr": 165.0,
+     "delta_sec": -50,
+     "distance_m": 101,
+     "duration_sec": 18,
+     "pace_sec": 179
+    },
+    {
+     "avg_hr": 165.0,
+     "delta_sec": -50,
+     "distance_m": 101,
+     "duration_sec": 18,
+     "pace_sec": 179
+    },
+    {
+     "avg_hr": 165.0,
+     "delta_sec": -50,
+     "distance_m": 101,
+     "duration_sec": 18,
+     "pace_sec": 179
+    }
+   ],
+   "segments": [
+    {
+     "avg_hr": 165.0,
+     "delta_sec": -50,
+     "distance_m": 101,
+     "duration_sec": 18,
+     "elapsed_sec": 18,
+     "end_km": 1.06,
+     "end_sec": 315.0,
+     "found": true,
+     "pace_sec": 179,
+     "start_km": 0.96,
+     "start_sec": 297.0
+    },
+    {
+     "avg_hr": 165.0,
+     "delta_sec": -50,
+     "distance_m": 101,
+     "duration_sec": 18,
+     "elapsed_sec": 18,
+     "end_km": 1.49,
+     "end_sec": 435.0,
+     "found": true,
+     "pace_sec": 179,
+     "start_km": 1.39,
+     "start_sec": 417.0
+    },
+    {
+     "avg_hr": 165.0,
+     "delta_sec": -50,
+     "distance_m": 101,
+     "duration_sec": 18,
+     "elapsed_sec": 18,
+     "end_km": 1.92,
+     "end_sec": 555.0,
+     "found": true,
+     "pace_sec": 179,
+     "start_km": 1.81,
+     "start_sec": 537.0
+    },
+    {
+     "avg_hr": 165.0,
+     "delta_sec": -50,
+     "distance_m": 101,
+     "duration_sec": 18,
+     "elapsed_sec": 18,
+     "end_km": 2.34,
+     "end_sec": 675.0,
+     "found": true,
+     "pace_sec": 179,
+     "start_km": 2.24,
+     "start_sec": 657.0
+    },
+    {
+     "avg_hr": 165.0,
+     "delta_sec": -50,
+     "distance_m": 101,
+     "duration_sec": 18,
+     "elapsed_sec": 18,
+     "end_km": 2.77,
+     "end_sec": 795.0,
+     "found": true,
+     "pace_sec": 179,
+     "start_km": 2.67,
+     "start_sec": 777.0
+    },
+    {
+     "avg_hr": 165.0,
+     "delta_sec": -50,
+     "distance_m": 101,
+     "duration_sec": 18,
+     "elapsed_sec": 18,
+     "end_km": 3.2,
+     "end_sec": 915.0,
+     "found": true,
+     "pace_sec": 179,
+     "start_km": 3.1,
+     "start_sec": 897.0
+    }
+   ],
+   "source": "plan",
+   "status": "found",
+   "target_pace_sec": 229,
+   "zone": "R"
+  },
   "session_execution_quality": null
  },
  "input": {
   "avg_pace_sec": 298.5,
   "distance_km": 6.02,
+  "planned": {
+   "cd_km": 0.5,
+   "kind": "strides",
+   "rep_m": 100,
+   "rep_sec": null,
+   "reps": 6,
+   "rest_sec": 60,
+   "target_pace_sec": 229,
+   "wu_km": 1.0,
+   "zone": "R"
+  },
   "streams": {
    "altitude": [
     100.0,

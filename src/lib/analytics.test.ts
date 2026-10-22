@@ -17,7 +17,7 @@ import {
   executionQuality,
   sessionExecutionQuality,
   dataQualityScore,
-  matchBlocksToPlan,
+  matchBlocksGeneric,
   intensityBounds,
   LTHR_EASY_FRAC,
   LTHR_QUALITY_FRAC,
@@ -68,7 +68,7 @@ describe('sessionExecutionQuality', () => {
   })
 })
 
-// ── T-247: matchBlocksToPlan ──────────────────────────────────────────────────
+// ── T-247: matchBlocksGeneric ──────────────────────────────────────────────────
 // Golden-Faelle aus denselben Parity-Fixtures wie parity.test.ts (tests/fixtures/parity/,
 // Python-Referenz streams.match_blocks_to_plan) — kein handgetipptes Streams-Fixture, damit
 // die Erwartungswerte aus der Desktop-Referenz kommen statt geraten zu sein.
@@ -79,7 +79,7 @@ function loadFixture(name: string): { streams: ActivityStreams; vdot: number } {
   return { streams: raw.input.streams, vdot: raw.input.vdot }
 }
 
-describe('matchBlocksToPlan', () => {
+describe('matchBlocksGeneric', () => {
   it('Review-Fall (4x1000m @ I-Pace, real 4:11/4:18/4:19/4:25) → verfehlt, alle delta_sec > 0', () => {
     // Regressionsschutz T-247: gegen die vom Klassifikator geratene T-Pace sah dieselbe
     // Aktivitaet nach "leicht abgebaut" aus (siehe sessionExecutionQuality-Fixture-Wert),
@@ -91,7 +91,7 @@ describe('matchBlocksToPlan', () => {
       kind: 'intervals', reps: 4, rep_m: 1000, rep_sec: null,
       target_pace_sec: iPace, zone: 'I', rest_sec: 90, wu_km: 3.0, cd_km: 2.0,
     }
-    const match = matchBlocksToPlan(cls, planned, streams)
+    const match = matchBlocksGeneric(cls, planned, streams)
     expect(match).not.toBeNull()
     expect(match!.foundReps).toBe(4)
     expect(match!.plannedReps).toBe(4)
@@ -110,7 +110,7 @@ describe('matchBlocksToPlan', () => {
       kind: 'tempo', reps: 2, rep_m: null, rep_sec: 600,
       target_pace_sec: tPace, zone: 'T', rest_sec: 180, wu_km: 2.0, cd_km: 2.0,
     }
-    const match = matchBlocksToPlan(cls, planned, null)
+    const match = matchBlocksGeneric(cls, planned, null)
     expect(match).not.toBeNull()
     expect(match!.foundReps).toBe(2)
     expect(match!.plannedReps).toBe(2)
@@ -120,14 +120,14 @@ describe('matchBlocksToPlan', () => {
   it('planned=null → null', () => {
     const { streams, vdot } = loadFixture('real_intervals_4x1000_plan.json')
     const cls = classifyWorkoutStructure(streams.time, streams.velocity_smooth, streams.heartrate, vdot, streams.distance)
-    expect(matchBlocksToPlan(cls, null, streams)).toBeNull()
+    expect(matchBlocksGeneric(cls, null, streams)).toBeNull()
   })
 
   it('planned ohne reps/rep_m/rep_sec → null', () => {
     const { streams, vdot } = loadFixture('real_intervals_4x1000_plan.json')
     const cls = classifyWorkoutStructure(streams.time, streams.velocity_smooth, streams.heartrate, vdot, streams.distance)
-    expect(matchBlocksToPlan(cls, { kind: 'longrun_ff' } as unknown as WorkoutStrukturDaten, streams)).toBeNull()
-    expect(matchBlocksToPlan(cls, {} as unknown as WorkoutStrukturDaten, streams)).toBeNull()
+    expect(matchBlocksGeneric(cls, { kind: 'longrun_ff' } as unknown as WorkoutStrukturDaten, streams)).toBeNull()
+    expect(matchBlocksGeneric(cls, {} as unknown as WorkoutStrukturDaten, streams)).toBeNull()
   })
 
   // Mutations-Nachweis-Doku (nicht ausfuehrbar als Test, siehe Impl-Notiz): obere Toleranz

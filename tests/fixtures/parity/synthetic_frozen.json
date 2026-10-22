@@ -27,12 +27,60 @@
    "strides": []
   },
   "durability_signals": null,
-  "match_blocks_to_plan": null,
+  "match_blocks_generic": {
+   "execution": null,
+   "found_reps": 0,
+   "label": "0×10 min",
+   "matched": false,
+   "planned_reps": 1,
+   "reps": [],
+   "target_pace_sec": 264,
+   "zone": "T"
+  },
+  "match_blocks_to_plan": {
+   "execution": null,
+   "fastest_pace_sec": 312,
+   "found_reps": 0,
+   "label": "0×10 min · nicht gefunden · schnellstes Fenster 5:12 vs. 4:24 Soll (+48 s)",
+   "matched": false,
+   "planned_reps": 1,
+   "reps": [],
+   "segments": [
+    {
+     "avg_hr": null,
+     "delta_sec": 48,
+     "distance_m": 1920,
+     "duration_sec": 600,
+     "elapsed_sec": 930,
+     "end_km": 2.78,
+     "end_sec": 1197.0,
+     "found": false,
+     "pace_sec": 312,
+     "start_km": 0.86,
+     "start_sec": 267.0
+    }
+   ],
+   "source": "plan",
+   "status": "missed",
+   "target_pace_sec": 264,
+   "zone": "T"
+  },
   "session_execution_quality": null
  },
  "input": {
   "avg_pace_sec": 430.0,
   "distance_km": 2.78,
+  "planned": {
+   "cd_km": 0.0,
+   "kind": "tempo",
+   "rep_m": null,
+   "rep_sec": 600,
+   "reps": 1,
+   "rest_sec": null,
+   "target_pace_sec": 264,
+   "wu_km": 1.0,
+   "zone": "T"
+  },
   "streams": {
    "altitude": [
     100.0,

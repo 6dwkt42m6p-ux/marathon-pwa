@@ -168,7 +168,76 @@
    "gap_adjusted": true,
    "pace_fade_pct": -0.07
   },
-  "match_blocks_to_plan": null,
+  "match_blocks_generic": {
+   "execution": {
+    "color": "#2ECC71",
+    "label": "Sauber ausgeführt",
+    "n_reps": 1,
+    "rep_fade_pct": 0.0,
+    "split_cv_pct": 0.0,
+    "time_in_target_pct": 100.0,
+    "verdict": "sauber"
+   },
+   "found_reps": 1,
+   "label": "1×~5,0 km · Ø 4:04 vs. 4:24 Soll (-20 s)",
+   "matched": true,
+   "planned_reps": 1,
+   "reps": [
+    {
+     "avg_hr": 182.7,
+     "delta_sec": -20,
+     "distance_m": 4999,
+     "duration_sec": 1216,
+     "pace_sec": 244
+    }
+   ],
+   "target_pace_sec": 264,
+   "zone": "T"
+  },
+  "match_blocks_to_plan": {
+   "execution": {
+    "color": "#2ECC71",
+    "label": "Sauber ausgeführt",
+    "n_reps": 1,
+    "rep_fade_pct": 0.0,
+    "split_cv_pct": 0.0,
+    "time_in_target_pct": 100.0,
+    "verdict": "sauber"
+   },
+   "fastest_pace_sec": 244,
+   "found_reps": 1,
+   "label": "1×~5,0 km · Ø 4:04 vs. 4:24 Soll (-20 s)",
+   "matched": true,
+   "planned_reps": 1,
+   "reps": [
+    {
+     "avg_hr": 182.7,
+     "delta_sec": -20,
+     "distance_m": 4964,
+     "duration_sec": 1212,
+     "pace_sec": 244
+    }
+   ],
+   "segments": [
+    {
+     "avg_hr": 182.7,
+     "delta_sec": -20,
+     "distance_m": 4964,
+     "duration_sec": 1212,
+     "elapsed_sec": 1216,
+     "end_km": 6.97,
+     "end_sec": 1834.0,
+     "found": true,
+     "pace_sec": 244,
+     "start_km": 2.01,
+     "start_sec": 618.0
+    }
+   ],
+   "source": "plan",
+   "status": "found",
+   "target_pace_sec": 264,
+   "zone": "T"
+  },
   "session_execution_quality": {
    "color": "#2ECC71",
    "label": "Sauber ausgeführt",
@@ -184,6 +253,17 @@
  "input": {
   "avg_pace_sec": 271.2,
   "distance_km": 8.05,
+  "planned": {
+   "cd_km": 1.0,
+   "kind": "test",
+   "rep_m": 5000,
+   "rep_sec": null,
+   "reps": 1,
+   "rest_sec": null,
+   "target_pace_sec": 264,
+   "wu_km": 2.0,
+   "zone": "T"
+  },
   "streams": {
    "altitude": [
     244.8,
