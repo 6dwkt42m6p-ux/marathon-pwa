@@ -157,6 +157,11 @@ describe('Stride-Gate Zone I (T-308)', () => {
     for (let i = 0; i < 6; i++) segs.push([E_HIGH * 1.16, 12], [EASY, 60])
     expect(synth([...segs, ...wavy(5)], 2).strides).toHaveLength(0)
   })
+  it('1-s-GPS-Spitzen in Zone-T-Wellen sind keine Strides (Fenster MIN_STRIDE_S)', () => {
+    const segs: [number, number][] = [...wavy(5)]
+    for (let i = 0; i < 6; i++) segs.push([E_HIGH * 1.16, 10], [E_HIGH * 1.4, 1], [E_HIGH * 1.16, 10], [EASY, 60])
+    expect(synth([...segs, ...wavy(5)]).strides).toHaveLength(0)
+  })
   it('echte Strides (R) bleiben 6', () => {
     const segs: [number, number][] = [[EASY, 600]]
     for (let i = 0; i < 6; i++) segs.push([v(P['R']), 25], [EASY, 60])
