@@ -3,7 +3,7 @@
 //   muessen hier gespiegelt werden.
 // Einstieg: intensityDistribution, stagnationCheck, vdotAdherenceCheck,
 //   aggregateStrideTrend, injuryRisk/rampZone (T-144), executionQuality,
-//   sessionExecutionQuality, executionBadgeParts (T-148/T-193), matchBlocksToPlan (T-247),
+//   sessionExecutionQuality, executionBadgeParts (T-148/T-193), matchBlocksGeneric (T-247; Fassade strava/planMatch, T-307),
 //   dataQualityScore.
 // Abschnitte: 80/20 · Stagnation · Adherence · Stride-Trend · Injury
 //   · Execution/Data Quality · plan-first Auswertung.
@@ -770,7 +770,7 @@ export function injuryRisk(
 const EXEC_CLEAN_INTARGET = 70, EXEC_CLEAN_FADE = 3, EXEC_CLEAN_CV = 4
 const EXEC_FAIL_INTARGET = 40, EXEC_FAIL_FADE = 8
 const EXEC_TOL_I = 12, EXEC_TOL_T = 20, EXEC_TOL_M = 25
-const EXEC_TOL_BY_ZONE: Record<'I' | 'T' | 'M', number> = { I: EXEC_TOL_I, T: EXEC_TOL_T, M: EXEC_TOL_M }
+export const EXEC_TOL_BY_ZONE: Record<'I' | 'T' | 'M', number> = { I: EXEC_TOL_I, T: EXEC_TOL_T, M: EXEC_TOL_M }
 const ZONE_SPEED_RANK: Record<'I' | 'T' | 'M', number> = { I: 3, T: 2, M: 1 }
 const EXEC_LONGRUN_MIN_KM = 25, EXEC_FF_FASTER_PCT = 4
 const DQ_FROZEN_S = 30, DQ_EARLY_S = 120, DQ_EARLY_BPM = 12, DQ_SPIKE_MS = 8
@@ -903,22 +903,23 @@ export function sessionExecutionQuality(cls: WorkoutClassification | null, vdot:
   return { ...res, sessionType, zone }
 }
 
-// ── T-247: plan-first Auswertung ───────────────────────────────────────────────
-// Faithful port of streams.match_blocks_to_plan. Matched die erkannten Bloecke gegen die
+// ── T-247: plan-first Auswertung (generischer Block-Abgleich) ──────────────────
+// Faithful port of streams_execution.match_blocks_generic (T-304 umbenannt; die Plan-first-Fassade
+// matchBlocksToPlan lebt seit T-307 in strava/planMatch.ts). Matched die erkannten Bloecke gegen die
 // geplante Struktur der Session (T-246 `struktur_daten`) und bewertet sie gegen die
 // tatsaechliche Soll-Pace der Vorgabe statt gegen eine aus der Blockdauer geratene Zone
 // (T-193-Zonenheuristik versagt genau dann, wenn Intervalle zu langsam gelaufen werden).
 // `zone` in WorkoutStrukturDaten deckt auch "R" ab (Strides) -- EXEC_TOL_BY_ZONE kennt nur
 // I/T/M, siehe Python `_EXEC_TOL_FALLBACK_BY_ZONE` (dort begruendet: keine eigene
 // Kalibrierung fuer Strides, faellt auf die engste bestehende Toleranz zurueck).
-const _EXEC_TOL_FALLBACK_BY_ZONE: Partial<Record<'I' | 'T' | 'M' | 'R', number>> = { R: EXEC_TOL_I }
+export const EXEC_TOL_FALLBACK_BY_ZONE: Partial<Record<'I' | 'T' | 'M' | 'R', number>> = { R: EXEC_TOL_I }
 
 export interface MatchedRep {
   distanceM:   number | null
   durationSec: number
   paceSec:     number
   deltaSec:    number | null
-  avgHr?:      number
+  avgHr?:      number | null   // T-307: Plan-Pfad liefert null ohne HF (Python None)
 }
 
 export interface MatchBlocksToPlanResult {
@@ -934,8 +935,8 @@ export interface MatchBlocksToPlanResult {
 
 /** `streams` bleibt ungenutzt -- Signatur-Vertrag mit dem Ticket/Aufrufer (Reserve fuer
  * kuenftige Pausen-Validierung gegen `rest_sec` ueber die rohen Streams zwischen den
- * Bloecken, siehe Docstring von streams.match_blocks_to_plan). */
-export function matchBlocksToPlan(
+ * Bloecken, siehe Docstring von streams_execution.match_blocks_generic). */
+export function matchBlocksGeneric(
   cls: WorkoutClassification | null,
   planned: WorkoutStrukturDaten | null,
   streams: ActivityStreams | null,
@@ -985,7 +986,7 @@ export function matchBlocksToPlan(
     if (paceOk && pace > 0) repPaces.push(pace)
   }
 
-  const tolerance = EXEC_TOL_BY_ZONE[zone as 'I' | 'T' | 'M'] ?? _EXEC_TOL_FALLBACK_BY_ZONE[zone]
+  const tolerance = EXEC_TOL_BY_ZONE[zone as 'I' | 'T' | 'M'] ?? EXEC_TOL_FALLBACK_BY_ZONE[zone]
   let execution: ExecutionQualityResult | null = null
   if (tolerance !== undefined && repPaces.length) {
     execution = executionQuality(repPaces, targetPaceSec, tolerance)

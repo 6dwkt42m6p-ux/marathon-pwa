@@ -1,7 +1,9 @@
 // Inhalt: Detailansicht einer Aktivitaet (Lauf) mit Plan-Abgleich und Notiz.
-// Einstieg: default export RunDetail; planCheck, executionSlot (getestet in RunDetail.test.ts).
-// Abschnitte: Helfer (Pace-Anzeige via vdot.formatPace, T-288) · planCheck/executionSlot · WorkoutBadge · PlanMatchPanel · RunDetail.
-// Regeln: nur UI; Streams/Laps via lib/strava, Analyse via lib/vdot + lib/analytics.
+// Einstieg: default export RunDetail; planCheck, executionSlot, PlanMatchPanel, showPlanMatch (RunDetail.test.ts).
+// Abschnitte: Helfer (Pace-Anzeige via vdot.formatPace, T-288) · planCheck/executionSlot · WorkoutBadge
+//   · PlanMatchPanel + PlanSegmentBar (Plan-first T-307, Desktop-Vorbild T-306) · RunDetail.
+// Regeln: nur UI; Streams/Laps via lib/strava, Analyse via lib/vdot + lib/analytics, Plan-Abgleich via
+//   lib/strava/planMatch (nicht im strava-Index, Zyklus-Gate).
 
 import { useState } from 'react'
 import {
@@ -15,10 +17,12 @@ import {
 import { analyzeRun, analyzeWorkoutLaps, formatPace, type WorkoutLapAnalysis } from '../lib/vdot'
 import { loadNote, saveNote, deleteNote, type ActivityNote } from '../lib/storage'
 import type { WorkoutSession, PlanDeviation, WorkoutStrukturDaten } from '../lib/plan'
+import { sessionExecutionQuality, executionBadgeParts, dataQualityScore } from '../lib/analytics'
 import {
-  sessionExecutionQuality, executionBadgeParts, dataQualityScore,
-  matchBlocksToPlan, type MatchBlocksToPlanResult,
-} from '../lib/analytics'
+  matchBlocksToPlan, planMatchStatusText, planMatchHeaderSuffix, PLAN_KIND_HEADER_LABELS,
+  type PlanMatchResult,
+} from '../lib/strava/planMatch'
+import { pyRound } from '../lib/pyRound'
 import { pushNoteMutations } from '../lib/syncActions'
 import {
   buildSaveNoteMutation, buildDeleteNoteMutation,
@@ -41,8 +45,11 @@ const ZONE_LABELS_SHORT: Record<string, string> = {
 // ever fired against a real synced session: "Speed" has no digit, "Qualität ⭐" has no
 // "tempo"/"marathon-pace" substring. The actual workout text (rep counts, MP/T-Pace markers)
 // lives in `vorgabe`/`struktur` — both checks now read from there instead.
-export function planCheck(planned: WorkoutSession, act: ActivitySummary, classification: WorkoutClassification | null, analysis: ReturnType<typeof analyzeRun>): { icon: string; text: string; color: string }[] {
+export function planCheck(planned: WorkoutSession, act: ActivitySummary, classification: WorkoutClassification | null, analysis: ReturnType<typeof analyzeRun>, planMatch: PlanMatchResult | null = null): { icon: string; text: string; color: string }[] {
   const checks: { icon: string; text: string; color: string }[] = []
+  // T-307 (Desktop T-311): hat der plan-gefuehrte Abgleich die Einheit gefunden, sind die Ø-Pace-/
+  // Generik-Hinweise (Strides-Zaehlung, „Durchschnitt Easy“) ueberholt — das PlanMatchPanel bewertet.
+  const planDecided = !!planMatch && planMatch.source === 'plan' && planMatch.status !== 'missed'
   const plannedKm = typeof planned.distanzKm === 'number' ? planned.distanzKm : parseFloat(String(planned.distanzKm))
 
   if (!isNaN(plannedKm) && plannedKm > 0) {
@@ -55,7 +62,9 @@ export function planCheck(planned: WorkoutSession, act: ActivitySummary, classif
   // Rep count lives in "8×100m"-style markers inside vorgabe or struktur — check both, Desktop
   // phrases some sessions with the marker only in one of the two fields.
   const strideMatch = `${planned.vorgabe} ${planned.struktur}`.match(/(\d+)[×x]100m/)
-  if (strideMatch && classification) {
+  if (planDecided) {
+    // Strides/Tempo bewertet der Plan-Abgleich (PlanMatchPanel)
+  } else if (strideMatch && classification) {
     const targetN = parseInt(strideMatch[1])
     const actualN = classification.strides.length
     if (actualN >= targetN)          checks.push({ icon: '✅', text: `Strides: ${actualN} erkannt (${targetN} geplant)`, color: '#4CAF50' })
@@ -70,7 +79,7 @@ export function planCheck(planned: WorkoutSession, act: ActivitySummary, classif
   // (Qualität ⭐ vs. Qualität ⭐⭐). `vorgabe` MP/T-Pace catches non-"Qualität"-labelled
   // tempo/marathon-pace work (none currently exist, but the ticket's contract allows either).
   const isTempoSession = planned.typ.includes('Qualität') || /\bMP\b|T-Pace/.test(planned.vorgabe)
-  if (isTempoSession) {
+  if (isTempoSession && !planDecided) {
     if (analysis.zoneCode === 'M' || analysis.zoneCode === 'T') {
       checks.push({ icon: '✅', text: `Tempo korrekt — Pace im ${analysis.zoneName}-Bereich`, color: '#4CAF50' })
     } else if (analysis.zoneCode === 'E') {
@@ -188,58 +197,110 @@ function WorkoutBadge({ classification }: { classification: WorkoutClassificatio
   )
 }
 
-// T-247: Header-Label bei erfolgreichem Plan-Match, nach `planned.kind` statt nach der
-// (bei zu langsam gelaufenen Intervallen unzuverlaessigen, T-193) aus der Blockdauer
-// geratenen Zone. Faithful port von app.py `_PLAN_KIND_HEADER_LABELS`; andere `kind`-Werte
-// erreichen `matched=true` in der Praxis nicht (siehe Docstring von
-// streams.match_blocks_to_plan — die Ratio-Pruefung filtert sie strukturell aus), daher
-// nur ein generischer Fallback statt eines vollstaendigen Kind-Labels.
-const PLAN_KIND_HEADER_LABELS: Partial<Record<WorkoutStrukturDaten['kind'], string>> = {
-  intervals: '🔄 Intervall-Einheit',
-  tempo:     '🔥 Tempo',
+/** T-307: Plan-Ergebnis ist primaer, wenn plan-gefuehrt (auch partial/missed) oder generisch gematcht
+ * (Desktop `_cached_plan_match`, T-306). */
+export function showPlanMatch(match: PlanMatchResult | null): match is PlanMatchResult {
+  return !!match && (match.source === 'plan' || match.matched)
 }
 
-// T-247: ersetzt fuer gematchte Schluesseleinheiten die generischen "Tempo-Block n"-Kacheln
-// aus WorkoutBadge -- Execution-Badge aus `match.execution` + Rep-Tabelle aus `match.reps`.
-// Faithful port von app.py `_render_plan_match`.
-function PlanMatchPanel({ match, planned }: { match: MatchBlocksToPlanResult; planned: WorkoutStrukturDaten }) {
+const kmFmt = (km: number) => pyRound(km, 1).toFixed(1).replace('.', ',')
+const durFmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')} min`
+const deltaFmt = (d: number | null) => d == null ? '—' : `${d >= 0 ? '+' : '-'}${Math.abs(d)} s`
+const SEG_FOUND = '#4CAF50', SEG_MISSED = '#FFC107'
+
+/** T-307: Segment-Markierung (Desktop: vrect im Pace-Chart) als CSS-Balken ueber die Laufdistanz. */
+function PlanSegmentBar({ match, totalKm }: { match: PlanMatchResult; totalKm: number }) {
+  const total = Math.max(totalKm, ...match.segments.map(s => s.endKm))
+  if (!(total > 0) || !match.segments.length) return null
+  return (
+    <div data-testid="plan-segment-bar" style={{ margin: '6px 0' }}>
+      <div style={{ position: 'relative', height: '10px', borderRadius: '5px', background: 'var(--surface1)', overflow: 'hidden' }}>
+        {match.segments.map((s, i) => (
+          <div key={i} title={`km ${kmFmt(s.startKm)}–${kmFmt(s.endKm)}`} style={{
+            position: 'absolute', top: 0, bottom: 0,
+            left: `${(s.startKm / total) * 100}%`,
+            width: `${Math.max(((s.endKm - s.startKm) / total) * 100, 0.8)}%`,
+            background: s.found ? SEG_FOUND : SEG_MISSED,
+          }} />
+        ))}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-2)', marginTop: '2px' }}>
+        <span>0 km</span><span>{kmFmt(total)} km</span>
+      </div>
+    </div>
+  )
+}
+
+const TH = { padding: '2px 6px', fontWeight: 600 } as const
+const TD = { padding: '2px 6px' } as const
+
+// T-247/T-307: ersetzt fuer Schluesseleinheiten mit Plan-Vorgabe die generischen Kacheln aus
+// WorkoutBadge -- Header je Art („🏁 MP-Finish (1×~9,0 km)“), Execution-Badge, Status (found:
+// „✅ Plan-Abgleich: n/n gefunden“, partial/missed: Warnung mit schnellstem Fenster), Segment-Balken
+// + Segment-Tabelle (Lage, Pace, Δ Soll, Status). Faithful port von app_ui/workout._render_plan_match.
+export function PlanMatchPanel({ match, planned, totalKm }: { match: PlanMatchResult; planned: WorkoutStrukturDaten; totalKm: number }) {
   const kindLabel = PLAN_KIND_HEADER_LABELS[planned.kind] ?? `📋 ${planned.kind}`
-  const unitPart = match.label.split(' · ')[0]
   const badge = executionBadgeParts(match.execution)
+  const statusText = planMatchStatusText(match, planned)
+  const segments = match.segments ?? []
 
   return (
     <div style={{ background: 'var(--surface2)', borderRadius: '6px', padding: '8px 10px', fontSize: '12px' }}>
-      <div style={{ fontWeight: 700, marginBottom: '6px' }}>{kindLabel} ({unitPart})</div>
+      <div style={{ fontWeight: 700, marginBottom: '6px' }}>{kindLabel} ({planMatchHeaderSuffix(match)})</div>
       {badge ? (
-        <div style={{ color: badge.color, fontWeight: 600, marginBottom: match.reps.length ? '6px' : '0' }}>
+        <div style={{ color: badge.color, fontWeight: 600, marginBottom: '4px' }}>
           🎯 {badge.label} — {match.label}
         </div>
-      ) : (
-        <div style={{ color: 'var(--text-2)', marginBottom: match.reps.length ? '6px' : '0' }}>{match.label}</div>
+      ) : statusText === null && (
+        <div style={{ color: 'var(--text-2)', marginBottom: '4px' }}>{match.label}</div>
       )}
-      {match.reps.length > 0 && (
+      {statusText !== null ? (
+        <div style={{ color: SEG_MISSED, marginBottom: '4px' }}>⚠️ {statusText}</div>
+      ) : match.status === 'found' && (
+        <div style={{ color: 'var(--text-2)', fontSize: '11px', marginBottom: '4px' }}>
+          ✅ Plan-Abgleich: {match.foundReps}/{match.plannedReps} gefunden
+        </div>
+      )}
+      <PlanSegmentBar match={match} totalKm={totalKm} />
+      {segments.length > 0 ? (
         <table style={{ width: '100%', fontSize: '11px', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ color: 'var(--text-2)', textAlign: 'left' }}>
-              <th style={{ padding: '2px 6px 2px 0', fontWeight: 600 }}>#</th>
-              <th style={{ padding: '2px 6px', fontWeight: 600 }}>Distanz</th>
-              <th style={{ padding: '2px 6px', fontWeight: 600 }}>Dauer</th>
-              <th style={{ padding: '2px 6px', fontWeight: 600 }}>Pace</th>
-              <th style={{ padding: '2px 6px', fontWeight: 600 }}>Δ Soll</th>
-              <th style={{ padding: '2px 0 2px 6px', fontWeight: 600 }}>Ø HF</th>
+              <th style={{ ...TH, paddingLeft: 0 }}>#</th><th style={TH}>Lage</th><th style={TH}>Dauer</th>
+              <th style={TH}>Pace</th><th style={TH}>Δ Soll</th><th style={TH}>Ø HF</th><th style={TH}>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {segments.map((sg, i) => (
+              <tr key={i} style={{ color: sg.found ? 'var(--text-1)' : 'var(--text-2)' }}>
+                <td style={{ ...TD, paddingLeft: 0, fontWeight: 700 }}>{i + 1}</td>
+                <td style={TD}>km {kmFmt(sg.startKm)}–{kmFmt(sg.endKm)}</td>
+                <td style={TD}>{durFmt(sg.durationSec)}</td>
+                <td style={TD}>{formatPace(sg.paceSec)} /km</td>
+                <td style={{ ...TD, color: sg.deltaSec > 0 ? '#e53935' : '#4CAF50' }}>{deltaFmt(sg.deltaSec)}</td>
+                <td style={TD}>{sg.avgHr != null ? Math.round(sg.avgHr) : '—'}</td>
+                <td style={TD}>{sg.found ? '✅ gefunden' : '— verfehlt'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : match.reps.length > 0 && (
+        <table style={{ width: '100%', fontSize: '11px', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr style={{ color: 'var(--text-2)', textAlign: 'left' }}>
+              <th style={{ ...TH, paddingLeft: 0 }}>#</th><th style={TH}>Distanz</th><th style={TH}>Dauer</th>
+              <th style={TH}>Pace</th><th style={TH}>Δ Soll</th><th style={TH}>Ø HF</th>
             </tr>
           </thead>
           <tbody>
             {match.reps.map((rep, i) => (
               <tr key={i} style={{ color: 'var(--text-1)' }}>
-                <td style={{ padding: '2px 6px 2px 0', fontWeight: 700 }}>{i + 1}</td>
-                <td style={{ padding: '2px 6px' }}>{rep.distanceM != null ? `${Math.round(rep.distanceM)} m` : '—'}</td>
-                <td style={{ padding: '2px 6px' }}>{formatPace(rep.durationSec)} min</td>
-                <td style={{ padding: '2px 6px' }}>{formatPace(rep.paceSec)} /km</td>
-                <td style={{ padding: '2px 6px', color: rep.deltaSec == null ? undefined : (rep.deltaSec > 0 ? '#e53935' : '#4CAF50') }}>
-                  {rep.deltaSec != null ? `${rep.deltaSec >= 0 ? '+' : '-'}${Math.abs(rep.deltaSec)} s` : '—'}
-                </td>
-                <td style={{ padding: '2px 0 2px 6px' }}>{rep.avgHr != null ? Math.round(rep.avgHr) : '—'}</td>
+                <td style={{ ...TD, paddingLeft: 0, fontWeight: 700 }}>{i + 1}</td>
+                <td style={TD}>{rep.distanceM != null ? `${Math.round(rep.distanceM)} m` : '—'}</td>
+                <td style={TD}>{durFmt(rep.durationSec)}</td>
+                <td style={TD}>{formatPace(rep.paceSec)} /km</td>
+                <td style={{ ...TD, color: rep.deltaSec == null ? undefined : (rep.deltaSec > 0 ? '#e53935' : '#4CAF50') }}>{deltaFmt(rep.deltaSec)}</td>
+                <td style={TD}>{rep.avgHr != null ? Math.round(rep.avgHr) : '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -379,11 +440,14 @@ export default function RunDetail({
   // Plan-Match wird fuer Testlauf-Tage erst gar nicht versucht.
   const testRun = testRuns?.[String(act.id)]
   const plannedStruktur = plannedSession?.struktur_daten ?? null
-  const planMatch: MatchBlocksToPlanResult | null =
+  // T-307: plan-gefuehrte Segmentsuche (strava/planMatch, Zwilling streams_plan_match) — primaer
+  // auch bei partial/missed; generischer Block-Abgleich nur noch als Fallback (matched).
+  const planMatch: PlanMatchResult | null =
     !testRun && classification && plannedStruktur
-      ? matchBlocksToPlan(classification, plannedStruktur, streams)
+      ? matchBlocksToPlan(classification, plannedStruktur, streams, vdot)
       : null
-  const usePlanMatch = !!(planMatch && planMatch.matched)
+  const usePlanMatch = showPlanMatch(planMatch)
+  const streamKm = streams?.distance?.length ? (streams.distance[streams.distance.length - 1] ?? 0) / 1000 : 0
 
   return (
     <>
@@ -477,7 +541,14 @@ export default function RunDetail({
       {classification && !usePlanMatch && <WorkoutBadge classification={classification} />}
 
       {usePlanMatch && planMatch && plannedStruktur && (
-        <PlanMatchPanel match={planMatch} planned={plannedStruktur} />
+        <PlanMatchPanel match={planMatch} planned={plannedStruktur} totalKm={streamKm || act.distanceKm} />
+      )}
+
+      {usePlanMatch && classification && classification.workoutType !== 'easy' && (
+        <details style={{ fontSize: '12px' }}>
+          <summary style={{ cursor: 'pointer', color: 'var(--text-2)' }}>🔎 Generische Erkennung (Zusatzinfo)</summary>
+          <div style={{ marginTop: '6px' }}><WorkoutBadge classification={classification} /></div>
+        </details>
       )}
 
       {!usePlanMatch && (() => {
@@ -570,7 +641,7 @@ export default function RunDetail({
       )}
 
       {plannedSession && (() => {
-        const checks = planCheck(plannedSession, act, classification, analysis)
+        const checks = planCheck(plannedSession, act, classification, analysis, planMatch)
         if (checks.length === 0) return null
         return (
           <div style={{ background: 'var(--surface2)', borderRadius: '6px', padding: '8px 10px', fontSize: '12px' }}>

@@ -114,7 +114,109 @@
    "gap_adjusted": true,
    "pace_fade_pct": -1.14
   },
-  "match_blocks_to_plan": null,
+  "match_blocks_generic": {
+   "execution": null,
+   "found_reps": 0,
+   "label": "0×~0,1 km",
+   "matched": false,
+   "planned_reps": 6,
+   "reps": [],
+   "target_pace_sec": 229,
+   "zone": "R"
+  },
+  "match_blocks_to_plan": {
+   "execution": null,
+   "fastest_pace_sec": 247,
+   "found_reps": 0,
+   "label": "0×~0,1 km · nicht gefunden · schnellstes Fenster 4:07 vs. 3:49 Soll (+18 s)",
+   "matched": false,
+   "planned_reps": 6,
+   "reps": [],
+   "segments": [
+    {
+     "avg_hr": 162.5,
+     "delta_sec": 25,
+     "distance_m": 102,
+     "duration_sec": 26,
+     "elapsed_sec": 26,
+     "end_km": 5.66,
+     "end_sec": 1648.0,
+     "found": false,
+     "pace_sec": 254,
+     "start_km": 5.56,
+     "start_sec": 1622.0
+    },
+    {
+     "avg_hr": 164.9,
+     "delta_sec": 24,
+     "distance_m": 103,
+     "duration_sec": 26,
+     "elapsed_sec": 26,
+     "end_km": 5.87,
+     "end_sec": 1703.0,
+     "found": false,
+     "pace_sec": 253,
+     "start_km": 5.76,
+     "start_sec": 1677.0
+    },
+    {
+     "avg_hr": 165.5,
+     "delta_sec": 24,
+     "distance_m": 103,
+     "duration_sec": 26,
+     "elapsed_sec": 26,
+     "end_km": 6.19,
+     "end_sec": 1786.0,
+     "found": false,
+     "pace_sec": 253,
+     "start_km": 6.09,
+     "start_sec": 1760.0
+    },
+    {
+     "avg_hr": 163.7,
+     "delta_sec": 24,
+     "distance_m": 103,
+     "duration_sec": 26,
+     "elapsed_sec": 26,
+     "end_km": 6.47,
+     "end_sec": 1859.0,
+     "found": false,
+     "pace_sec": 253,
+     "start_km": 6.37,
+     "start_sec": 1833.0
+    },
+    {
+     "avg_hr": 164.8,
+     "delta_sec": 24,
+     "distance_m": 103,
+     "duration_sec": 26,
+     "elapsed_sec": 26,
+     "end_km": 6.79,
+     "end_sec": 1943.0,
+     "found": false,
+     "pace_sec": 253,
+     "start_km": 6.69,
+     "start_sec": 1917.0
+    },
+    {
+     "avg_hr": 166.3,
+     "delta_sec": 24,
+     "distance_m": 103,
+     "duration_sec": 26,
+     "elapsed_sec": 26,
+     "end_km": 7.01,
+     "end_sec": 2002.0,
+     "found": false,
+     "pace_sec": 253,
+     "start_km": 6.91,
+     "start_sec": 1976.0
+    }
+   ],
+   "source": "plan",
+   "status": "missed",
+   "target_pace_sec": 229,
+   "zone": "R"
+  },
   "session_execution_quality": {
    "color": "#2ECC71",
    "label": "Sauber ausgeführt",
@@ -130,6 +232,17 @@
  "input": {
   "avg_pace_sec": 289.4,
   "distance_km": 9.08,
+  "planned": {
+   "cd_km": 0.5,
+   "kind": "strides",
+   "rep_m": 100,
+   "rep_sec": null,
+   "reps": 6,
+   "rest_sec": 45,
+   "target_pace_sec": 229,
+   "wu_km": 11.0,
+   "zone": "R"
+  },
   "streams": {
    "altitude": [
     7.4,

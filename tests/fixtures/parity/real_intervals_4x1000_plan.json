@@ -125,7 +125,7 @@
    "gap_adjusted": true,
    "pace_fade_pct": -2.22
   },
-  "match_blocks_to_plan": {
+  "match_blocks_generic": {
    "execution": {
     "color": "#E74C3C",
     "label": "Ziel verfehlt",
@@ -169,6 +169,110 @@
      "pace_sec": 265
     }
    ],
+   "target_pace_sec": 241,
+   "zone": "I"
+  },
+  "match_blocks_to_plan": {
+   "execution": {
+    "color": "#E74C3C",
+    "label": "Ziel verfehlt",
+    "n_reps": 4,
+    "rep_fade_pct": 6.5,
+    "split_cv_pct": 2.3,
+    "time_in_target_pct": 25.0,
+    "verdict": "verfehlt"
+   },
+   "fastest_pace_sec": 248,
+   "found_reps": 4,
+   "label": "4×~1,0 km · Ø 4:16 vs. 4:01 Soll (+15 s)",
+   "matched": true,
+   "planned_reps": 4,
+   "reps": [
+    {
+     "avg_hr": 164.7,
+     "delta_sec": 7,
+     "distance_m": 1002,
+     "duration_sec": 249,
+     "pace_sec": 248
+    },
+    {
+     "avg_hr": 168.8,
+     "delta_sec": 13,
+     "distance_m": 1001,
+     "duration_sec": 254,
+     "pace_sec": 254
+    },
+    {
+     "avg_hr": 167.5,
+     "delta_sec": 18,
+     "distance_m": 1001,
+     "duration_sec": 259,
+     "pace_sec": 259
+    },
+    {
+     "avg_hr": 167.9,
+     "delta_sec": 23,
+     "distance_m": 1002,
+     "duration_sec": 264,
+     "pace_sec": 264
+    }
+   ],
+   "segments": [
+    {
+     "avg_hr": 164.7,
+     "delta_sec": 7,
+     "distance_m": 1002,
+     "duration_sec": 249,
+     "elapsed_sec": 249,
+     "end_km": 4.09,
+     "end_sec": 1188.0,
+     "found": true,
+     "pace_sec": 248,
+     "start_km": 3.08,
+     "start_sec": 939.0
+    },
+    {
+     "avg_hr": 168.8,
+     "delta_sec": 13,
+     "distance_m": 1001,
+     "duration_sec": 254,
+     "elapsed_sec": 257,
+     "end_km": 5.32,
+     "end_sec": 1518.0,
+     "found": true,
+     "pace_sec": 254,
+     "start_km": 4.32,
+     "start_sec": 1261.0
+    },
+    {
+     "avg_hr": 167.5,
+     "delta_sec": 18,
+     "distance_m": 1001,
+     "duration_sec": 259,
+     "elapsed_sec": 259,
+     "end_km": 6.53,
+     "end_sec": 1849.0,
+     "found": true,
+     "pace_sec": 259,
+     "start_km": 5.53,
+     "start_sec": 1590.0
+    },
+    {
+     "avg_hr": 167.9,
+     "delta_sec": 23,
+     "distance_m": 1002,
+     "duration_sec": 264,
+     "elapsed_sec": 264,
+     "end_km": 7.72,
+     "end_sec": 2175.0,
+     "found": true,
+     "pace_sec": 264,
+     "start_km": 6.71,
+     "start_sec": 1911.0
+    }
+   ],
+   "source": "plan",
+   "status": "found",
    "target_pace_sec": 241,
    "zone": "I"
   },

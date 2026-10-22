@@ -6,8 +6,9 @@
 // Paritaet (T-171): handgepflegter Zwilling von streams.py (classify_workout_structure,
 //   detect_strides). Golden-Fixtures tests/fixtures/parity/ via parity.test.ts — Python ist
 //   Referenz; Schwellen/Branch-Reihenfolge nur zusammen mit streams.py aendern.
-// Regeln: importiert ../vdot, ./types.
+// Regeln: importiert ../vdot, ../pyRound, ./types.
 import { trainingPaces } from '../vdot'
+import { pyRoundHalfEven } from '../pyRound'
 import type { ActivityStreams } from './types'
 
 // ── Workout Classification v5 ───────────────────────────────────────────────
@@ -220,7 +221,8 @@ export function classifyWorkoutStructure(
 
     // T-248: distance_m — nur gesetzt, wenn distanceStream mit passender Laenge da ist,
     // sonst null (spiegelt streams.py dist_ok exakt).
-    const segDistanceM = distOk ? Math.round(distanceStream![blkE] - distanceStream![blkS]) : null
+    // T-307: half-to-even wie Python round() — 0,1-m-Distanzen ergeben echte .5-Gleichstaende (18.10.: 294.5 -> 294).
+    const segDistanceM = distOk ? pyRoundHalfEven(distanceStream![blkE] - distanceStream![blkS]) : null
 
     if (segT < MIN_STRIDE_S) continue  // GPS spike — skip
 

@@ -34,12 +34,46 @@
    "gap_adjusted": true,
    "pace_fade_pct": 0.0
   },
-  "match_blocks_to_plan": null,
+  "match_blocks_generic": {
+   "execution": null,
+   "found_reps": 0,
+   "label": "0×~9,0 km",
+   "matched": false,
+   "planned_reps": 1,
+   "reps": [],
+   "target_pace_sec": 283,
+   "zone": "M"
+  },
+  "match_blocks_to_plan": {
+   "execution": null,
+   "fastest_pace_sec": null,
+   "found_reps": 0,
+   "label": "0×~9,0 km · kein Fenster in Rep-Länge",
+   "matched": false,
+   "planned_reps": 1,
+   "reps": [],
+   "segments": [],
+   "source": "plan",
+   "status": "missed",
+   "target_pace_sec": 283,
+   "zone": "M"
+  },
   "session_execution_quality": null
  },
  "input": {
   "avg_pace_sec": 312.5,
   "distance_km": 5.75,
+  "planned": {
+   "cd_km": 0.0,
+   "kind": "longrun_ff",
+   "rep_m": 9000,
+   "rep_sec": null,
+   "reps": 1,
+   "rest_sec": null,
+   "target_pace_sec": 283,
+   "wu_km": 2.0,
+   "zone": "M"
+  },
   "streams": {
    "altitude": [
     100.0,
