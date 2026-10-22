@@ -16,7 +16,7 @@ import {
 } from '../analytics'
 import { trainingPaces, formatPace, ZONES, vo2AtVelocity, type ZoneKey } from '../vdot'
 import { pyRound, pyRoundHalfEven } from '../pyRound'
-import { classifyWorkoutStructure, type WorkoutClassification } from './classify'
+import { classifyWorkoutStructure, bisectLeft, slowRunS, type WorkoutClassification } from './classify'
 import type { ActivityStreams } from './types'
 import type { WorkoutStrukturDaten } from '../plan'
 
@@ -31,7 +31,7 @@ export const PLAN_MATCHED_MIN_FRAC = 0.5
 export const PLAN_SPIKE_FACTOR = 1.5
 export const PLAN_SPIKE_REF_PCTL = 0.95
 export const PLAN_STRIDES_WU_MIN_FRAC = 0.5
-export const PLAN_MATCH_VERSION = 1
+export const PLAN_MATCH_VERSION = 2   // T-308: generischer Fallback geaendert
 const SUPPORTED_KINDS = ['intervals', 'tempo', 'longrun_ff', 'test', 'strides']
 const M_PER_KM = 1000
 const SEC_PER_MIN = 60
@@ -41,7 +41,6 @@ const TEST_SEGMENT_MIN_DURATION_S = 180
 const TEST_SEGMENT_MIN_DISTANCE_M = 1500
 const TEST_SEGMENT_MAX_GAP_S = 45
 const TEST_SEGMENT_GAP_SLOW_FRAC = 0.9
-const TEST_SEGMENT_SPIKE_TOL_S = 5
 const TEST_SEGMENT_BLOCK_GAP_CEIL_S = 75
 
 /** Struktur-Vorgabe wie sie aus sync.json kommt — Felder koennen fehlen/null sein. */
@@ -251,46 +250,6 @@ function flankFast(prep: Prep, cand: Cand, length: number, byDistance: boolean, 
 }
 
 // ── Testsegment (streams_classify._test_segment_span, ohne LTHR-Teil) ────────
-
-function bisectLeft(a: number[], x: number): number {
-  let lo = 0, hi = a.length
-  while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < x) lo = m + 1; else hi = m }
-  return lo
-}
-
-function bisectRight(a: number[], x: number): number {
-  let lo = 0, hi = a.length
-  while (lo < hi) { const m = (lo + hi) >> 1; if (x < a[m]) hi = m; else lo = m + 1 }
-  return lo
-}
-
-function runLen(time: number[], startI: number, lastI: number): number {
-  const nxt = Math.min(lastI + 1, time.length - 1)
-  return time[nxt] - time[startI]
-}
-
-/** Python `_slow_run_s`: laengste Phase mit velocity < thr in [loT, hiT], Spikes <= 5 s toleriert. */
-function slowRunS(time: number[], vel: number[], loT: number, hiT: number, thr: number): number {
-  const i0 = bisectLeft(time, loT)
-  const i1 = Math.min(bisectRight(time, hiT), time.length)
-  let best = 0
-  let start: number | null = null, lastSlow = -1
-  for (let i = i0; i < i1; i++) {
-    const v = vel[i]
-    const slow = v !== null && v !== undefined && !Number.isNaN(v) && v < thr
-    if (slow) {
-      if (start === null) start = i
-      lastSlow = i
-      continue
-    }
-    if (start !== null && time[i] - time[lastSlow] > TEST_SEGMENT_SPIKE_TOL_S) {
-      best = Math.max(best, runLen(time, start, lastSlow))
-      start = null
-    }
-  }
-  if (start !== null) best = Math.max(best, runLen(time, start, lastSlow))
-  return best
-}
 
 export interface TestSegmentSpan { distanceM: number; durationS: number; startSec: number; endSec: number }
 

@@ -2,15 +2,12 @@
  "description": "4×1000m 18.09. — Review-Fall T-247, real langsamer als I-Pace geplant",
  "expected": {
   "classify_workout_structure": {
-   "interval_blocks": [],
-   "strides": [],
-   "tempo_blocks": [
+   "interval_blocks": [
     {
      "avg_hr": 165.2,
      "avg_pace_sec": 251,
      "distance_m": 1003,
      "duration_sec": 251,
-     "pace_deviation": 1.2,
      "start_sec": 944,
      "zone": "T"
     },
@@ -19,7 +16,6 @@
      "avg_pace_sec": 258,
      "distance_m": 981,
      "duration_sec": 252,
-     "pace_deviation": 0.4,
      "start_sec": 1267,
      "zone": "T"
     },
@@ -28,7 +24,6 @@
      "avg_pace_sec": 259,
      "distance_m": 927,
      "duration_sec": 240,
-     "pace_deviation": 0.4,
      "start_sec": 1601,
      "zone": "T"
     },
@@ -37,12 +32,13 @@
      "avg_pace_sec": 265,
      "distance_m": 955,
      "duration_sec": 252,
-     "pace_deviation": 0.8,
      "start_sec": 1923,
      "zone": "T"
     }
    ],
-   "workout_type": "tempo"
+   "strides": [],
+   "tempo_blocks": [],
+   "workout_type": "intervals"
   },
   "data_quality_score": {
    "color": "#2ECC71",
@@ -281,7 +277,7 @@
    "label": "Leicht abgebaut",
    "n_reps": 4,
    "rep_fade_pct": 5.6,
-   "session_type": "tempo",
+   "session_type": "intervals",
    "split_cv_pct": 1.9,
    "time_in_target_pct": 100.0,
    "verdict": "leicht abgebaut",

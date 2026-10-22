@@ -2,101 +2,20 @@
  "description": "18.10. 25 km mit 9 km MP-Finish (Spec-Anlass T-304)",
  "expected": {
   "classify_workout_structure": {
-   "interval_blocks": [
-    {
-     "avg_hr": 155.7,
-     "avg_pace_sec": 276,
-     "distance_m": 164,
-     "duration_sec": 46,
-     "start_sec": 4914,
-     "zone": "M"
-    },
-    {
-     "avg_hr": 161.7,
-     "avg_pace_sec": 268,
-     "distance_m": 294,
-     "duration_sec": 79,
-     "start_sec": 5025,
-     "zone": "T"
-    },
-    {
-     "avg_hr": 163.6,
-     "avg_pace_sec": 273,
-     "distance_m": 171,
-     "duration_sec": 47,
-     "start_sec": 5688,
-     "zone": "M"
-    },
-    {
-     "avg_hr": 167.6,
-     "avg_pace_sec": 272,
-     "distance_m": 552,
-     "duration_sec": 150,
-     "start_sec": 6272,
-     "zone": "M"
-    },
-    {
-     "avg_hr": 168.0,
-     "avg_pace_sec": 274,
-     "distance_m": 175,
-     "duration_sec": 48,
-     "start_sec": 6523,
-     "zone": "M"
-    },
-    {
-     "avg_hr": 168.9,
-     "avg_pace_sec": 273,
-     "distance_m": 298,
-     "duration_sec": 82,
-     "start_sec": 6980,
-     "zone": "M"
-    },
-    {
-     "avg_hr": 168.6,
-     "avg_pace_sec": 271,
-     "distance_m": 173,
-     "duration_sec": 47,
-     "start_sec": 7322,
-     "zone": "M"
-    }
-   ],
-   "strides": [
-    {
-     "avg_speed_ms": 3.593,
-     "distance_m": 61,
-     "duration_sec": 15,
-     "peak_speed_ms": 3.726,
-     "start_sec": 38
-    },
-    {
-     "avg_speed_ms": 3.656,
-     "distance_m": 100,
-     "duration_sec": 28,
-     "peak_speed_ms": 3.734,
-     "start_sec": 6462
-    }
-   ],
+   "interval_blocks": [],
+   "strides": [],
    "tempo_blocks": [
     {
-     "avg_hr": 164.0,
-     "avg_pace_sec": 273,
-     "distance_m": 1524,
-     "duration_sec": 416,
-     "pace_deviation": -0.7,
-     "start_sec": 5221,
-     "zone": "M"
-    },
-    {
-     "avg_hr": 167.1,
-     "avg_pace_sec": 271,
-     "distance_m": 1616,
-     "duration_sec": 439,
-     "pace_deviation": 0.0,
-     "start_sec": 5799,
+     "avg_hr": 165.8,
+     "avg_pace_sec": 275,
+     "distance_m": 8917,
+     "duration_sec": 2455,
+     "pace_deviation": 1.1,
+     "start_sec": 4914,
      "zone": "M"
     }
    ],
-   "workout_type": "mixed"
+   "workout_type": "tempo"
   },
   "data_quality_score": {
    "color": "#2ECC71",
@@ -125,12 +44,28 @@
    "pace_fade_pct": -6.76
   },
   "match_blocks_generic": {
-   "execution": null,
-   "found_reps": 0,
-   "label": "0×~9,0 km",
-   "matched": false,
+   "execution": {
+    "color": "#2ECC71",
+    "label": "Sauber ausgeführt",
+    "n_reps": 1,
+    "rep_fade_pct": 0.0,
+    "split_cv_pct": 0.0,
+    "time_in_target_pct": 100.0,
+    "verdict": "sauber"
+   },
+   "found_reps": 1,
+   "label": "1×~9,0 km · Ø 4:35 vs. 4:36 Soll (-1 s)",
+   "matched": true,
    "planned_reps": 1,
-   "reps": [],
+   "reps": [
+    {
+     "avg_hr": 165.8,
+     "delta_sec": -1,
+     "distance_m": 8917,
+     "duration_sec": 2455,
+     "pace_sec": 275
+    }
+   ],
    "target_pace_sec": 276,
    "zone": "M"
   },
@@ -179,14 +114,14 @@
    "zone": "M"
   },
   "session_execution_quality": {
-   "color": "#F1C40F",
-   "label": "Leicht abgebaut",
-   "n_reps": 2,
-   "rep_fade_pct": -10.1,
-   "session_type": "longrun_ff",
-   "split_cv_pct": 5.3,
-   "time_in_target_pct": 50.0,
-   "verdict": "leicht abgebaut",
+   "color": "#2ECC71",
+   "label": "Sauber ausgeführt",
+   "n_reps": 1,
+   "rep_fade_pct": 0.0,
+   "session_type": "tempo",
+   "split_cv_pct": 0.0,
+   "time_in_target_pct": 100.0,
+   "verdict": "sauber",
    "zone": "M"
   }
  },
