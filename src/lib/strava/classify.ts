@@ -2,7 +2,7 @@
 // Zweck: Geschwindigkeits-Stream -> easy/strides/intervals/tempo/mixed + Bloecke mit Zone;
 //   Strides mit Peak-Pace/Erholung. VDOT-Anker fuer die Easy-Baseline.
 // Einstieg: classifyWorkoutStructure, detectStrides, WorkoutClassification,
-//   IntervalBlock, TempoBlock, StrideAnalysis; T-308: intervalSeries, slowRunS (+ bisect*,
+//   IntervalBlock, TempoBlock, StrideAnalysis; T-308: intervalSeries, strideSeries, windowPeak, slowRunS (+ bisect*,
 //   auch von planMatch genutzt), MERGE_SLOW_FRAC / INTERVAL_* (Merge echte Pause, Intervall-Serie).
 // Paritaet (T-171): handgepflegter Zwilling von streams.py (classify_workout_structure,
 //   detect_strides). Golden-Fixtures tests/fixtures/parity/ via parity.test.ts — Python ist
@@ -20,6 +20,8 @@ export const MERGE_SLOW_FRAC = 0.90
 export const INTERVAL_SERIES_MIN = 3
 export const INTERVAL_REST_RATIO = 0.25
 export const INTERVAL_DUR_SPREAD = 1.5
+// Ohne VDOT-Anker: I-Bereich ab Mitte der _paceZone-Grenzen T (1.10) und I (1.20) relativ zur Baseline.
+export const INTERVAL_I_REL = (1.10 + 1.20) / 2
 // streams_classify._TEST_SEGMENT_SPIKE_TOL_S: schnelle Ausreisser <= 5 s unterbrechen eine Pause nicht.
 export const TEST_SEGMENT_SPIKE_TOL_S = 5
 
@@ -64,24 +66,56 @@ export function slowRunS(time: number[], vel: number[], loT: number, hiT: number
 }
 
 /**
- * Python `_interval_series`: Indizes der Tempo-Bloecke einer Intervall-Serie
- * (>= INTERVAL_SERIES_MIN Nachbarn, Dauer-Verhaeltnis <= INTERVAL_DUR_SPREAD,
- * Abstand >= INTERVAL_REST_RATIO x mittlere Paar-Dauer). T-308.
+ * Python `_interval_series`: Serien-Kandidaten unter den Tempo-Bloecken (Struktur; Tempo-Pruefung
+ * im Aufrufer). >= INTERVAL_SERIES_MIN Nachbarn, Dauer-Verhaeltnis <= INTERVAL_DUR_SPREAD,
+ * echte Pause pauses[i] >= INTERVAL_REST_RATIO x mittlere Paar-Dauer. T-308.
  */
-export function intervalSeries(tempoBlocks: { startSec: number; durationSec: number }[]): Set<number> {
-  const out = new Set<number>()
+export function intervalSeries(tempoBlocks: { durationSec: number }[], pauses: number[]): number[][] {
+  const out: number[][] = []
   let run: number[] = tempoBlocks.length > 0 ? [0] : []
   for (let i = 1; i < tempoBlocks.length; i++) {
-    const a = tempoBlocks[i - 1], b = tempoBlocks[i]
-    const da = a.durationSec, db = b.durationSec
-    const gap = b.startSec - (a.startSec + da)
+    const da = tempoBlocks[i - 1].durationSec, db = tempoBlocks[i].durationSec
     const similar = Math.min(da, db) > 0 && Math.max(da, db) <= INTERVAL_DUR_SPREAD * Math.min(da, db)
-    if (similar && gap >= INTERVAL_REST_RATIO * (da + db) / 2) { run.push(i); continue }
-    if (run.length >= INTERVAL_SERIES_MIN) run.forEach(k => out.add(k))
+    if (similar && pauses[i] >= INTERVAL_REST_RATIO * (da + db) / 2) { run.push(i); continue }
+    if (run.length >= INTERVAL_SERIES_MIN) out.push(run)
     run = [i]
   }
-  if (run.length >= INTERVAL_SERIES_MIN) run.forEach(k => out.add(k))
+  if (run.length >= INTERVAL_SERIES_MIN) out.push(run)
   return out
+}
+
+/** Python `_stride_series`: Laeufe >= INTERVAL_SERIES_MIN Kandidaten mit Abstand (Ende -> Start) < maxGapS. */
+export function strideSeries(strides: { startSec: number; durationSec: number }[], maxGapS: number): number[][] {
+  const out: number[][] = []
+  let run: number[] = strides.length > 0 ? [0] : []
+  for (let i = 1; i < strides.length; i++) {
+    const a = strides[i - 1], b = strides[i]
+    if (b.startSec - (a.startSec + a.durationSec) < maxGapS) { run.push(i); continue }
+    if (run.length >= INTERVAL_SERIES_MIN) out.push(run)
+    run = [i]
+  }
+  if (run.length >= INTERVAL_SERIES_MIN) out.push(run)
+  return out
+}
+
+/** Python `_window_peak`: hoechstes Mittel der Rohgeschwindigkeit ueber ein Fenster >= winS in [i0, i1]. */
+export function windowPeak(time: number[], vel: number[], i0: number, i1: number, winS: number): number {
+  let best = 0
+  let j = i0
+  for (let i = i0; i <= i1; i++) {
+    j = Math.max(j, i)
+    while (j <= i1 && time[j] - time[i] < winS) j++
+    if (j > i1) break
+    let sum = 0
+    for (let k = i; k <= j; k++) sum += vel[k]
+    best = Math.max(best, sum / (j - i + 1))
+  }
+  if (best === 0 && i1 >= i0) {
+    let sum = 0
+    for (let k = i0; k <= i1; k++) sum += vel[k]
+    best = sum / (i1 - i0 + 1)
+  }
+  return best
 }
 
 // ── Workout Classification v5 ───────────────────────────────────────────────
@@ -243,7 +277,9 @@ export function classifyWorkoutStructure(
   if (rawBlocks.length === 0) return empty
 
   // ── Step 5: Merge ueber die echte Langsam-Phase (<= 25 s, T-308) + Merge-Guard (≥45s) ────
-  const MERGE_GAP_S = 25  // max. echte Langsam-Phase: Ampel/Wende verbinden, Trabpausen >= 30 s trennen (T-165)
+  // T-308: max. echte Langsam-Phase = Glaettungsfenster (2 x 12 s + 1 Sample ~ 25 s): eine kuerzere Pause
+  // bildet die geglaettete Kurve nicht als eigene Erholung ab (Ampel/Wende); Trabpausen >= 30 s trennen (T-165).
+  const MERGE_GAP_S = 25
   const MERGE_MIN_S = 45
 
   const blockMean = (bs: number, be: number): number => {
@@ -286,9 +322,11 @@ export function classifyWorkoutStructure(
     return nValid / n >= 0.40
   })()
 
-  const strides:        WorkoutStrideSegment[] = []
+  let strides:          WorkoutStrideSegment[] = []
   const intervalBlocks: IntervalBlock[]        = []
   const tempoBlocks:    TempoBlock[]           = []
+  const strideCands:    [WorkoutStrideSegment, boolean, boolean][] = []   // (Stride, geglaettet Zone I, Rohspitze Zone I)
+  const tempoIdx:       [number, number, number][] = []                   // (startI, endI, avgMs) je Tempo-Block
 
   for (const [blkS, blkE] of mergedBlocks) {
     const segT  = timeStream[blkE] - timeStream[blkS]
@@ -314,15 +352,15 @@ export function classifyWorkoutStructure(
     if (segT < MIN_STRIDE_S) continue  // GPS spike — skip
 
     if (segT < MIN_INTERVAL_S) {
-      // Short peak → stride candidate; T-308: Spitze muss Zone I erreichen (GPS-Start/kurze Antritte sind keine Strides)
+      // Short peak → stride candidate; T-308: Zone-I-Pruefung nach der Schleife
       const peakMs = Math.max(...segV)
-      if (_paceZone(peakMs, baseSpeed) !== 'I') continue
-      strides.push({
+      const rawPeak = windowPeak(timeStream, velocityStream, blkS, blkE, MIN_STRIDE_S)
+      strideCands.push([{
         startSec:    timeStream[blkS],
         durationSec: Math.round(segT),
         peakSpeedMs: Math.round(peakMs * 1000) / 1000,
         distanceM:   segDistanceM,
-      })
+      }, _paceZone(peakMs, baseSpeed) === 'I', _paceZone(rawPeak, baseSpeed) === 'I'])
     } else if (segT < MIN_TEMPO_S) {
       // 45s–179s → interval block
       if (paceSec > 0) {
@@ -353,13 +391,36 @@ export function classifyWorkoutStructure(
             paceDeviation = Math.round((pSecond - pFirst) / pFirst * 100 * 10) / 10
           }
         }
+        tempoIdx.push([blkS, blkE, avgMs])
         tempoBlocks.push({ startSec: timeStream[blkS], durationSec: Math.round(segT), avgPaceSec: paceSec, paceDeviation, zone: _paceZone(avgMs, baseSpeed), avgHr, distanceM: segDistanceM })
       }
     }
   }
 
-  // ── T-308: Wiederholte Tempo-lange Reps mit echter Trabpause = Intervalle ────
-  const series = intervalSeries(tempoBlocks)
+  // ── T-308: Stride mit geglaetteter Zone-I-Spitze; kurze (Rohspitze Zone I) nur als Serie ────
+  const rawFast = strideCands.filter(c => c[2]).map(c => c[0])
+  const inSeries = new Set<WorkoutStrideSegment>()
+  for (const run of strideSeries(rawFast, MIN_TEMPO_S)) for (const i of run) inSeries.add(rawFast[i])
+  strides = strideCands.filter(([c, sm]) => sm || inSeries.has(c)).map(c => c[0])
+
+  // ── T-308: Tempo-lange Reps mit echter Trabpause und I-Tempo = Intervalle ────
+  const pauses: number[] = [0]
+  for (let i = 1; i < tempoIdx.length; i++) {
+    pauses.push(slowRunS(timeStream, velocityStream, timeStream[tempoIdx[i - 1][1]], timeStream[tempoIdx[i][0]],
+      Math.min(tempoIdx[i - 1][2], tempoIdx[i][2]) * MERGE_SLOW_FRAC))
+  }
+  let iThr: number
+  if (anchoredBase !== null) {
+    const pz = trainingPaces(vdot as number)
+    iThr = (1000 / pz['T'] + 1000 / pz['I']) / 2
+  } else {
+    iThr = baseSpeed * INTERVAL_I_REL
+  }
+  const series = new Set<number>()
+  for (const run of intervalSeries(tempoBlocks, pauses)) {
+    const speeds = run.map(i => tempoIdx[i][2]).sort((a, b) => a - b)
+    if (speeds[Math.floor(speeds.length / 2)] >= iThr) run.forEach(i => series.add(i))
+  }
   if (series.size > 0) {
     tempoBlocks.forEach((b, i) => {
       if (!series.has(i)) return

@@ -2,7 +2,7 @@
   "kind": "twin_registry",
   "description": "T-283: Registry aller handgepflegten Zwillinge Python (Referenz) <-> TypeScript (PWA). python = 'modul.symbol' (null = kein importierbares Symbol), ts = 'pfad#export' relativ zum PWA-Repo, guard = fixture (Golden-Fixture-Datei in diesem Ordner) | golden (gespiegeltes Golden-Wertepaar) | none (keine Cross-Plattform-Absicherung). Neuer Zwilling -> Eintrag hier, im Desktop-Repo, dann python3 tests/parity_sync.py.",
   "twins": [
-    {"python": "streams.classify_workout_structure", "ts": "src/lib/strava/classify.ts#classifyWorkoutStructure", "guard": "fixture", "note": "T-171 Stream-Fixtures (parity.test.ts); T-308 Merge ueber echte Pause, Intervall-Serie, Stride-Gate Zone I: real_test_10k_turns, real_intervals_6x1000, synthetic_bump_stop"},
+    {"python": "streams.classify_workout_structure", "ts": "src/lib/strava/classify.ts#classifyWorkoutStructure", "guard": "fixture", "note": "T-171 Stream-Fixtures (parity.test.ts); T-308 Merge ueber echte Pause, Intervall-Serie, Stride-Gate Zone I: real_test_10k_turns, real_intervals_6x1000, synthetic_bump_stop; Fix-Loop 1 kurze Strides als Serie + T-Wiederholungen bleiben Tempo: synthetic_short_strides"},
     {"python": "streams.detect_strides", "ts": "src/lib/strava/classify.ts#detectStrides", "guard": "fixture", "note": "T-171 Stream-Fixtures"},
     {"python": "streams.data_quality_score", "ts": "src/lib/analytics.ts#dataQualityScore", "guard": "fixture", "note": "T-171 Stream-Fixtures"},
     {"python": "streams.durability_signals", "ts": "src/lib/durability.ts#durabilitySignals", "guard": "fixture", "note": "T-171 Stream-Fixtures"},

@@ -1,11 +1,11 @@
 {
  "fixtures": {
-  "TWINS.json": "e5acdc982c0e6b55206ef27e6e3ea076fe8dd88bba93df9bb4df639941e67c30",
+  "TWINS.json": "3d22d3eb6c04ed9593bfcd80f67c0e06bcb6a980b15b81937cbc32b2ecef6cd5",
   "analyze_run_golden.json": "c520eb406c9e477d148b9ddbc08aa0a82541ea5d823ad1e814ee5a960db224b5",
   "edge_empty.json": "b186175af8bc1c15b74db148c99e80bb54a1fe2fb122f14caf45cd841d5ccc12",
   "real_5km_test_zone_bug.json": "bbec5eee8fa21b60d9c6a1d05a202f6cb53b8eed5df43a216b6568a9317cdf5a",
-  "real_intervals_4x1000_plan.json": "6108261ad3e2612e6103f931b3628d17410f73291e2703b58b6fa9232afe8724",
-  "real_intervals_5x1000.json": "e2df84b3065ed2d3983de3ea19649c5f7601dfb9cb2d555d8e6c90b715cba206",
+  "real_intervals_4x1000_plan.json": "7f8b547f979fe436da443f52732fd4ab73af941f99e90ff283d400e63d4afe04",
+  "real_intervals_5x1000.json": "c9f2b0eef935815cbb50e30c07e29becf7c9d08eff710a5741a8cac5b83c3b24",
   "real_intervals_6x1000.json": "59506088c1943d222d0a052b171cc30a753b2c8dd2b8d4f65541c1bbf40f3da9",
   "real_longrun_18km.json": "6a855052f39528543ac1103ff50811b5005b14ee4c652939809161af2cc6636a",
   "real_longrun_ff_18km_mp.json": "84ed1126858fcc56a32fa9043ef592172c81486a817ab697d1e92665f2268ed8",
@@ -16,6 +16,7 @@
   "synthetic_bump_stop.json": "6f48f8584706b2cd56d1cc0879628548258cbea80d001d087f25858ae35a3fc0",
   "synthetic_easy.json": "80a5841ef35f8d6f0337c5a6a54487dcf08b0344fd1a71d83d81a546478b7d47",
   "synthetic_frozen.json": "5e45f769d45b0a13ad15712493a01dd77915dcb79928486e23ed29469eb45461",
+  "synthetic_short_strides.json": "c882f808065e5c2ff9d4ec298e0e8ff294cf8a6e5ac6c31414ab4d3ae2056296",
   "synthetic_strides.json": "aa44f8c4a88c1f4ddb393226a23f6d4d0002611980a95b8b7d51b86b22cd2542",
   "synthetic_tempo_stop.json": "72877409a5ff924091c91900aaf8c80758b4ae42e3cbe0921f9881ec2ced33bc",
   "twin_goldens.json": "03a907cd0e37e059d74650c01a36f01410404beec339203279d4ee7b4275aa64"

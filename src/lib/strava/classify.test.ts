@@ -86,15 +86,46 @@ describe('Intervall-Serie (T-308)', () => {
     expect(c.workoutType).toBe('tempo')
     expect(c.tempoBlocks).toHaveLength(3)
   })
-  it('intervalSeries-Regeln wie Python', () => {
+  it('intervalSeries-Regeln wie Python (echte Pausen)', () => {
     const tb = (startSec: number, durationSec: number) => ({ startSec, durationSec })
-    expect([...intervalSeries([tb(0, 240), tb(300, 240), tb(600, 240)])].sort()).toEqual([0, 1, 2])
-    expect(intervalSeries([tb(0, 240), tb(299, 240), tb(598, 240)]).size).toBe(0)
-    expect(intervalSeries([tb(0, 240), tb(400, 240)]).size).toBe(0)
-    expect(intervalSeries([tb(0, 240), tb(400, 240), tb(800, 361), tb(1300, 361)]).size).toBe(0)
-    expect([...intervalSeries([tb(0, 240), tb(400, 360), tb(900, 360)])].sort()).toEqual([0, 1, 2])
-    expect([...intervalSeries([tb(0, 900), tb(1000, 240), tb(1400, 240), tb(1800, 240)])].sort()).toEqual([1, 2, 3])
-    expect(intervalSeries([]).size).toBe(0)
+    const tb3 = [tb(0, 240), tb(400, 240), tb(800, 240)]
+    expect(intervalSeries(tb3, [0, 60, 60])).toEqual([[0, 1, 2]])
+    expect(intervalSeries(tb3, [0, 59, 60])).toEqual([])
+    expect(intervalSeries(tb3.slice(0, 2), [0, 90])).toEqual([])
+    expect(intervalSeries([tb(0, 240), tb(400, 240), tb(800, 361), tb(1300, 361)], [0, 90, 90, 90])).toEqual([])
+    expect(intervalSeries([tb(0, 240), tb(400, 360), tb(900, 360)], [0, 90, 90])).toEqual([[0, 1, 2]])
+    expect(intervalSeries([tb(0, 900), tb(1000, 240), tb(1400, 240), tb(1800, 240)], [0, 90, 90, 90])).toEqual([[1, 2, 3]])
+    const six = Array.from({ length: 6 }, (_, i) => tb(i * 400, 240))
+    expect(intervalSeries(six, [0, 90, 90, 10, 90, 90])).toEqual([[0, 1, 2], [3, 4, 5]])
+    expect(intervalSeries([], [])).toEqual([])
+  })
+  const reps = (speed: number, dur: number, rest: number, n: number): [number, number][] => {
+    const segs: [number, number][] = [[EASY, 900]]
+    for (let i = 0; i < n; i++) { segs.push([speed, dur]); if (i < n - 1) segs.push([JOG, rest]) }
+    segs.push([EASY, 600])
+    return segs
+  }
+  it.each([[480, 120, 3], [300, 60, 4], [300, 90, 4], [1200, 120, 2]])(
+    'T-Wiederholungen %i s / %i s x %i bleiben tempo', (dur, rest, n) => {
+      const c = synth(reps(T_SPEED, dur, rest, n), 3)
+      expect(c.workoutType).toBe('tempo')
+      expect(c.tempoBlocks).toHaveLength(n)
+      expect(c.intervalBlocks).toHaveLength(0)
+    })
+  it('6 x 1000 @I -> intervals', () => {
+    const c = synth(reps(I_SPEED, Math.round(P['I']), 90, 6), 3)
+    expect(c.workoutType).toBe('intervals')
+    expect(c.intervalBlocks).toHaveLength(6)
+  })
+  it('10 x 400 @I -> intervals', () => {
+    const c = synth(reps(I_SPEED, Math.round(P['I'] * 0.4), 60, 10), 3)
+    expect(c.workoutType).toBe('intervals')
+    expect(c.intervalBlocks).toHaveLength(10)
+  })
+  it('Pause 50 s bei 240-s-Reps: echte Pause < 1/4 -> keine Serie', () => {
+    const c = synth(reps(I_SPEED, 240, 50, 4), 3)
+    expect(c.workoutType).toBe('tempo')
+    expect(c.tempoBlocks).toHaveLength(4)
   })
 })
 
@@ -108,6 +139,23 @@ describe('Stride-Gate Zone I (T-308)', () => {
     const c = synth([...wavy(), [E_HIGH * 1.21, 35], ...wavy()])
     expect(c.strides).toHaveLength(1)
     expect(c.workoutType).toBe('strides')
+  })
+  it.each([12, 15, 20])('6 x %i s @R -> 6 Strides (Rohspitze als Serie)', dur => {
+    const segs: [number, number][] = [[EASY, 600]]
+    for (let i = 0; i < 6; i++) segs.push([v(P['R']), dur], [EASY, 60])
+    segs.push([EASY, 300])
+    const c = synth(segs, 2)
+    expect(c.workoutType).toBe('strides')
+    expect(c.strides).toHaveLength(6)
+  })
+  it('einzelner / doppelter kurzer Ausschlag @R ist kein Stride', () => {
+    expect(synth([...wavy(), [v(P['R']), 12], ...wavy()], 2).strides).toHaveLength(0)
+    expect(synth([...wavy(), [v(P['R']), 12], [EASY, 40], [v(P['R']), 12], ...wavy()], 2).strides).toHaveLength(0)
+  })
+  it('6 x 12 s nur Zone T -> kein Stride', () => {
+    const segs: [number, number][] = [...wavy(5)]
+    for (let i = 0; i < 6; i++) segs.push([E_HIGH * 1.16, 12], [EASY, 60])
+    expect(synth([...segs, ...wavy(5)], 2).strides).toHaveLength(0)
   })
   it('echte Strides (R) bleiben 6', () => {
     const segs: [number, number][] = [[EASY, 600]]
