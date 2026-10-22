@@ -49,7 +49,15 @@ describe('PlanMatchPanel (T-307)', () => {
     expect(text).not.toContain('⚠️')
     const bar = el.querySelector('[data-testid="plan-segment-bar"]')!
     expect(bar.querySelectorAll('div[title]').length).toBe(1)
-    expect(el.querySelector('div[title^="MP-Finish"]')?.getAttribute('title')).toContain('Plan-Abgleich (Plan-first-Erkennung)')
+    // FL1: Begriffe per Tap (ⓘ-Toggle, 44 px) statt title-Tooltip
+    expect(el.querySelector('[title^="MP-Finish"]')).toBeNull()
+    const btn = el.querySelector('button.kpi-help-btn') as HTMLButtonElement
+    expect(btn.getAttribute('aria-expanded')).toBe('false')
+    expect(el.querySelectorAll('.kpi-help').length).toBe(0)
+    act(() => btn.click())
+    const help = [...el.querySelectorAll('.kpi-help')].map(x => x.textContent)
+    expect(help).toEqual([expect.stringMatching(/^MP-Finish \(Fast-Finish-Longrun\): /),
+      expect.stringMatching(/^Plan-Abgleich \(Plan-first-Erkennung\): /)])
   })
 
   it('Strides-Tag als Dauerblock: missed mit schnellstem Fenster, Header „nicht gefunden“', () => {
@@ -106,5 +114,17 @@ describe('planMatchSentence (T-307, Desktop T-311)', () => {
     const missed = load('real_tempo_2x10min')
     expect(planMatchSentence(missed.match, missed.planned, '4:40')).toBeNull()
     expect(planMatchSentence(null, planned, '4:51')).toBeNull()
+  })
+
+  it('FL1: auch generischer Fallback mit Treffer ersetzt Ø-Pace-Hinweise (Desktop T-311 prueft nur den Status)', () => {
+    const { planned, cls, match } = load('real_strides_6x100')
+    const generic = { ...match, source: 'generic' as const, segments: [] }
+    expect(planMatchSentence(generic, planned, '5:30')).toMatch(/^Plan-Abgleich: ⚡ Strides \(6×~0,1 km\)/)
+    const session = { session: 'Speed', typ: 'Speed', distanzKm: 8, vorgabe: 'Easy + 6×100m Strides', struktur: '',
+      dauerMin: 45, hinweis: '', wochentag: 'Mo' } as unknown as WorkoutSession
+    const analysis = analyzeRun(330, 8.1, undefined, undefined, 49.4, 190, 50, 'Basis', false, false)
+    const act_ = { id: 1, distanceKm: 8.1, paceSec: 330 } as unknown as ActivitySummary
+    expect(planCheck(session, act_, cls, analysis, generic).map(c => c.text).join(' | ')).not.toMatch(/Strides:/)
+    expect(planMatchSentence({ ...generic, status: 'missed' }, planned, '5:30')).toBeNull()
   })
 })

@@ -891,6 +891,16 @@ body {
 .kpi-value { font-size: 20px; font-weight: 800; display: block; }
 .kpi-label { font-size: 10px; color: var(--text-2); text-transform: uppercase; font-weight: 600; }
 
+/* T-307 FL1: eingeklappte generische Erkennung im RunDetail — <summary> mit 44px-Touch-Ziel (T-244-Muster). */
+.plan-generic-details { font-size: 12px; }
+.plan-generic-details summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
 /* T-244 (Fix-Loop 1, Coordinator-Review): ⓘ-Glossar-Toggle. Kein title-Attribut
    (Touch hat kein Hover) — sichtbarer, togglebarer kpi-help-Text stattdessen.
    Feste `width`/`height` (box-sizing: border-box) statt padding+negative-margin:

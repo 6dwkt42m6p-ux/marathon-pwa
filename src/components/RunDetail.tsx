@@ -24,6 +24,7 @@ import {
 } from '../lib/strava/planMatch'
 import { pyRound } from '../lib/pyRound'
 import { helpText } from '../lib/glossary'
+import { HelpToggle } from './analysis/HelpToggle'
 import { pushNoteMutations } from '../lib/syncActions'
 import {
   buildSaveNoteMutation, buildDeleteNoteMutation,
@@ -50,7 +51,7 @@ export function planCheck(planned: WorkoutSession, act: ActivitySummary, classif
   const checks: { icon: string; text: string; color: string }[] = []
   // T-307 (Desktop T-311): hat der plan-gefuehrte Abgleich die Einheit gefunden, sind die Ø-Pace-/
   // Generik-Hinweise (Strides-Zaehlung, „Durchschnitt Easy“) ueberholt — das PlanMatchPanel bewertet.
-  const planDecided = !!planMatch && planMatch.source === 'plan' && planMatch.status !== 'missed'
+  const planDecided = !!planMatch && (planMatch.status === 'found' || planMatch.status === 'partial')
   const plannedKm = typeof planned.distanzKm === 'number' ? planned.distanzKm : parseFloat(String(planned.distanzKm))
 
   if (!isNaN(plannedKm) && plannedKm > 0) {
@@ -207,7 +208,7 @@ export function showPlanMatch(match: PlanMatchResult | null): match is PlanMatch
 /** T-307 (Desktop T-311): bei plan-gefundener Einheit (found/partial) ersetzt dieser Satz den Ø-Pace-Hinweis
  * (der mittelt Aufwaermen und Plan-Anteile, z.B. „passt zur Stride-Einheit“ am MP-Finish-Tag); sonst null. */
 export function planMatchSentence(match: PlanMatchResult | null, planned: WorkoutStrukturDaten, paceFmt: string): string | null {
-  if (!match || match.source !== 'plan' || match.status === 'missed') return null
+  if (!match || (match.status !== 'found' && match.status !== 'partial')) return null
   const kindLabel = PLAN_KIND_HEADER_LABELS[planned.kind] ?? `📋 ${planned.kind}`
   return `Plan-Abgleich: ${kindLabel} (${planMatchHeaderSuffix(match)}) — Ø-Pace ${paceFmt} /km mittelt Aufwärmen ` +
     'und Plan-Anteile; maßgeblich sind die Segmente der geplanten Einheit.'
@@ -253,13 +254,17 @@ export function PlanMatchPanel({ match, planned, totalKm }: { match: PlanMatchRe
   const badge = executionBadgeParts(match.execution)
   const statusText = planMatchStatusText(match, planned)
   const segments = match.segments ?? []
+  // T-307 FL1: Begriffe per Tap (ⓘ, T-244) statt title-Tooltip — Touch hat kein Hover.
+  const [helpOpen, setHelpOpen] = useState(false)
+  const helpKeys = planned.kind === 'longrun_ff' ? ['MP-Finish', 'Plan-Abgleich'] : ['Plan-Abgleich']
 
   return (
     <div style={{ background: 'var(--surface2)', borderRadius: '6px', padding: '8px 10px', fontSize: '12px' }}>
-      <div style={{ fontWeight: 700, marginBottom: '6px' }}
-        title={[planned.kind === 'longrun_ff' ? helpText('MP-Finish') : '', helpText('Plan-Abgleich')].filter(Boolean).join('\n')}>
-        {kindLabel} ({planMatchHeaderSuffix(match)})
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', fontWeight: 700 }}>
+        <span>{kindLabel} ({planMatchHeaderSuffix(match)})</span>
+        <HelpToggle glossaryKey="Plan-Abgleich" open={helpOpen} onToggle={() => setHelpOpen(o => !o)} />
       </div>
+      {helpOpen && helpKeys.map(k => <div key={k} className="kpi-help" style={{ marginTop: 0, marginBottom: '6px' }}>{helpText(k)}</div>)}
       {badge ? (
         <div style={{ color: badge.color, fontWeight: 600, marginBottom: '4px' }}>
           🎯 {badge.label} — {match.label}
@@ -559,8 +564,8 @@ export default function RunDetail({
       )}
 
       {usePlanMatch && classification && classification.workoutType !== 'easy' && (
-        <details style={{ fontSize: '12px' }}>
-          <summary style={{ cursor: 'pointer', color: 'var(--text-2)' }}>🔎 Generische Erkennung (Zusatzinfo)</summary>
+        <details className="plan-generic-details">
+          <summary>🔎 Generische Erkennung (Zusatzinfo)</summary>
           <div style={{ marginTop: '6px' }}><WorkoutBadge classification={classification} /></div>
         </details>
       )}
