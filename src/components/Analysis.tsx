@@ -57,7 +57,8 @@ export default function Analysis({ settings, onGoToSettings, effectiveVdot, sync
       else next.add(key)
       return next
     })
-  }  const [noteVersion, setNoteVersion] = useState(0)
+  }
+  const [noteVersion, setNoteVersion] = useState(0)
   function onNoteSaved() { setNoteVersion(v => v + 1) }
   function toggleExpand(id: number) {
     setExpandedId(prev => (prev === id ? null : id))
