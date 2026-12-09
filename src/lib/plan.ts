@@ -1,16 +1,16 @@
 // Inhalt: Trainingsplan-Sicht der PWA auf den Desktop-Plan aus sync.json (T-024/T-078).
 // Zweck: aktuelle Woche/Session finden, Staleness, Plan-Abweichung (T-014), Countdown.
-// Einstieg: syncedCurrentWeek, syncedWeekForDate, syncedSessionForTag, isPlanStale,
+// Einstieg: syncedCurrentWeek, syncedWeekForDate, syncedSessionForTag, syncedSessionsForTag (T-328), isPlanStale,
 //   weeklyPlanStatus, assessDeviation, assessDeviationForRestDay, daysUntil.
 // T-169: kein lokaler Plan-Generator mehr (driftete vom Desktop ab) — fehlt der Plan,
 //   zeigen Konsumenten einen expliziten Leerzustand.
 // Regeln: importiert ./strava (Index) und Typen aus ./githubSync.
 
 import { mondayOf, localISODate, type ActivitySummary, type WorkoutClassification } from './strava'
-import type { SyncedPlan, SyncedPlanWeek, SyncedPlanSession } from './githubSync'
+import type { SyncedPlan, SyncedPlanWeek, SyncedPlanSession, SyncedRolle } from './githubSync'
 
 // Re-export synced plan types for convenience in components
-export type { SyncedPlan, SyncedPlanWeek, SyncedPlanSession }
+export type { SyncedPlan, SyncedPlanWeek, SyncedPlanSession, SyncedRolle }
 
 // Return the current week from a synced plan — matched by today's Monday date,
 // not by the is_current flag (which is baked in at generation time and goes stale).
@@ -29,10 +29,48 @@ export function syncedWeekForDate(plan: SyncedPlan, date: Date): SyncedPlanWeek 
   return plan.weeks.find(w => w.week_start === monday) ?? null
 }
 
-// Return the session for a given weekday tag from a synced plan week.
-// Returns null if the weekday is a rest day or not in the plan.
-export function syncedSessionForTag(week: SyncedPlanWeek, tag: string): SyncedPlanSession | null {
-  return week.sessions.find(s => s.tag === tag) ?? null
+// T-328: Rolleneinheit (Rad/Rolle) — Feld `rolle` ist nur dort gesetzt.
+export function isRolleSession(s: SyncedPlanSession): boolean {
+  return !!s.rolle
+}
+
+// T-328: ALLE Einheiten eines Tags (Doppeltag), Lauf zuerst, sonst Payload-Reihenfolge.
+export function syncedSessionsForTag(week: SyncedPlanWeek, tag: string): SyncedPlanSession[] {
+  const list = week.sessions.filter(s => s.tag === tag)
+  return [...list.filter(s => !isRolleSession(s)), ...list.filter(isRolleSession)]
+}
+
+// Session fuer die Soll/Ist-Bewertung einer Aktivitaet am Tag. Rolle wird nie als Lauf bewertet:
+// Lauf-Aktivitaet -> nur Lauf-Einheit (null = kein Lauf geplant); Rad -> Rolle bevorzugt;
+// ohne actType (Altaufrufer) erste Lauf-Einheit, sonst erste Einheit. null = Ruhetag.
+export function syncedSessionForTag(
+  week: SyncedPlanWeek, tag: string, actType?: 'run' | 'ride' | 'hike' | string,
+): SyncedPlanSession | null {
+  const list = syncedSessionsForTag(week, tag)
+  if (list.length === 0) return null
+  const run = list.find(s => !isRolleSession(s)) ?? null
+  const rolle = list.find(isRolleSession) ?? null
+  if (actType === 'run') return run
+  if (actType === 'ride') return rolle ?? run
+  return run ?? rolle
+}
+
+// T-328: eindeutiger React-Key (tag allein ist bei Doppeltagen doppelt).
+export function sessionKey(s: SyncedPlanSession, index: number): string {
+  return `${s.original_tag ?? s.tag}|${s.tag}|${s.typ}|${index}`
+}
+
+const ROLLE_LABELS: Record<string, string> = { lang: 'Rolle locker', kurz: 'Rolle kurz', sweetspot: 'Rolle Sweet-Spot' }
+
+export function rolleBadgeLabel(r: SyncedRolle): string {
+  return `🚴 ${ROLLE_LABELS[r.art] ?? 'Rolle'}`
+}
+
+// Vorgabe aus dem Feld `rolle`: Watt (FTP bekannt), sonst HF, sonst Gefuehl; plus Dauer.
+export function rolleVorgabeText(r: SyncedRolle): string {
+  const range = (a: number[]) => `${a[0]}–${a[1]}`
+  const target = r.watt ? `${range(r.watt)} W` : r.hf ? `HF ${range(r.hf)} bpm` : 'nach Gefühl'
+  return `${target} · ${range(r.dauer_min)} min`
 }
 
 // T-157: True when the Desktop flagged the week with a session-build error.

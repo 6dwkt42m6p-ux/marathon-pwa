@@ -2,7 +2,8 @@
 // Einstieg: default export TrainingPlan; SyncedPlanTable/SyncedPlanRow (verbatim, T-024).
 
 import { useState, useEffect, useMemo } from 'react'
-import { weekHasSessionError, isPlanStale } from '../lib/plan'
+import { weekHasSessionError, isPlanStale, sessionKey } from '../lib/plan'
+import RolleBadge from './RolleBadge'
 import { getCachedActivities, parseRuns, computeWeeklyStats, mondayOf, localISODate } from '../lib/strava'
 import { fetchSync, type SyncedPlan, type SyncedPlanWeek } from '../lib/githubSync'
 import type { AppSettings } from '../lib/storage'
@@ -224,8 +225,8 @@ function SyncedPlanRow({ week, actualKm }: SyncedPlanRowProps) {
       {/* Expanded: show all sessions verbatim */}
       {expanded && (
         <div style={{ paddingLeft: '12px', paddingRight: '12px', paddingBottom: '8px' }}>
-          {week.sessions.map(s => (
-            <div key={s.tag} style={{
+          {week.sessions.map((s, i) => (
+            <div key={sessionKey(s, i)} className="plan-session" style={{
               borderLeft: `2px solid ${color}`,
               paddingLeft: '10px',
               marginBottom: '8px',
@@ -234,6 +235,7 @@ function SyncedPlanRow({ week, actualKm }: SyncedPlanRowProps) {
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
                 <span style={{ fontWeight: 700, color }}>{s.tag}</span>
                 <span style={{ color: 'var(--text-2)' }}>{s.typ}</span>
+                {s.rolle && <RolleBadge session={s} />}
                 <span style={{ color: 'var(--text-2)' }}>{s.km !== null ? `${s.km} km` : '—'} · {s.dauer}</span>
               </div>
               <div style={{ fontWeight: 600, marginBottom: '2px' }}>{s.vorgabe}</div>

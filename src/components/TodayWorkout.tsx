@@ -7,7 +7,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import {
   assessDeviation, assessDeviationForRestDay,
-  syncedCurrentWeek, isPlanStale, daysUntil, weekHasSessionError,
+  syncedCurrentWeek, syncedSessionForTag, isRolleSession, sessionKey, isPlanStale, daysUntil, weekHasSessionError,
   type PlanDeviation,
 } from '../lib/plan'
 import { buildPaceTable } from '../lib/vdot'
@@ -23,6 +23,7 @@ import {
   type SyncedPlan, type SyncedPlanSession,
 } from '../lib/githubSync'
 import { pushWeekOverride, pushPlanRecomputeRequest } from '../lib/syncActions'
+import RolleBadge from './RolleBadge'
 
 interface Props {
   settings: AppSettings
@@ -184,7 +185,8 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
 
     if (actMonday.getTime() === planMonday.getTime()) {
       const tag         = DAY_TAGS[latestAct.date.getDay()]
-      const planSession = syncedCurrentW.sessions.find(s => s.tag === tag) ?? null
+      // T-328: Rolle nie als Lauf bewerten — Auswahl nach Aktivitaetstyp
+      const planSession = syncedSessionForTag(syncedCurrentW, tag, latestAct.actType)
       if (planSession) {
         // Convert SyncedPlanSession to the shape assessDeviation expects
         const pseudoSession = {
@@ -212,8 +214,11 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
   // the moment Desktop bakes an override in. Falls back to `s.tag` for old sync.json snapshots
   // without `original_tag` (AC1 backward-compat).
   const rawSyncedSessions: SyncedPlanSession[] = syncedCurrentW?.sessions ?? []
-  const defaultAssignments: DayAssignment[] = rawSyncedSessions
-    .map(s => ({ originalDay: s.original_tag ?? s.tag, currentDay: s.original_tag ?? s.tag }))
+  // T-328: eine Zuordnung je Tag-Identitaet — Doppeltag-Zweiteinheit teilt die Identitaet des Laufs
+  // und wandert damit beim Tausch mit.
+  const defaultAssignments: DayAssignment[] = Array.from(
+    new Set(rawSyncedSessions.map(s => s.original_tag ?? s.tag)),
+  ).map(d => ({ originalDay: d, currentDay: d }))
 
   const [assignments, setAssignments] = useState<DayAssignment[]>(() =>
     loadOverrides(wKey) ?? defaultAssignments
@@ -271,8 +276,9 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
   function handleSwap(originalDay: string, targetDay: string) {
     const next = assignments.map(a => ({ ...a }))
     const moving    = next.find(a => a.originalDay === originalDay)!
-    const displaced = next.find(a => a.currentDay === targetDay && a.originalDay !== originalDay)
-    if (displaced) displaced.currentDay = moving.currentDay
+    const sourceDay = moving.currentDay
+    next.filter(a => a.currentDay === targetDay && a.originalDay !== originalDay)
+      .forEach(a => { a.currentDay = sourceDay })
     moving.currentDay = targetDay
     setAssignments(next)
     saveOverrides(wKey, next)
@@ -321,7 +327,8 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
         const isShifted = tag !== (s.original_tag ?? tag)
         return { ...s, tag, originalTag: identity, isShifted }
       })
-      .sort((a, b) => DAYS_ORDER.indexOf(a.tag) - DAYS_ORDER.indexOf(b.tag))
+      // stabil + Lauf vor Rolle (T-328)
+      .sort((a, b) => DAYS_ORDER.indexOf(a.tag) - DAYS_ORDER.indexOf(b.tag) || Number(isRolleSession(a)) - Number(isRolleSession(b)))
   }, [rawSyncedSessions, assignments, resetPending])
 
   // T-217 AC2/AC3: reset button must also surface a still-pending local swap that the
@@ -482,11 +489,11 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
           </div>
         )}
 
-        {DAYS_ORDER.map(day => {
-          const session = displaySessions.find(s => s.tag === day) as (SyncedPlanSession & { originalTag: string; isShifted: boolean }) | undefined
+        {DAYS_ORDER.flatMap(day => {
+          const daySessions = displaySessions.filter(s => s.tag === day) as (SyncedPlanSession & { originalTag: string; isShifted: boolean })[]
           const isToday = day === todayTag
 
-          if (!session) {
+          if (daySessions.length === 0) {
             return (
               <div key={day} className={`session-row rest-day ${isToday ? 'today' : ''}`}>
                 <div className="session-header" style={{ cursor: 'default' }}>
@@ -503,22 +510,27 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
             )
           }
 
-          const isOpen     = expanded === day
-          const isSwapping = swapping === session.originalTag
+          // T-328: je Einheit eine Karte; Zweiteinheit ohne eigenen Verschieben-Knopf (wandert mit dem Lauf)
+          return daySessions.map((session, idx) => {
+          const second     = idx > 0
+          const expandKey  = second ? `${day}#${idx}` : day
+          const isOpen     = expanded === expandKey
+          const isSwapping = !second && swapping === session.originalTag
           const isShifted  = session.isShifted
           const kmDisplay  = session.km !== null ? `${session.km} km` : '—'
 
           return (
-            <div key={day} className={`session-row ${isToday ? 'today' : ''} ${isOpen ? 'open' : ''}`}>
-              <div className="session-header" onClick={() => { if (!isSwapping) setExpanded(isOpen ? null : day) }}>
+            <div key={sessionKey(session, idx)} className={`session-row ${isToday ? 'today' : ''} ${isOpen ? 'open' : ''} ${second ? 'second-session' : ''}`}>
+              <div className="session-header" onClick={() => { if (!isSwapping) setExpanded(isOpen ? null : expandKey) }}>
                 <div className="session-day-col">
-                  <span className={`session-day ${isToday ? 'today-day' : ''}`}>{day}</span>
-                  {isToday && <span className="today-dot" />}
+                  <span className={`session-day ${isToday ? 'today-day' : ''}`}>{second ? '↳' : day}</span>
+                  {isToday && !second && <span className="today-dot" />}
                   {isShifted && <span className="shifted-dot" title="Verschoben" />}
                 </div>
                 <div className="session-summary">
                   {/* Verbatim typ as session name (T-024) */}
                   <span className="session-name">{session.typ}</span>
+                  {session.rolle && <RolleBadge session={session} />}
                   <span className="session-meta">
                     {kmDisplay}
                     {' · '}{session.dauer}
@@ -526,13 +538,15 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <button
-                    className={`swap-btn ${isSwapping ? 'active' : ''}`}
-                    onClick={e => { e.stopPropagation(); setSwapping(isSwapping ? null : session.originalTag) }}
-                    title="Einheit verschieben"
-                  >
-                    📅
-                  </button>
+                  {!second && (
+                    <button
+                      className={`swap-btn ${isSwapping ? 'active' : ''}`}
+                      onClick={e => { e.stopPropagation(); setSwapping(isSwapping ? null : session.originalTag) }}
+                      title={daySessions.length > 1 ? 'Tag verschieben (Zweiteinheit wandert mit)' : 'Einheit verschieben'}
+                    >
+                      📅
+                    </button>
+                  )}
                   <div className="session-typ-badge"><span>{session.typ}</span></div>
                   <span className="session-chevron">{isOpen ? '▲' : '▼'}</span>
                 </div>
@@ -586,6 +600,7 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
               )}
             </div>
           )
+          })
         })}
       </div>
 
