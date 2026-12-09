@@ -1,0 +1,397 @@
+{
+ "_note": "T-328: Auszug aus build_plan_payload mit PAYLOAD_DOUBLE_DAY_ENABLED=True (Desktop-Stand 09.12.2026)",
+ "weeks": [
+  {
+   "week_nr": 3,
+   "week_start": "2026-12-14",
+   "phase": "Basis",
+   "planned_km": 66.2,
+   "is_current": false,
+   "sessions": [
+    {
+     "tag": "Mo",
+     "original_tag": "Mo",
+     "typ": "Regeneration",
+     "km": 9.0,
+     "vorgabe": "4:54+ /km (Z1–Z2)",
+     "struktur": "9 km sehr locker @ 4:54+ /km. Kein Pace-Druck.",
+     "dauer": "54–63 min",
+     "hinweis": "HF Z1–Z2. Wenn Beine schwer: Rad stattdessen.",
+     "struktur_daten": null
+    },
+    {
+     "tag": "Di",
+     "original_tag": "Di",
+     "typ": "Speed",
+     "km": 9.0,
+     "vorgabe": "4:54 /km + 8×100m @ 3:41 /km",
+     "struktur": "9 km @ 4:54 /km (Z2) → 8×100m Strides @ 3:41 /km (~22–28 Sek./Stück — kontrolliert beschleunigen, letzten 20m in Pace halten) — Pause: 45 Sek. locker gehen → 1 km @ 4:54+ /km auslaufen",
+     "dauer": "50–54 min",
+     "hinweis": "Strides sind kein Sprint — saubere Form, volle Frequenz. Aktiviert Fast-Twitch-Fasern und verbessert Lauföknomie ohne merkliche Erschöpfung. Jack Daniels empfiehlt diese bereits ab Phase 1 für erfahrene Läufer.",
+     "struktur_daten": {
+      "kind": "strides",
+      "reps": 8,
+      "rep_m": 100,
+      "rep_sec": null,
+      "target_pace_sec": 221,
+      "zone": "R",
+      "rest_sec": 45,
+      "wu_km": 9.0,
+      "cd_km": 1.0
+     }
+    },
+    {
+     "tag": "Di",
+     "original_tag": "Di",
+     "typ": "Aerob",
+     "km": null,
+     "vorgabe": "30–45 min @ HF 129–146 bpm",
+     "struktur": "30–45 min gleichmäßig treten @ HF 129–146 bpm. Kein Intervall, Kadenz 85–95. Nach dem lockeren Lauf (Doppeltag), gern am Abend.",
+     "dauer": "30–45 min",
+     "hinweis": "Ergänzung zum Laufplan (keine Lauf-km). Bei schweren Beinen oder hoher Gesamtlast weglassen.",
+     "struktur_daten": null,
+     "rolle": {
+      "art": "kurz",
+      "dauer_min": [
+       30,
+       45
+      ],
+      "hf": [
+       129,
+       146
+      ],
+      "watt": null,
+      "ftp_test": false
+     }
+    },
+    {
+     "tag": "Mi",
+     "original_tag": "Mi",
+     "typ": "Ausdauer",
+     "km": 15.0,
+     "vorgabe": "~4:54 /km → letzte 3 km bis 4:33 /km",
+     "struktur": "12 km @ 4:54 /km (Z2) → letzte 3 km progressiv bis 4:33 /km (Marathon-Pace, Z3). Nicht sprinten — kontrolliertes Hochschrauben.",
+     "dauer": "78–87 min",
+     "hinweis": "Progression trainiert die Fähigkeit, frisch in MP zu laufen. Abbrechkriterium: Wenn MP sich nach 1 km nicht locker anfühlt, Easy beenden.",
+     "struktur_daten": null
+    },
+    {
+     "tag": "Do",
+     "original_tag": "Do",
+     "typ": "Qualität ⭐",
+     "km": 10.0,
+     "vorgabe": "2×10 min @ 4:15 /km (T-Pace, Z4)",
+     "struktur": "2 km @ 4:54 /km einlaufen (10–12 min) → 2×10 min @ 4:15 /km (Z4) — Pause: 90 Sek. Easy-Jogging → 1 km @ 4:54+ /km auslaufen",
+     "dauer": "48–52 min",
+     "hinweis": "Kurze Schwellenintervalle in der Basis halten die Laktattoleranz aktiv ohne die Gesamtbelastung zu hoch zu treiben. Pace muss kontrolliert gehalten werden — nicht durchbeißen.",
+     "struktur_daten": {
+      "kind": "tempo",
+      "reps": 2,
+      "rep_m": null,
+      "rep_sec": 600,
+      "target_pace_sec": 255,
+      "zone": "T",
+      "rest_sec": 90,
+      "wu_km": 2.0,
+      "cd_km": 1.0
+     }
+    },
+    {
+     "tag": "Fr",
+     "original_tag": "Fr",
+     "typ": "Aerob",
+     "km": null,
+     "vorgabe": "60–90 min @ HF 139–153 bpm",
+     "struktur": "60–90 min gleichmäßig treten @ HF 139–153 bpm. Kein Intervall, Kadenz 85–95.",
+     "dauer": "60–90 min",
+     "hinweis": "FTP fehlt: in dieser Woche statt der langen Einheit einen Ramp-Test in der Wahoo-App fahren und die FTP im Profil eintragen — danach Watt-Vorgaben (% FTP). Ergänzung zum Laufplan (keine Lauf-km). Bei schweren Beinen oder hoher Gesamtlast weglassen.",
+     "struktur_daten": null,
+     "rolle": {
+      "art": "lang",
+      "dauer_min": [
+       60,
+       90
+      ],
+      "hf": [
+       139,
+       153
+      ],
+      "watt": null,
+      "ftp_test": true
+     }
+    },
+    {
+     "tag": "So",
+     "original_tag": "So",
+     "typ": "Ausdauer",
+     "km": 23.0,
+     "vorgabe": "4:54 – 5:38 /km (Z2)",
+     "struktur": "Durchgehend locker @ 4:54–5:38 /km (Z2). Erste Hälfte am unteren Ende, zweite Hälfte darf etwas flotter sein.",
+     "dauer": "126–150 min",
+     "hinweis": "Gespräch möglich. HF Z2. Wander-/Bergeinlage am WE zählt als gleichwertiger Ersatz.",
+     "struktur_daten": null
+    }
+   ]
+  },
+  {
+   "week_nr": 6,
+   "week_start": "2027-01-04",
+   "phase": "Aufbau",
+   "planned_km": 72.9,
+   "is_current": false,
+   "sessions": [
+    {
+     "tag": "Mo",
+     "original_tag": "Mo",
+     "typ": "Speed",
+     "km": 14.0,
+     "vorgabe": "4:54+ /km + 6×100m Strides @ 3:41 /km",
+     "struktur": "14 km @ 4:54+ /km (Z1–Z2) → 6×100m Strides @ 3:41 /km (Pause: 45 Sek. Gehen) → 0.5 km Easy auslaufen",
+     "dauer": "84–91 min",
+     "hinweis": "Speed-Drills halten die Lauffrequenz aktiv ohne Erholung zu stören.",
+     "struktur_daten": {
+      "kind": "strides",
+      "reps": 6,
+      "rep_m": 100,
+      "rep_sec": null,
+      "target_pace_sec": 221,
+      "zone": "R",
+      "rest_sec": 45,
+      "wu_km": 14.0,
+      "cd_km": 0.5
+     }
+    },
+    {
+     "tag": "Di",
+     "original_tag": "Di",
+     "typ": "Qualität ⭐",
+     "km": 7.5,
+     "vorgabe": "1×15 min @ 4:15 /km (T-Pace, Z4)",
+     "struktur": "2 km @ 4:54 /km einlaufen (10–12 min) → 1×15 min @ 4:15 /km — Z4 (Pause je Block: 90 Sek. Easy-Jogging) → 2 km @ 4:54+ /km auslaufen (sehr locker)",
+     "dauer": "36–41 min",
+     "hinweis": "Längere T-Blöcke für Fortgeschrittene: Laktattoleranz und Laufeffizienz steigen. Zweiter und dritter Block müssen mindestens gleich schnell sein wie der erste.",
+     "struktur_daten": {
+      "kind": "tempo",
+      "reps": 1,
+      "rep_m": null,
+      "rep_sec": 900,
+      "target_pace_sec": 255,
+      "zone": "T",
+      "rest_sec": 90,
+      "wu_km": 2.0,
+      "cd_km": 2.0
+     }
+    },
+    {
+     "tag": "Mi",
+     "original_tag": "Mi",
+     "typ": "Ausdauer",
+     "km": 16.0,
+     "vorgabe": "~4:54 /km (Z2)",
+     "struktur": "16 km locker @ 4:54 /km (Z2). Tag nach dem Longrun.",
+     "dauer": "88–96 min",
+     "hinweis": "Aktive Erholung. Lieber zu langsam als zu schnell.",
+     "struktur_daten": null
+    },
+    {
+     "tag": "Do",
+     "original_tag": "Do",
+     "typ": "Regeneration",
+     "km": 15.0,
+     "vorgabe": "4:54+ /km (Z1–Z2)",
+     "struktur": "15 km locker @ 4:54+ /km (Z1–Z2). Aktive Erholung.",
+     "dauer": "90–105 min",
+     "hinweis": "Ersetzt die verdrängte Qualitätseinheit — Regeneration hat Vorrang bei MP-Longrun.",
+     "struktur_daten": null
+    },
+    {
+     "tag": "Do",
+     "original_tag": "Do",
+     "typ": "Aerob",
+     "km": null,
+     "vorgabe": "30–45 min @ HF 129–146 bpm",
+     "struktur": "30–45 min gleichmäßig treten @ HF 129–146 bpm. Kein Intervall, Kadenz 85–95. Nach dem lockeren Lauf (Doppeltag), gern am Abend.",
+     "dauer": "30–45 min",
+     "hinweis": "Ergänzung zum Laufplan (keine Lauf-km). Bei schweren Beinen oder hoher Gesamtlast weglassen.",
+     "struktur_daten": null,
+     "rolle": {
+      "art": "kurz",
+      "dauer_min": [
+       30,
+       45
+      ],
+      "hf": [
+       129,
+       146
+      ],
+      "watt": null,
+      "ftp_test": false
+     }
+    },
+    {
+     "tag": "Fr",
+     "original_tag": "Fr",
+     "typ": "Aerob",
+     "km": null,
+     "vorgabe": "2×15 min @ HF 155–165 bpm",
+     "struktur": "15 min locker einrollen → 2×15 min @ HF 155–165 bpm, 5 min locker dazwischen → 10–15 min ausrollen. Gleichmäßig, Kadenz 85–95.",
+     "dauer": "70–80 min",
+     "hinweis": "Ergänzung zum Laufplan (keine Lauf-km). Bei schweren Beinen oder hoher Gesamtlast weglassen.",
+     "struktur_daten": null,
+     "rolle": {
+      "art": "sweetspot",
+      "dauer_min": [
+       70,
+       80
+      ],
+      "hf": [
+       155,
+       165
+      ],
+      "watt": null,
+      "ftp_test": false
+     }
+    },
+    {
+     "tag": "So",
+     "original_tag": "So",
+     "typ": "Ausdauer",
+     "km": 20.0,
+     "vorgabe": "17 km @ 4:54–5:38 (Z2) → 3 km @ 4:33 /km",
+     "struktur": "Erste 17 km durchgehend locker @ 4:54–5:38 /km (Z2). Letzte 3 km als MP-Finish @ 4:33 /km (Marathon-Pace, Z3). Nicht sprinten — kontrolliertes Einlaufen in Renntempo auf müden Beinen.",
+     "dauer": "106–124 min",
+     "hinweis": "MP-Durability-Stimulus: ~15% in Renntempo auf vorermüdeten Beinen. Abbrechkriterium: wenn MP nach 1 km nicht locker hält → Easy fertiglaufen. Entlastungswochen: reines Easy.",
+     "struktur_daten": {
+      "kind": "longrun_ff",
+      "reps": 1,
+      "rep_m": 3000,
+      "rep_sec": null,
+      "target_pace_sec": 273,
+      "zone": "M",
+      "rest_sec": null,
+      "wu_km": 17.0,
+      "cd_km": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "week_nr": 7,
+   "week_start": "2027-01-11",
+   "phase": "Aufbau",
+   "planned_km": 75.6,
+   "is_current": false,
+   "sessions": [
+    {
+     "tag": "Mo",
+     "original_tag": "Mo",
+     "typ": "Speed",
+     "km": 12.0,
+     "vorgabe": "4:54+ /km + 6×100m Strides @ 3:41 /km",
+     "struktur": "12 km @ 4:54+ /km (Z1–Z2) → 6×100m Strides @ 3:41 /km (Pause: 45 Sek. Gehen) → 0.5 km Easy auslaufen",
+     "dauer": "72–78 min",
+     "hinweis": "Speed-Drills am Freitag nach harten Qualitätstagen halten die Lauffrequenz aktiv ohne die Erholung zu stören.",
+     "struktur_daten": {
+      "kind": "strides",
+      "reps": 6,
+      "rep_m": 100,
+      "rep_sec": null,
+      "target_pace_sec": 221,
+      "zone": "R",
+      "rest_sec": 45,
+      "wu_km": 12.0,
+      "cd_km": 0.5
+     }
+    },
+    {
+     "tag": "Di",
+     "original_tag": "Di",
+     "typ": "Qualität ⭐",
+     "km": 11.0,
+     "vorgabe": "2×15 min @ 4:15 /km (T-Pace, Z4)",
+     "struktur": "2 km @ 4:54 /km einlaufen (10–12 min) → 2×15 min @ 4:15 /km — Z4 (Pause je Block: 90 Sek. Easy-Jogging) → 2 km @ 4:54+ /km auslaufen (sehr locker)",
+     "dauer": "53–61 min",
+     "hinweis": "Längere T-Blöcke für Fortgeschrittene: Laktattoleranz und Laufeffizienz steigen. Zweiter und dritter Block müssen mindestens gleich schnell sein wie der erste.",
+     "struktur_daten": {
+      "kind": "tempo",
+      "reps": 2,
+      "rep_m": null,
+      "rep_sec": 900,
+      "target_pace_sec": 255,
+      "zone": "T",
+      "rest_sec": 90,
+      "wu_km": 2.0,
+      "cd_km": 2.0
+     }
+    },
+    {
+     "tag": "Mi",
+     "original_tag": "Mi",
+     "typ": "Ausdauer",
+     "km": 17.0,
+     "vorgabe": "~4:54 /km (Z2)",
+     "struktur": "17 km locker @ 4:54 /km (Z2). Tag zwischen zwei Qualitätseinheiten.",
+     "dauer": "94–102 min",
+     "hinweis": "Aktive Erholung. Muskulatur regeneriert. Lieber zu langsam als zu schnell.",
+     "struktur_daten": null
+    },
+    {
+     "tag": "Do",
+     "original_tag": "Do",
+     "typ": "Qualität ⭐⭐",
+     "km": 12.0,
+     "vorgabe": "6×1000m @ 4:00 /km (I-Pace, Z5)",
+     "struktur": "3 km @ 4:54 /km einlaufen (15–18 min) → 6×1000m @ 4:00 /km (Z5, VO₂max-Zone) — Pause: 200m Easy-Jogging @ 4:54+ /km (~90 Sek.) → 2 km @ 4:54+ /km auslaufen (sehr locker)",
+     "dauer": "50–57 min",
+     "hinweis": "1000m-Intervalle fordern das VO₂max-System effizienter als 400m. Letztes Intervall muss gleich schnell sein wie das erste — sonst war Pace zu aggressiv. HF Z4–Z5. Pace 4:00 /km ±5 Sek/km.",
+     "struktur_daten": {
+      "kind": "intervals",
+      "reps": 6,
+      "rep_m": 1000,
+      "rep_sec": null,
+      "target_pace_sec": 240,
+      "zone": "I",
+      "rest_sec": 90,
+      "wu_km": 3.0,
+      "cd_km": 2.0
+     }
+    },
+    {
+     "tag": "Fr",
+     "original_tag": "Fr",
+     "typ": "Aerob",
+     "km": null,
+     "vorgabe": "60–90 min @ HF 139–153 bpm",
+     "struktur": "60–90 min gleichmäßig treten @ HF 139–153 bpm. Kein Intervall, Kadenz 85–95.",
+     "dauer": "60–90 min",
+     "hinweis": "Ergänzung zum Laufplan (keine Lauf-km). Bei schweren Beinen oder hoher Gesamtlast weglassen.",
+     "struktur_daten": null,
+     "rolle": {
+      "art": "lang",
+      "dauer_min": [
+       60,
+       90
+      ],
+      "hf": [
+       139,
+       153
+      ],
+      "watt": null,
+      "ftp_test": false
+     }
+    },
+    {
+     "tag": "So",
+     "original_tag": "So",
+     "typ": "Ausdauer",
+     "km": 24.0,
+     "vorgabe": "4:54 – 5:38 /km (Z2)",
+     "struktur": "Durchgehend locker @ 4:54–5:38 /km (Z2).",
+     "dauer": "132–156 min",
+     "hinweis": "Aerobe Grundlage stärken. Keine Pace-Vorgabe erzwingen.",
+     "struktur_daten": null
+    }
+   ]
+  }
+ ]
+}
