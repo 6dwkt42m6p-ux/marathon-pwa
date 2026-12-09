@@ -1159,3 +1159,16 @@ body {
 }
 .coach-send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .coach-send-btn:not(:disabled):active { opacity: 0.75; }
+
+/* T-328: Rollen-Badge + Zweiteinheit (Doppeltag) */
+.rolle-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 10px;
+  color: #26C6DA;
+  background: #26C6DA1f;
+  border: 1px solid #26C6DA55;
+}
+.session-row.second-session { margin-top: -4px; border-top: 1px dashed var(--border); }

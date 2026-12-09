@@ -45,7 +45,7 @@ function ActivityCard({ act, actIdx, isExpanded, onToggleExpand, syncedPlan, tsb
   // verdict text), so '—' degrades gracefully instead of asserting a wrong phase.
   const phase          = syncedWeek?.phase ?? '—'
   const syncedSession: SyncedPlanSession | null = syncedWeek
-    ? syncedSessionForTag(syncedWeek, actTag)
+    ? syncedSessionForTag(syncedWeek, actTag, act.actType)
     : null
   // plannedSession shape for RunDetail (display only — uses WorkoutSession interface)
   const plannedSession: WorkoutSession | null = syncedSession

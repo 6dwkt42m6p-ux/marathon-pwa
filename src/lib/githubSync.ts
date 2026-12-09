@@ -33,6 +33,15 @@ export class SyncAccessError extends Error {
 }
 
 // T-024: Plan serialized by Streamlit — PWA renders verbatim, never recomputes
+// T-323/T-328: maschinenlesbare Rollen-Vorgabe (nur Rolleneinheiten); hf/watt je nach FTP-Stand.
+export interface SyncedRolle {
+  art:       'lang' | 'kurz' | 'sweetspot' | string
+  dauer_min: [number, number] | number[]
+  hf:        number[] | null
+  watt:      number[] | null
+  ftp_test:  boolean
+}
+
 export interface SyncedPlanSession {
   tag:      string   // "Mo", "Di", etc. — post-weekOverrides day (Desktop-applied)
   typ:      string   // "Regeneration", "Qualität ⭐", etc.
@@ -47,6 +56,8 @@ export interface SyncedPlanSession {
   // T-246 (Desktop) additiv gesetzt; T-247-Reviewer-Hinweis: ohne dieses Feld ist der Wert
   // am realen Sync-Konsumenten typseitig unsichtbar, obwohl coach.py ihn schon serialisiert.
   struktur_daten?: WorkoutStrukturDaten | null
+  // T-323/T-328: nur Rolleneinheiten (typ "Aerob", km null); fehlt bei Laufeinheiten/alten Payloads.
+  rolle?: SyncedRolle | null
 }
 
 export interface SyncedPlanWeek {

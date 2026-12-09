@@ -52,7 +52,7 @@ async function mount(el: React.ReactElement) {
   await act(async () => { root.render(el) })
   await act(async () => { await Promise.resolve() })
 }
-const keyWarnings = () => errSpy.mock.calls.filter(c => String(c[0]).includes('same key') || String(c[0]).includes('unique "key"'))
+const keyWarnings = () => errSpy.mock.calls.filter((c: unknown[]) => String(c[0]).includes('same key') || String(c[0]).includes('unique "key"'))
 const rows = () => Array.from(container.querySelectorAll('.session-row'))
 const dayOfRow = (i: number) => rows()[i].querySelector('.session-day')?.textContent
 
