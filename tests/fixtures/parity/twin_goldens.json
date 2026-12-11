@@ -3911,6 +3911,157 @@
   }
  ],
  "kind": "twin_goldens",
+ "planned_day_type": [
+  {
+   "act_type": "run",
+   "expected_index": 0,
+   "name": "double/run",
+   "sessions": [
+    {
+     "tag": "Do",
+     "typ": "Regeneration"
+    },
+    {
+     "rolle": {
+      "art": "kurz"
+     },
+     "tag": "Do",
+     "typ": "Aerob"
+    }
+   ]
+  },
+  {
+   "act_type": "run",
+   "expected_index": 1,
+   "name": "double_rolle_first/run",
+   "sessions": [
+    {
+     "rolle": {
+      "art": "kurz"
+     },
+     "tag": "Do",
+     "typ": "Aerob"
+    },
+    {
+     "tag": "Do",
+     "typ": "Regeneration"
+    }
+   ]
+  },
+  {
+   "act_type": "ride",
+   "expected_index": 1,
+   "name": "double/ride",
+   "sessions": [
+    {
+     "tag": "Do",
+     "typ": "Regeneration"
+    },
+    {
+     "rolle": {
+      "art": "kurz"
+     },
+     "tag": "Do",
+     "typ": "Aerob"
+    }
+   ]
+  },
+  {
+   "act_type": null,
+   "expected_index": 0,
+   "name": "double/none",
+   "sessions": [
+    {
+     "tag": "Do",
+     "typ": "Regeneration"
+    },
+    {
+     "rolle": {
+      "art": "kurz"
+     },
+     "tag": "Do",
+     "typ": "Aerob"
+    }
+   ]
+  },
+  {
+   "act_type": "hike",
+   "expected_index": 0,
+   "name": "double/hike",
+   "sessions": [
+    {
+     "tag": "Do",
+     "typ": "Regeneration"
+    },
+    {
+     "rolle": {
+      "art": "kurz"
+     },
+     "tag": "Do",
+     "typ": "Aerob"
+    }
+   ]
+  },
+  {
+   "act_type": "ride",
+   "expected_index": 0,
+   "name": "run_only/ride",
+   "sessions": [
+    {
+     "tag": "Do",
+     "typ": "Regeneration"
+    }
+   ]
+  },
+  {
+   "act_type": "run",
+   "expected_index": null,
+   "name": "rolle_only/run",
+   "sessions": [
+    {
+     "rolle": {
+      "art": "kurz"
+     },
+     "tag": "Do",
+     "typ": "Aerob"
+    }
+   ]
+  },
+  {
+   "act_type": "ride",
+   "expected_index": 0,
+   "name": "rolle_only/ride",
+   "sessions": [
+    {
+     "rolle": {
+      "art": "kurz"
+     },
+     "tag": "Do",
+     "typ": "Aerob"
+    }
+   ]
+  },
+  {
+   "act_type": null,
+   "expected_index": 0,
+   "name": "rolle_only/none",
+   "sessions": [
+    {
+     "rolle": {
+      "art": "kurz"
+     },
+     "tag": "Do",
+     "typ": "Aerob"
+    }
+   ]
+  },
+  {
+   "act_type": "run",
+   "expected_index": null,
+   "name": "rest/run",
+   "sessions": []
+  }
+ ],
  "race_predictor": [
   {
    "dist": 10000,

@@ -56,6 +56,7 @@
     {"python": "glossary.label", "ts": "src/lib/glossary.ts#label", "guard": "fixture", "note": "wie help_text — gleiche generierte Datenbasis"},
     {"python": "notes.export_notes_for_sync", "ts": "src/lib/notesSync.ts#reconcilePendingNoteMutations", "guard": "none", "note": "PWA-intern desktopText/normRating spiegeln save_note (strip, [:500] Codepoints, rating clamp [1,5]); kein Golden (T-283-Review)"},
     {"python": "coach_load.classify_hike", "ts": "src/lib/strava/load.ts#classifyHike", "guard": "golden", "note": "T-292 Spaziergang-Filter fuer ATL/CTL; indirekt ueber twin_goldens atl_ctl (walk_recovery)"},
-    {"python": "builtins.round", "ts": "src/lib/pyRound.ts#pyRound", "guard": "golden", "note": "Python-round (half-to-even) fuer Anzeige-/Golden-Paritaet; npRound = pandas/numpy .round (T-292)"}
+    {"python": "builtins.round", "ts": "src/lib/pyRound.ts#pyRound", "guard": "golden", "note": "Python-round (half-to-even) fuer Anzeige-/Golden-Paritaet; npRound = pandas/numpy .round (T-292)"},
+    {"python": "coach_export.select_session_for_activity_type", "ts": "src/lib/plan.ts#syncedSessionForTag", "guard": "golden", "note": "T-330: Typ-Auswahl bei Doppeltag (run -> Lauf, ride -> Rolle, sonst Lauf); twin_goldens.planned_day_type <-> planDoubleDay.test.ts (T-328, handgespiegelt; Konsument in twins.test.ts offen)"}
   ]
 }

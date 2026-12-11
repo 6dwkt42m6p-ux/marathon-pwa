@@ -1,6 +1,6 @@
 {
  "fixtures": {
-  "TWINS.json": "3d22d3eb6c04ed9593bfcd80f67c0e06bcb6a980b15b81937cbc32b2ecef6cd5",
+  "TWINS.json": "decdced8553c49a2ecb67114406c0778a202a2ad155f79e1c9cd5c98e863f172",
   "analyze_run_golden.json": "c520eb406c9e477d148b9ddbc08aa0a82541ea5d823ad1e814ee5a960db224b5",
   "edge_empty.json": "b186175af8bc1c15b74db148c99e80bb54a1fe2fb122f14caf45cd841d5ccc12",
   "real_5km_test_zone_bug.json": "bbec5eee8fa21b60d9c6a1d05a202f6cb53b8eed5df43a216b6568a9317cdf5a",
@@ -19,6 +19,6 @@
   "synthetic_short_strides.json": "c882f808065e5c2ff9d4ec298e0e8ff294cf8a6e5ac6c31414ab4d3ae2056296",
   "synthetic_strides.json": "aa44f8c4a88c1f4ddb393226a23f6d4d0002611980a95b8b7d51b86b22cd2542",
   "synthetic_tempo_stop.json": "72877409a5ff924091c91900aaf8c80758b4ae42e3cbe0921f9881ec2ced33bc",
-  "twin_goldens.json": "03a907cd0e37e059d74650c01a36f01410404beec339203279d4ee7b4275aa64"
+  "twin_goldens.json": "b20843dc7eaa451ba25042a807925a63c6cd501bb9419cc3cbbc6ce1928e74be"
  }
 }
