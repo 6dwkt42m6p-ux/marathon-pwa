@@ -13,6 +13,8 @@ import { computeAtlCtl, runRtss, runHrtss, bikeTss, parseRuns, efficiencyFactorT
 import type { StravaActivity } from './strava'
 import { racePredictor, formatPace } from './vdot'
 import { injuryRisk } from './analytics'
+import { syncedSessionForTag } from './plan'
+import type { SyncedPlanWeek, SyncedPlanSession } from './plan'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = resolve(HERE, '../..')
@@ -153,5 +155,18 @@ describe('T-283 Golden-Paritaet: racePredictor', () => {
 describe('T-283 Golden-Paritaet: formatPace (.5 rundet half-to-even wie Python round)', () => {
   for (const c of gold.format_pace as { sec: number | null; expected: string }[]) {
     goldenIt(`format_pace/${c.sec}`, () => formatPace(c.sec ?? NaN), c.expected)
+  }
+})
+
+describe('T-331 Golden-Paritaet: planned_day_type (syncedSessionForTag)', () => {
+  type DayCase = { name: string; act_type: string | null; sessions: SyncedPlanSession[]; expected_index: number | null }
+  const cases = gold.planned_day_type as DayCase[]
+  it('liefert alle 10 Faelle', () => expect(cases).toHaveLength(10))
+  for (const c of cases) {
+    goldenIt(`planned_day_type/${c.name}`, () => {
+      const week = { sessions: c.sessions } as unknown as SyncedPlanWeek
+      const got = syncedSessionForTag(week, 'Do', c.act_type ?? undefined)
+      return got === null ? null : c.sessions.indexOf(got)
+    }, c.expected_index)
   }
 })
