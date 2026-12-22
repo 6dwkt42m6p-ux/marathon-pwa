@@ -27,8 +27,8 @@ src/
 
 ## Orientierung (T-222)
 
-Zuerst `../Trainingscoach/docs/MODULES.md` lesen (Zweck/Einstieg/Tests je Modul beider Repos, D-065);
-`../Trainingscoach/docs/SYMBOLS.md` nur greppen (`grep -n "symbol" …`), nie voll lesen → gezielt `Read` mit
+`../Trainingscoach/docs/MODULES.md` (Zweck/Einstieg/Tests je Modul beider Repos: `grep -n -A3 "<modul>" …`) und
+`../Trainingscoach/docs/SYMBOLS.md` (`grep -n "symbol" …`) nur greppen, nie voll lesen (D-089) → gezielt `Read` mit
 offset/limit. Beide Dateien werden zentral im Trainingscoach-Repo gepflegt
 (`python3 tools/gen_symbol_index.py` dort ausführen; das dortige Test-Gate prüft Aktualität).
 Jede Datei unter `src/lib` + `src/components` beginnt mit einem `// Inhalt:`-Kopf (≤ 20 Zeilen:
