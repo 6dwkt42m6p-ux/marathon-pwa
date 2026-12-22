@@ -241,10 +241,19 @@ export function isUsingDefaultSettings(): boolean {
 
 // --- Training Notes ---
 
+// T-339: Verpflegungsprotokoll eines Laufs, Feldnamen wie in sync.json (Grenzen: fuelLog.normalizeFuel).
+export interface FuelLog {
+  carbs_g: number  // 0–500; 0 = ohne Verpflegung gelaufen
+  gut:     number  // 1 starke Beschwerden … 5 keine
+  dur_min: number  // 1–600, bewegte Zeit
+  date:    string  // lokaler Lauftag YYYY-MM-DD
+}
+
 export interface ActivityNote {
   text: string
-  rating: number  // 1–5
+  rating: number  // 1–5, 0 = keine Sterne
   savedAt: string // ISO timestamp
+  fuel?: FuelLog | null  // fehlt = nichts dazu gesagt (Desktop-Bestand gilt), null = gelöscht
 }
 
 export function loadNote(activityId: number): ActivityNote | null {
@@ -259,8 +268,9 @@ export function loadNote(activityId: number): ActivityNote | null {
 
 // T-170: return value MUST be consumed by callers (RunDetail.tsx) — a `false` means the note
 // was NOT persisted; showing a "gespeichert" confirmation regardless would silently lose data.
-export function saveNote(activityId: number, text: string, rating: number): boolean {
+export function saveNote(activityId: number, text: string, rating: number, fuel?: FuelLog | null): boolean {
   const note: ActivityNote = { text, rating, savedAt: new Date().toISOString() }
+  if (fuel !== undefined) note.fuel = fuel
   return safeSetItem(`note_${activityId}`, JSON.stringify(note))
 }
 
