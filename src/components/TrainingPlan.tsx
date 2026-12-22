@@ -221,6 +221,9 @@ function SyncedPlanRow({ week, actualKm }: SyncedPlanRowProps) {
               </div>
               <div style={{ fontWeight: 600, marginBottom: '2px' }}>{s.vorgabe}</div>
               <div style={{ color: 'var(--text-2)', lineHeight: 1.5, marginBottom: '2px' }}>{s.struktur}</div>
+              {s.verpflegung?.text && (
+                <div style={{ lineHeight: 1.5, marginBottom: '2px' }}>🍬 Verpflegung: {s.verpflegung.text}</div>
+              )}
               <div style={{ color: 'var(--text-2)', fontSize: '11px', fontStyle: 'italic', lineHeight: 1.5 }}>
                 💡 {s.hinweis}
               </div>
