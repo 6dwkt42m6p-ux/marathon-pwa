@@ -44,6 +44,15 @@ export interface SyncedRolle {
   ftp_test:  boolean
 }
 
+// T-338: Verpflegungsvorgabe (coach_fuel.py); die PWA rechnet nichts und zeigt nur `text`.
+export interface SyncedVerpflegung {
+  rate_gh: number
+  gel_g:   number
+  gels:    { min: number; km: number }[]
+  total_g: number
+  text:    string
+}
+
 export interface SyncedPlanSession {
   tag:      string   // "Mo", "Di", etc. — post-weekOverrides day (Desktop-applied)
   typ:      string   // "Regeneration", "Qualität ⭐", etc.
@@ -60,6 +69,8 @@ export interface SyncedPlanSession {
   struktur_daten?: WorkoutStrukturDaten | null
   // T-323/T-328: nur Rolleneinheiten (typ "Aerob", km null); fehlt bei Laufeinheiten/alten Payloads.
   rolle?: SyncedRolle | null
+  // T-338: nur Läufe ab 90 min; fehlt sonst und bei alten Payloads.
+  verpflegung?: SyncedVerpflegung | null
 }
 
 export interface SyncedPlanWeek {
@@ -89,6 +100,7 @@ export interface SyncedPlan {
   paces:         SyncedPlanPaces
   inputHash:     string
   weeks:         SyncedPlanWeek[]
+  fuel?:         { gel_g: number } | null  // T-338: Gelgröße aus den Desktop-Einstellungen
   ftp?:          number | null   // T-125: FTP from Desktop coach_profile; null when not set
   threshold?:    import('./strava').SyncedThreshold | null   // T-138: threshold for rTSS/hrTSS
   injury_breaks?: import('./injury').RawInjuryBreak[]        // T-132: read-only, Desktop SSoT

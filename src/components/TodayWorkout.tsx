@@ -455,6 +455,12 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
                     <span className="detail-label">Struktur</span>
                     <p>{session.struktur}</p>
                   </div>
+                  {session.verpflegung?.text && (
+                    <div className="detail-block">
+                      <span className="detail-label">🍬 Verpflegung</span>
+                      <p>{session.verpflegung.text}</p>
+                    </div>
+                  )}
                   <div className="detail-hinweis">
                     <span>💡</span>
                     <p>{session.hinweis}</p>

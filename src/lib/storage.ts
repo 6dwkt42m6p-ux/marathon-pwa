@@ -80,7 +80,7 @@ const DEFAULTS: AppSettings = {
   raceType1:       'hm',
   raceDate1:       '2026-10-11',
   raceType2:       'marathon',
-  raceDate2:       '2027-04-25',
+  raceDate2:       '2027-04-18',
   preRaceEnabled:  true,
   experience:      'fortgeschritten',
   name:            '',
