@@ -193,7 +193,7 @@ describe('TodayWorkout — T-217 day-swap persists across reload', () => {
     expect(rows.filter(r => r.textContent?.includes('Lauf B')).length).toBe(1)
   })
 
-  it('Fall E: Zurücksetzen auf Desktop-gebautem Tausch → Anzeige sofort auf Original-Tag, Pending-Hinweis sichtbar, Push-Payload leer', async () => {
+  it('Fall E: Zurücksetzen auf Desktop-gebautem Tausch → Anzeige sofort auf Original-Tag, Push-Payload leer', async () => {
     ;(hasToken as unknown as Mock).mockReturnValue(true)
     ;(pushSync as unknown as Mock).mockResolvedValue(undefined)
     const plan = buildPlan([
@@ -215,8 +215,10 @@ describe('TodayWorkout — T-217 day-swap persists across reload', () => {
     })
 
     const text = container.textContent ?? ''
-    expect(text).toContain('wird beim nächsten Desktop-Sync wirksam')
+    // T-333: gilt sofort überall, kein Warten auf den Desktop mehr.
+    expect(text).not.toContain('wird beim nächsten Desktop-Sync wirksam')
     expect(text).not.toContain('↻ verschoben')
+    expect(text).not.toContain('Zurücksetzen')
 
     const diRow = Array.from(container.querySelectorAll('.session-row')).find(
       row => row.querySelector('.session-day')?.textContent === 'Di'
@@ -269,7 +271,8 @@ describe('TodayWorkout — T-217 day-swap persists across reload', () => {
       await Promise.resolve()
       await Promise.resolve()
     })
-    expect(container.textContent).toContain('wird beim nächsten Desktop-Sync wirksam')
+    // T-333: ohne Pending-Hinweis; der Reset ist sofort sichtbar.
+    expect(container.textContent).not.toContain('↻ verschoben')
 
     // Simuliert einen App-Neustart/Tab-Wechsel NACH einem echten Desktop-Rebuild: neues
     // generatedAt, ein komplett unabhängiger neuer Tausch (Fr→Sa) — der ursprünglich

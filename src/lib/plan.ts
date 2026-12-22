@@ -1,6 +1,6 @@
 // Inhalt: Trainingsplan-Sicht der PWA auf den Desktop-Plan aus sync.json (T-024/T-078).
 // Zweck: aktuelle Woche/Session finden, Staleness, Plan-Abweichung (T-014), Countdown.
-// Einstieg: syncedCurrentWeek, syncedWeekForDate, syncedSessionForTag, syncedSessionsForTag (T-328), isPlanStale,
+// Einstieg: planWithOverrides + applySwap (Tages-Tausch, T-333), syncedCurrentWeek, syncedWeekForDate, syncedSessionForTag, syncedSessionsForTag (T-328), isPlanStale,
 //   weeklyPlanStatus, assessDeviation, assessDeviationForRestDay, daysUntil.
 // T-169: kein lokaler Plan-Generator mehr (driftete vom Desktop ab) — fehlt der Plan,
 //   zeigen Konsumenten einen expliziten Leerzustand.
@@ -32,6 +32,43 @@ export function syncedWeekForDate(plan: SyncedPlan, date: Date): SyncedPlanWeek 
 // T-328: Rolleneinheit (Rad/Rolle) — Feld `rolle` ist nur dort gesetzt.
 export function isRolleSession(s: SyncedPlanSession): boolean {
   return !!s.rolle
+}
+
+const DAY_ORDER = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+const dayRank = (tag: string) => {
+  const i = DAY_ORDER.indexOf(tag)
+  return i < 0 ? DAY_ORDER.length : i
+}
+
+// Einzige Stelle für den effektiven Tag (T-333), Regel wie coach_export.build_plan_payload:
+// original_tag + Tausch-Map der Woche. Ein eingebackenes `tag` wird ignoriert, es kann älter sein als die Map.
+// Ohne original_tag (alte Payloads) ist die Identität unbekannt: Einheit bleibt verbatim.
+export function planWithOverrides(
+  plan: SyncedPlan, weekMapFor: (weekStart: string) => Record<string, string> | null | undefined,
+): SyncedPlan {
+  return {
+    ...plan,
+    weeks: plan.weeks.map(w => {
+      if (!w.sessions?.some(s => s.original_tag)) return w
+      const map = weekMapFor(w.week_start)
+      const sessions = w.sessions
+        .map(s => s.original_tag ? { ...s, tag: map?.[s.original_tag] ?? s.original_tag } : s)
+        .sort((a, b) => dayRank(a.tag) - dayRank(b.tag) || Number(isRolleSession(a)) - Number(isRolleSession(b)))
+      return { ...w, sessions }
+    }),
+  }
+}
+
+// Verschiebt originalDay auf targetDay; Einheiten, die dort liegen, rücken auf den bisherigen Tag.
+// `days` = Ursprungstage der Woche. Liefert nur echte Tausche (Rücktausch -> Eintrag entfällt).
+export function applySwap(
+  map: Record<string, string>, days: string[], originalDay: string, targetDay: string,
+): Record<string, string> {
+  const current = (d: string) => map[d] ?? d
+  const next = { ...map }
+  for (const d of days) if (d !== originalDay && current(d) === targetDay) next[d] = current(originalDay)
+  next[originalDay] = targetDay
+  return Object.fromEntries(Object.entries(next).filter(([from, to]) => from !== to))
 }
 
 // T-328: ALLE Einheiten eines Tags (Doppeltag), Lauf zuerst, sonst Payload-Reihenfolge.

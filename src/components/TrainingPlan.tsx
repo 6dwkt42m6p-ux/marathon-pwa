@@ -1,11 +1,12 @@
 // Inhalt: Plan-Tab — Wochentabelle des Desktop-Plans mit Ist-Km.
 // Einstieg: default export TrainingPlan; SyncedPlanTable/SyncedPlanRow (verbatim, T-024).
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { weekHasSessionError, isPlanStale, sessionKey } from '../lib/plan'
 import RolleBadge from './RolleBadge'
 import { getCachedActivities, parseRuns, computeWeeklyStats, mondayOf, localISODate } from '../lib/strava'
-import { fetchSync, type SyncedPlan, type SyncedPlanWeek } from '../lib/githubSync'
+import type { SyncedPlan, SyncedPlanWeek } from '../lib/githubSync'
+import { useSyncData } from '../hooks/useSyncData'
 import type { AppSettings } from '../lib/storage'
 
 interface Props {
@@ -32,31 +33,11 @@ function phaseColor(phase: string): string {
 }
 
 export default function TrainingPlan({ settings, activitiesVersion = 0 }: Props) {
-  const [syncedPlan, setSyncedPlan] = useState<SyncedPlan | null>(null)
-  const [syncSettings, setSyncSettings] = useState<Record<string, unknown> | null>(null)
-  const [planRecomputeRequested, setPlanRecomputeRequested] = useState(false)
-  const [syncLoading, setSyncLoading] = useState(true)
-  // T-184: sync.json-derived per-activity °C (id-as-string → value). Explicit state (not a
-  // hidden module store) so it participates in the useMemo deps below — otherwise a sync that
-  // resolves after the first render would be invisible to React (coordinator fix-loop finding).
-  const [syncedActivityTemps, setSyncedActivityTemps] = useState<Record<string, number> | undefined>(undefined)
-
-  // Fetch plan from sync.json on mount
-  useEffect(() => {
-    let mounted = true
-    fetchSync()
-      .then(result => {
-        if (mounted && result) {
-          setSyncedPlan(result.data.plan ?? null)
-          setSyncSettings(result.data.settings ?? null)
-          setPlanRecomputeRequested(result.data.planRecomputeRequested ?? false)
-          setSyncedActivityTemps(result.data.activityTemps)
-        }
-      })
-      .catch(() => { /* offline — keep null, show fallback */ })
-      .finally(() => { if (mounted) setSyncLoading(false) })
-    return () => { mounted = false }
-  }, [])
+  const { data: syncData, plan: syncedPlan, loading: syncLoading } = useSyncData()
+  const syncSettings           = syncData?.settings ?? null
+  const planRecomputeRequested = syncData?.planRecomputeRequested ?? false
+  // T-184: explicit useMemo dep below — a sync resolving after the first render must recompute.
+  const syncedActivityTemps    = syncData?.activityTemps
 
   // Re-read cache when App signals a fresh Strava sync (activitiesVersion bump).
   // No longer tied to syncedPlan (Mac-push timing).
