@@ -1,7 +1,7 @@
 // Inhalt: AppSettings + localStorage-Helfer (inkl. Notizen und weekOverrides).
 // Einstieg: safeSetItem (quota-sicher, T-170), loadSettings/saveSettings, mergeSettingsForPush,
 //   mergeRemoteSettings, resolvePreRaceEnabled, resolveRaceTargets, load/save/deleteNote,
-//   applyRemoteWeekOverrides, mark/clear/isWeekOverridePending, swapsToMap, saveWeekMap, effectiveWeekOverrides, sameMap, STORAGE_WARNING_KEY.
+//   applyRemoteWeekOverrides, mark/clear/isWeekOverridePending, holdWeekOverridePending, isWeekOverrideHeld, swapsToMap, saveWeekMap, effectiveWeekOverrides, sameMap, STORAGE_WARNING_KEY.
 // Regeln: neutrale Basis — importiert KEINE andere lib-Datei (Evict per registerEvictCallback).
 
 // ── T-170: quota-safe write helper ──────────────────────────────────────────
@@ -294,6 +294,23 @@ export function isWeekOverridePending(weekKey: string): boolean {
   try { return localStorage.getItem(WEEK_OVERRIDE_PENDING_PREFIX + weekKey) !== null } catch { return false }
 }
 
+// T-334: Wochen mit laufendem oder wartendem Push. Solange beweist "Remote == lokal" nichts, weil ein
+// früherer Push den Stand noch überschreiben kann.
+const _heldWeeks = new Map<string, number>()
+
+export function holdWeekOverridePending(weekKey: string): () => void {
+  _heldWeeks.set(weekKey, (_heldWeeks.get(weekKey) ?? 0) + 1)
+  return () => {
+    const rest = (_heldWeeks.get(weekKey) ?? 1) - 1
+    if (rest > 0) _heldWeeks.set(weekKey, rest)
+    else _heldWeeks.delete(weekKey)
+  }
+}
+
+export function isWeekOverrideHeld(weekKey: string): boolean {
+  return _heldWeeks.has(weekKey)
+}
+
 function loadWeekSwaps(weekKey: string): DaySwap[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(WEEK_OVERRIDE_PREFIX + weekKey) ?? '[]')
@@ -346,7 +363,7 @@ export function applyRemoteWeekOverrides(weekOverrides: Record<string, Record<st
       const map: Record<string, string> = raw && typeof raw === 'object' ? raw : {}
       const arr = loadWeekSwaps(weekKey)
       if (isWeekOverridePending(weekKey)) {
-        if (sameMap(swapsToMap(arr), map)) clearWeekOverridePending(weekKey)
+        if (!isWeekOverrideHeld(weekKey) && sameMap(swapsToMap(arr), map)) clearWeekOverridePending(weekKey)
         continue
       }
       const updated = WEEK_DAYS

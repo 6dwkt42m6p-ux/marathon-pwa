@@ -6,19 +6,22 @@
 //   (TodayWorkout), pushSettings (Settings), pushPlanRecomputeRequest + buildSettingsPushPayload
 //   (TodayWorkout); flushPendingSync (App-Start + Settings-Sync, Notizen + Wochen-Tausche in EINEM
 //   Push, D-070).
+// Reihenfolge (T-334): alle Schreibaktionen laufen nacheinander durch `enqueue`; innerhalb eines Jobs
+//   nur doFetchAndPush aufrufen (fetchAndPush/enqueue dort würde sich selbst blockieren).
 // Token-Policy (T-297): ohne Token kein Netz, kein Marker/Overlay; push* liefern dann false.
 // Fehler: push*/pushPlan* reichen jeden Fehler (inkl. SyncAccessError) an den Aufrufer durch —
 //   der entscheidet still vs. UI-Meldung. flushPendingSync ist best-effort und rejectet nie.
 // Regeln: lib-only (keine Komponenten); Desktop bleibt SSoT, Queues sind PWA→Desktop.
 
-import { fetchSync, pushSync, hasToken, type SyncData } from './githubSync'
+import { fetchSync, pushSync, hasToken, refreshIfOutdated, type SyncData } from './githubSync'
 import {
   appendPendingNoteMutation, loadPendingNoteMutations, mergeNoteMutationQueue,
   markNoteMutationsPushed, reconcilePendingNoteMutations, type NoteMutation,
 } from './notesSync'
 import { savePendingMutation, type InjuryBreakMutation } from './injury'
 import {
-  mergeSettingsForPush, pendingWeekOverrideMaps, clearWeekOverridePending, sameMap, type AppSettings,
+  mergeSettingsForPush, pendingWeekOverrideMaps, clearWeekOverridePending, sameMap,
+  holdWeekOverridePending, isWeekOverrideHeld, type AppSettings,
 } from './storage'
 
 type Builder = (base: SyncData) => SyncData
@@ -32,9 +35,22 @@ interface PushOpts {
 
 interface PushOutcome { sent: boolean; hadRemote: boolean }
 
+let _queue: Promise<unknown> = Promise.resolve()
+
+// Aufrufreihenfolge = Schreibreihenfolge; ein fehlgeschlagener Job hält die folgenden nicht auf.
+function enqueue<T>(job: () => Promise<T>): Promise<T> {
+  const p = _queue.then(job)
+  _queue = p.catch(() => undefined)
+  return p
+}
+
+function fetchAndPush(build: Builder, opts: PushOpts = {}): Promise<PushOutcome> {
+  return enqueue(() => doFetchAndPush(build, opts))
+}
+
 // T-297: the single fetch → build → push path; token policy lives only here (githubSync's own
 // check stays as internal safety net, non-goal). `hadRemote` = pushed onto a fetched file.
-async function fetchAndPush(build: Builder, opts: PushOpts = {}): Promise<PushOutcome> {
+async function doFetchAndPush(build: Builder, opts: PushOpts): Promise<PushOutcome> {
   const skipped = { sent: false, hadRemote: false }
   if (!hasToken()) return skipped
   const remote = opts.base ?? await fetchSync(true)
@@ -73,13 +89,18 @@ export async function pushInjuryMutation(mutation: InjuryBreakMutation): Promise
 
 // T-217/T-260 P-06: marker set by the caller at edit time; cleared here on success via stamp
 // (clear-if-equal), so a late push cannot clear the marker of a newer edit.
-export async function pushWeekOverride(weekKey: string, map: Record<string, string>, stamp: string): Promise<boolean> {
-  const r = await fetchAndPush(base => ({
-    ...base,
-    weekOverrides: { ...(base.weekOverrides ?? {}), [weekKey]: map },
-  }))
-  if (r.sent) clearWeekOverridePending(weekKey, stamp)
-  return r.sent
+export function pushWeekOverride(weekKey: string, map: Record<string, string>, stamp: string): Promise<boolean> {
+  const release = holdWeekOverridePending(weekKey)  // synchron: gilt schon während des Wartens
+  return enqueue(async () => {
+    try {
+      const r = await doFetchAndPush(base => ({
+        ...base,
+        weekOverrides: { ...(base.weekOverrides ?? {}), [weekKey]: map },
+      }), {})
+      if (r.sent) clearWeekOverridePending(weekKey, stamp)
+      return r.sent
+    } finally { release() }
+  })
 }
 
 // T-182 Phase B: settings are merged (mergeSettingsForPush), never replaced.
@@ -106,8 +127,16 @@ export async function pushPlanRecomputeRequest(): Promise<boolean> {
 // until applied) and weeks whose remote map differs (equal ones are cleared without a push — the
 // Settings path has no applyRemoteWeekOverrides beforehand). Each part is read in its own try so
 // corrupt input of one does not block the other; whole body in try — callers `void`, never rejects.
-export async function flushPendingSync(data: SyncData, sha: string): Promise<void> {
+export function flushPendingSync(data: SyncData, sha: string): Promise<void> {
+  return enqueue(() => doFlush(data, sha))
+}
+
+async function doFlush(data: SyncData, sha: string): Promise<void> {
   try {
+    // Überholten Stand ersetzen, sonst gilt Altes als bestätigt.
+    const latest = await refreshIfOutdated(data, sha)
+    if (!latest) return
+    ;({ data, sha } = latest)
     let notes: NoteMutation[] = []
     try {
       const remaining = reconcilePendingNoteMutations({ noteMutations: data.noteMutations, notes: data.plan?.notes })
@@ -118,6 +147,7 @@ export async function flushPendingSync(data: SyncData, sha: string): Promise<voi
     try { weeks = pendingWeekOverrideMaps() } catch { /* storage unreadable */ }
     const weekKeys: string[] = []
     for (const w of Object.keys(weeks)) {
+      if (isWeekOverrideHeld(w)) continue  // eigener Push wartet noch hinter diesem Flush
       const raw = data.weekOverrides?.[w]
       if (sameMap(weeks[w].map, raw && typeof raw === 'object' ? raw : {})) clearWeekOverridePending(w, weeks[w].stamp)
       else weekKeys.push(w)
@@ -133,7 +163,7 @@ export async function flushPendingSync(data: SyncData, sha: string): Promise<voi
       }
       return out
     }
-    const r = await fetchAndPush(build, { base: { data, sha } })
+    const r = await doFetchAndPush(build, { base: { data, sha } })
     if (!r.sent) return
     if (notes.length) markNoteMutationsPushed(notes.map(m => m.ts))
     for (const w of weekKeys) clearWeekOverridePending(w, weeks[w].stamp)

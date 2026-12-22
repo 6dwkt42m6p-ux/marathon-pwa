@@ -1,6 +1,6 @@
 // T-333: Repro-Tests zum Review Wochen-Tausch/Sync (22.12.2026), R-Nummern siehe
 // Trainingscoach/docs/superpowers/plans/2026-12-22-wochentausch-sync.md.
-// R5–R7 kommen mit T-334, R8–R9 mit T-335 (bis dahin skip).
+// R8–R9 kommen mit T-335 (bis dahin skip).
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act } from 'react'
@@ -92,14 +92,14 @@ it('R4b Tausch AUF verschobenen/unverschobenen Tag', async () => {
   await swap('Mi', 'Do')
   expect([row('Speed'), row('Qualität ⭐')]).toEqual(['Do', 'Mi'])
 })
-it.skip('R5 zwei schnelle Tausche: der letzte gewinnt remote', async () => {
+it('R5 zwei schnelle Tausche: der letzte gewinnt remote', async () => {
   await seed({}); putDelay = [80, 5]
   const s1 = markWeekOverridePending(WK, 'a'); const p1 = pushWeekOverride(WK, { Di: 'Mi' }, s1)
   const s2 = markWeekOverridePending(WK, 'b'); const p2 = pushWeekOverride(WK, { Di: 'Do' }, s2)
   await Promise.all([p1, p2])
   expect(remote.weekOverrides[WK]).toEqual({ Di: 'Do' }); expect(isWeekOverridePending(WK)).toBe(false)
 })
-it.skip('R6 langsamer Lese-Request überschreibt den Push-Cache nicht', async () => {
+it('R6 langsamer Lese-Request überschreibt den Push-Cache nicht', async () => {
   await seed({}); let open!: () => void; getGate = new Promise<void>(r => { open = r })
   vi.setSystemTime(new Date('2026-12-20T18:05:00'))
   const slow = gs.fetchSync()
@@ -108,7 +108,7 @@ it.skip('R6 langsamer Lese-Request überschreibt den Push-Cache nicht', async ()
   const r = await gs.fetchSync(); applyRemoteWeekOverrides(r!.data.weekOverrides)
   expect(localStorage.getItem(`week_override_${WK}`)).not.toBeNull()
 })
-it.skip('R7 GET umgeht HTTP-Cache', async () => { await gs.fetchSync(true); expect(opts.at(-1).cache).toMatch(/no-store|no-cache|reload/) })
+it('R7 GET umgeht HTTP-Cache', async () => { await gs.fetchSync(true); expect(opts.at(-1).cache).toMatch(/no-store|no-cache|reload/) })
 it.skip('R8 Rückkehr in die App lädt sync.json neu', async () => {
   await seed({ plan: plan(LIVE) }); await today(); const n = opts.length
   vi.setSystemTime(new Date('2026-12-20T20:00:00'))

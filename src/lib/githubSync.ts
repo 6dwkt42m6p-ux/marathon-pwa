@@ -1,7 +1,7 @@
 // Inhalt: Geraete-Sync ueber data/sync.json im GitHub-Repo (Desktop <-> PWA).
 // Zweck: sync.json lesen (TTL-Cache, UTF-8-sicher, T-208) und schreiben (pushSync);
 //   Typen des Desktop-Plans (T-024: PWA rendert verbatim, rechnet nie neu).
-// Einstieg: fetchSync, pushSync, SyncData, SyncedPlan/SyncedPlanWeek/SyncedPlanSession,
+// Einstieg: fetchSync, refreshIfOutdated, pushSync, SyncData, SyncedPlan/SyncedPlanWeek/SyncedPlanSession,
 //   getToken/setToken/clearToken/hasToken (GitHub-PAT).
 // Regeln: importiert ./storage (safeSetItem) und Typen aus ./plan; Write-back-Queues
 //   (Injury/Notes/weekOverrides) sind PWA->Desktop, Desktop bleibt SSoT.
@@ -134,11 +134,25 @@ function headers() {
   }
 }
 
+// T-334: ein hängender Request würde sonst die Schreib-Warteschlange (syncActions) dauerhaft blockieren.
+const REQUEST_TIMEOUT_MS = 15_000
+function request(url: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, { ...init, headers: headers(), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+}
+
 // Module-level cache for fetchSync — deduplicates parallel calls and avoids
 // redundant GitHub API requests on tab switches within the TTL window.
 const FETCH_TTL_MS = 60_000  // 60 s
 let _fetchCache: { result: { data: SyncData; sha: string } | null; ts: number } | null = null
 let _fetchInFlight: Promise<{ data: SyncData; sha: string } | null> | null = null
+
+// T-334: zählt (möglicherweise) angekommene Schreibzugriffe; davor gestartete Leseantworten verfallen.
+let _writeGen = 0
+const _readGen = new WeakMap<SyncData, number>()  // Stand der Generation, zu dem ein Objekt gelesen wurde
+function _invalidateReads(): void {
+  _writeGen++
+  _fetchCache = null
+}
 
 // T-208: base64 → UTF-8. atob() allein liefert eine Latin-1-Bytefolge — aus "Qualität ⭐"
 // wird "QualitÃ¤t â­". Das blieb monatelang unsichtbar, weil Streamlit mit
@@ -155,14 +169,15 @@ function b64ToUtf8(b64: string): string {
 }
 
 async function _repoAccessible(): Promise<boolean> {
-  const res = await fetch(REPO_URL, { headers: headers() })
+  const res = await request(REPO_URL, { cache: 'no-store' })
   if (res.status === 403 || res.status === 404) return false
   if (!res.ok) throw new Error(`GitHub ${res.status}`)
   return true
 }
 
 async function _doFetchSync(): Promise<{ data: SyncData; sha: string } | null> {
-  const res = await fetch(SYNC_CONTENTS_URL, { headers: headers() })
+  // no-store: GitHub sendet max-age=60, auch der 409-Retry bekäme sonst eine alte sha.
+  const res = await request(SYNC_CONTENTS_URL, { cache: 'no-store' })
   if (res.status === 403) throw new SyncAccessError(403)
   if (res.status === 404) {
     // Privates Repo: 404 heißt auch „kein Zugriff". Nur wenn das Repo lesbar ist, fehlt bloß die Datei.
@@ -187,16 +202,31 @@ export async function fetchSync(force = false): Promise<{ data: SyncData; sha: s
     if (_fetchInFlight) return _fetchInFlight
   }
 
-  _fetchInFlight = _doFetchSync().then(result => {
-    _fetchCache = { result, ts: Date.now() }
-    _fetchInFlight = null
-    return result
-  }).catch(err => {
-    _fetchInFlight = null
-    throw err
+  const p = _fetchCurrent().finally(() => {
+    if (_fetchInFlight === p) _fetchInFlight = null  // eine neuere force-Anfrage nicht abhängen
   })
+  _fetchInFlight = p
+  return p
+}
 
-  return _fetchInFlight
+// Wurde während der Anfrage geschrieben, ist die Antwort überholt: Push-Cache nehmen oder neu lesen.
+async function _fetchCurrent(): Promise<{ data: SyncData; sha: string } | null> {
+  for (;;) {
+    const gen = _writeGen
+    const result = await _doFetchSync()
+    if (gen === _writeGen) {
+      if (result) _readGen.set(result.data, gen)
+      _fetchCache = { result, ts: Date.now() }
+      return result
+    }
+    if (_fetchCache) return _fetchCache.result
+  }
+}
+
+// Wurde seit dem Lesen von `data` geschrieben, den aktuellen Stand liefern, sonst `data` selbst.
+export async function refreshIfOutdated(data: SyncData, sha: string): Promise<{ data: SyncData; sha: string } | null> {
+  const gen = _readGen.get(data)
+  return gen === undefined || gen === _writeGen ? { data, sha } : fetchSync()
 }
 
 // T-151: rebuildFn closes the 409-retry RMW race — called with the freshly fetched
@@ -217,9 +247,14 @@ export async function pushSync(
     content,
   }
   if (sha) body.sha = sha
-  const res = await fetch(SYNC_CONTENTS_URL, {
-    method: 'PUT', headers: headers(), body: JSON.stringify(body),
-  })
+  let res: Response
+  try {
+    res = await request(SYNC_CONTENTS_URL, { method: 'PUT', body: JSON.stringify(body) })
+  } catch (e) {
+    _invalidateReads()  // Abbruch/Netzfehler: der Server kann trotzdem geschrieben haben
+    throw e
+  }
+  if (res.status >= 500) _invalidateReads()
   if (res.status === 403 || res.status === 404) throw new SyncAccessError(res.status)
   if (res.status === 409 && !_retried) {
     // Stale sha due to concurrent Streamlit write — fetch fresh sha and retry once.
@@ -238,6 +273,7 @@ export async function pushSync(
     return pushSync(retryData, fresh.sha, rebuildFn, true)
   }
   if (!res.ok) throw new Error(`GitHub push ${res.status}`)
+  _invalidateReads()  // vor dem Body-Lesen, damit dazwischen keine alte Antwort in den Cache kommt
   // T-260 Fix-Loop 1: the 60-s fetchSync cache still holds the pre-push state — a remount within
   // the TTL would treat it as remote SSoT (weekOverrides) and drop just-pushed changes. Seed the
   // cache with what we wrote (+ new sha from the PUT response); without a sha just invalidate.
@@ -246,5 +282,6 @@ export async function pushSync(
     const j = await res.json()
     if (typeof j?.content?.sha === 'string') newSha = j.content.sha
   } catch { /* no/invalid body */ }
+  if (newSha) _readGen.set(payload, _writeGen)
   _fetchCache = newSha ? { result: { data: payload, sha: newSha }, ts: Date.now() } : null
 }
