@@ -6,6 +6,7 @@ import { DAY_TAGS, type SyncedThreshold } from '../../lib/strava'
 import { analyzeRun, analyzeRide, isWorkoutActivity } from '../../lib/vdot'
 import {
   assessDeviation, assessDeviationForRestDay, syncedWeekForDate, syncedSessionForTag, weekHasSessionError,
+  syncedSessionsForTag, isRolleSession,
   type WorkoutSession, type PlanDeviation,
 } from '../../lib/plan'
 import type { AppSettings } from '../../lib/storage'
@@ -103,8 +104,9 @@ function ActivityCard({ act, actIdx, isExpanded, onToggleExpand, syncedPlan, tsb
   if (actIdx < 7 && syncedPlan && syncedWeek && !weekHasSessionError(syncedWeek)) {
     const tsb = tsbNow ?? 0
     if (!syncedSession) {
-      // Day not in synced plan = rest day
-      deviation = assessDeviationForRestDay(act, tsb)
+      // Keine passende Einheit: Ruhetag oder nur Rolle geplant (T-337)
+      const rollePlanned = syncedSessionsForTag(syncedWeek, DAY_TAGS[act.date.getDay()]).some(isRolleSession)
+      deviation = assessDeviationForRestDay(act, tsb, rollePlanned)
     } else {
       // null classification is fine — assessDeviation handles it
       deviation = assessDeviation(syncedSessionToWorkout(syncedSession), act, null, tsb)
@@ -116,6 +118,7 @@ function ActivityCard({ act, actIdx, isExpanded, onToggleExpand, syncedPlan, tsb
     mehr:      '↗️ mehr',
     weniger:   '↘️ weniger',
     ruhetag:   '💤 Ruhetag trainiert',
+    'statt-rolle': '🔁 Lauf statt Rolle',
     frei:      '',  // no plan — don't show badge
   }
 

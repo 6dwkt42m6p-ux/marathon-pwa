@@ -346,3 +346,24 @@ it('T-335 AC4: voller Speicher + Push-Fehler -> kein Marker, sichtbarer Fehler, 
   await act(async () => btn('Erneut senden').click()); await settle(); spy.mockRestore()
   expect(remote.weekOverrides[WK]).toEqual({ Do: 'Sa', Di: 'Mi' }); expect(status()).toContain('✓ Gespeichert')
 })
+
+// ── T-337: Lauf am Rollen-Tag ───────────────────────────────────────────────
+for (const [name, day, ov] of [['Rollen-Tag', '2026-12-18', {}], ['getauschte Rolle', '2026-12-16', OV]] as const) {
+  it(`T-337 Heute: Lauf am ${name} heißt „Lauf statt Rolle“`, async () => {
+    localStorage.setItem('strava_activities', JSON.stringify([run(day, 10)]))
+    await seed({ plan: plan(LIVE), weekOverrides: ov }); await today()
+    expect(c.textContent).toContain('Rolle (Rad)'); expect(c.textContent).toContain('🔁 Lauf statt Rolle')
+    expect(c.textContent).not.toContain('Training statt Ruhetag')
+  })
+  it(`T-337 Analyse: Lauf am ${name} heißt „Lauf statt Rolle“`, async () => {
+    await act(async () => root.render(<CoachSection {...({ recentActs: parseAllActivities([run(day, 10)] as any), syncLoading: false, syncedPlan: planLib.planWithOverrides(plan(LIVE) as any, w => (ov as any)[w]), tsbData: null, expandedId: null, onToggleExpand() {}, effectiveVdot: 48, settings: S, syncedThreshold: null, syncedTestRuns: {}, noteVersion: 0, onNoteSaved() {} } as any)} />))
+    expect(c.textContent).toContain('🔁 Lauf statt Rolle'); expect(c.textContent).not.toContain('Ruhetag trainiert')
+  })
+}
+it('T-337 echter Ruhetag bleibt in Heute und Analyse ein Ruhetag', async () => {
+  localStorage.setItem('strava_activities', JSON.stringify([run('2026-12-19', 8)]))
+  await seed({ plan: plan(LIVE) }); await today()
+  expect(c.textContent).toContain('Training statt Ruhetag'); expect(c.textContent).not.toContain('statt Rolle')
+  await act(async () => root.render(<CoachSection {...({ recentActs: parseAllActivities([run('2026-12-19', 8)] as any), syncLoading: false, syncedPlan: plan(LIVE), tsbData: null, expandedId: null, onToggleExpand() {}, effectiveVdot: 48, settings: S, syncedThreshold: null, syncedTestRuns: {}, noteVersion: 0, onNoteSaved() {} } as any)} />))
+  expect(c.textContent).toContain('💤 Ruhetag trainiert')
+})

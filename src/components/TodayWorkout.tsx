@@ -8,7 +8,7 @@
 import { useState, useMemo, useEffect, useRef, useSyncExternalStore } from 'react'
 import {
   assessDeviation, assessDeviationForRestDay,
-  syncedCurrentWeek, syncedSessionForTag, sessionKey, isPlanStale, daysUntil, weekHasSessionError, applySwap,
+  syncedCurrentWeek, syncedSessionForTag, syncedSessionsForTag, isRolleSession, sessionKey, isPlanStale, daysUntil, weekHasSessionError, applySwap,
   type PlanDeviation,
 } from '../lib/plan'
 import { buildPaceTable } from '../lib/vdot'
@@ -160,7 +160,8 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
         }
         latestDeviation = assessDeviation(pseudoSession, latestAct, null, tsb)
       } else {
-        latestDeviation = assessDeviationForRestDay(latestAct, tsb)
+        const rollePlanned = syncedSessionsForTag(syncedCurrentW, tag).some(isRolleSession)
+        latestDeviation = assessDeviationForRestDay(latestAct, tsb, rollePlanned)
       }
     }
   }
@@ -286,6 +287,9 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
         }}>
           <div style={{ fontWeight: 700, fontSize: '11px', color: 'var(--text-2)', marginBottom: '6px', letterSpacing: '0.04em' }}>
             LETZTE EINHEIT — PLAN-CHECK
+            {latestDeviation.badge === 'statt-rolle' && (
+              <span style={{ marginLeft: '8px', color: latestDeviation.badgeColor }}>🔁 Lauf statt Rolle</span>
+            )}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', rowGap: '3px', columnGap: '10px' }}>
             <span style={{ color: 'var(--text-2)' }}>Geplant:</span>

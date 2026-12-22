@@ -202,7 +202,7 @@ export interface PlanDeviation {
   actualKm:     number
   kmDelta:      number       // actual − planned (0 when rest day planned)
   coachComment: string
-  badge:        'plangemäß' | 'mehr' | 'weniger' | 'ruhetag' | 'frei'
+  badge:        'plangemäß' | 'mehr' | 'weniger' | 'ruhetag' | 'statt-rolle' | 'frei'
   badgeColor:   string
 }
 
@@ -312,20 +312,24 @@ export function assessDeviation(
   }
 }
 
-// assessDeviationForRestDay: used when the plan shows a rest day and the user trained anyway
+// assessDeviationForRestDay: keine passende Einheit für die Aktivität — Ruhetag, oder (T-337)
+// ein Lauf an einem Tag, für den nur die Rolle geplant ist.
 export function assessDeviationForRestDay(
   actual: ActivitySummary,
   tsb: number,
+  rollePlanned = false,
 ): PlanDeviation {
   const tsbContext  = tsb > -10 ? 'im grünen Bereich' : 'bereits im Minus'
   const actualLabel = actual.actType === 'run' ? 'Lauf' : actual.actType === 'ride' ? 'Radfahrt' : 'Wanderung'
   return {
-    plannedLabel: 'Ruhetag',
+    plannedLabel: rollePlanned ? 'Rolle (Rad)' : 'Ruhetag',
     actualType:   actualLabel,
     actualKm:     actual.distanceKm,
     kmDelta:      actual.distanceKm,
-    coachComment: `Training statt Ruhetag — TSB aktuell ${tsbContext}, beobachte die Erholung.`,
-    badge:        'ruhetag',
+    coachComment: rollePlanned
+      ? 'Lauf statt Rolle — mehr Laufbelastung als geplant, beobachte die Erholung.'
+      : `Training statt Ruhetag — TSB aktuell ${tsbContext}, beobachte die Erholung.`,
+    badge:        rollePlanned ? 'statt-rolle' : 'ruhetag',
     badgeColor:   '#FFC107',
   }
 }
