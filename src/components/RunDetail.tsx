@@ -376,6 +376,7 @@ export default function RunDetail({
   const [noteSaved,  setNoteSaved]    = useState<ActivityNote | null>(effectiveNote)
   const [fuelCarbs,  setFuelCarbs]    = useState<number | null>(effectiveNote?.fuel?.carbs_g ?? null)
   const [fuelGut,    setFuelGut]      = useState<number | null>(effectiveNote?.fuel?.gut ?? null)
+  const [deletedHere, setDeletedHere] = useState(false)  // T-339: „Löschen“ in dieser Ansicht getippt
   // T-170: saveNote() can fail on quota-exhaustion — surfaced instead of a false success.
   const [noteSaveError, setNoteSaveError] = useState<string | null>(null)
 
@@ -411,7 +412,8 @@ export default function RunDetail({
       return { carbs_g: fuelCarbs, gut: fuelGut, dur_min: Math.round(act.durationSec / 60), date: localISODate(act.date) }
     }
     // Nach „Löschen“ hält der Desktop seinen Wert noch bis zum nächsten Abgleich → ausdrücklich löschen.
-    if (fuelEmpty && (fuelDirty || (!noteSaved && syncedNote?.fuel))) return null
+    // Nur `!noteSaved` genügt nicht: So sieht es auch aus, wenn der Desktop-Stand erst nach dem Öffnen eintrifft.
+    if (fuelEmpty && (fuelDirty || (deletedHere && !noteSaved && syncedNote?.fuel))) return null
     return undefined
   }
 
@@ -439,6 +441,7 @@ export default function RunDetail({
     setFuelCarbs(null)
     setFuelGut(null)
     setNoteSaved(null)
+    setDeletedHere(true)
     onNoteSaved()
     await enqueueMutationAndPush(buildDeleteNoteMutation(act.id))
   }

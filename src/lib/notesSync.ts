@@ -238,6 +238,7 @@ export function resolvePendingNoteMutation(
   const newer = sameActivity.filter(m => tsMs(m.ts) > tsMs(pending.ts))
   if (newer.length > 0) {
     // T-339: nie gepushtes fuel, zu dem die neuere (anderes Gerät) nichts sagt: ein Push reicht es im Merge nach.
+    // Bekannte Grenze: Scheitert dieser Push und verarbeitet der Desktop die neuere zuerst, gewinnt danach unser älterer Text.
     const carriesFuel = pending.type === 'save' && !pending.pushed && normalizeFuel(pending.fuel) !== undefined
     return carriesFuel && newer.every(m => m.type === 'save' && m.fuel === undefined) ? 'pending' : 'applied'
   }

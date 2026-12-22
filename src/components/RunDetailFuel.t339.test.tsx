@@ -132,3 +132,11 @@ it('Touch-Ziele der Eingabe sind mindestens 44 px', () => {
   expect(b).toHaveLength(8)
   for (const x of b) expect(parseInt(x.style.minHeight)).toBeGreaterThanOrEqual(44)
 })
+
+it('Desktop-Stand trifft erst nach dem Öffnen ein: Speichern löscht dessen Protokoll nicht', async () => {
+  show()
+  show({ synced: { text: 'a', fuel: FUEL } })
+  await type('Text vom Handy'); await tap('Speichern')
+  expect(queue()).toHaveLength(1)
+  expect('fuel' in queue()[0]).toBe(false)
+})
