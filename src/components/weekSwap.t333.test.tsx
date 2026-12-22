@@ -216,3 +216,29 @@ it('applySwap: Zieltag belegt, Kette, Rücktausch, fremde Einträge bleiben', ()
   expect(planLib.applySwap({ Di: 'Do', Do: 'Di' }, days, 'Di', 'So')).toEqual({ Di: 'So', Do: 'Di', So: 'Do' })
   expect(planLib.applySwap({ Di: 'Mi', Fr: 'Sa' }, days, 'Di', 'Di')).toEqual({ Fr: 'Sa' })
 })
+for (const [name, back] of [['im Plan-Tab', false], ['zurück in Heute', true]] as const)
+it(`T-333 Review: Rücktausch bei laufendem Push behält den Marker ${name}`, async () => {
+  await seed({ plan: plan([ses('Di', 'Speed', 7), ses('Do', 'Qualität ⭐', 8)]) }); await today()
+  let release!: () => void; const gate = new Promise<void>(r => { release = r }); let puts = 0
+  const f = globalThis.fetch as any; const orig = f.getMockImplementation()
+  f.mockImplementation(async (u: string, o: any = {}) => {
+    if (o.method === 'PUT') { const n = ++puts; if (n === 1) await gate; if (n === 2) return R(500, {}) }
+    return orig(u, o)
+  })
+  await swap('Di', 'Sa')
+  vi.setSystemTime(new Date('2026-12-20T18:00:01'))  // sonst gleicher Stamp für beide Tausche
+  await swap('Sa', 'Di')
+  await act(async () => root.render(<TrainingPlan settings={S} />)); await settle()
+  if (back) await today()
+  expect(isWeekOverridePending(WK)).toBe(true)
+  release(); await settle()
+  expect(remote.weekOverrides[WK]).toEqual({ Di: 'Sa' }); expect(isWeekOverridePending(WK)).toBe(true)
+  const r = (await gs.fetchSync(true))!; await flushPendingSync(r.data, r.sha)
+  expect(remote.weekOverrides[WK]).toEqual({}); expect(isWeekOverridePending(WK)).toBe(false)
+})
+it('T-333 Review: Zurücksetzen erscheint auch, wenn der Tausch nur Tage ohne Einheit betrifft', async () => {
+  await seed({ plan: plan([ses('Di', 'Speed', 7), ses('So', 'Ausdauer', 16)]), weekOverrides: { [WK]: { Mi: 'Fr', Fr: 'Mi' } } }); await today()
+  expect(c.textContent).not.toContain('verschoben'); expect(btn('Zurücksetzen')).toBeTruthy()
+  await act(async () => btn('Zurücksetzen').click()); await settle()
+  expect(remote.weekOverrides[WK]).toEqual({}); expect(btn('Zurücksetzen')).toBeUndefined()
+})

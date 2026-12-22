@@ -1,11 +1,12 @@
 // Inhalt: Gemeinsamer Lesezugriff von Heute, Plan und Analyse auf sync.json (T-333).
 // Einstieg: useSyncData() -> { data, plan, loading, setWeekMap }; `plan` trägt bereits die effektiven Tage.
 // Regeln: data.weekOverrides ist die Momentaufnahme Remote + ungepushte lokale Wochen, plan leitet sich nur daraus ab.
+//   Liest nur: Pending-Marker enden in Push/Flush/App-Start, nie beim Tab-Wechsel gegen den Cache.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchSync, type SyncData } from '../lib/githubSync'
 import { planWithOverrides } from '../lib/plan'
-import { applyRemoteWeekOverrides, effectiveWeekOverrides } from '../lib/storage'
+import { effectiveWeekOverrides } from '../lib/storage'
 
 export function useSyncData() {
   const [data, setData] = useState<SyncData | null>(null)
@@ -16,8 +17,6 @@ export function useSyncData() {
     fetchSync()
       .then(result => {
         if (!mounted || !result) return
-        // Beendet Pending-Marker, deren Stand remote schon angekommen ist (T-260 P-06).
-        applyRemoteWeekOverrides(result.data.weekOverrides)
         setData({ ...result.data, weekOverrides: effectiveWeekOverrides(result.data.weekOverrides) })
       })
       .catch(() => { /* offline: Konsumenten zeigen ihren Leerzustand */ })

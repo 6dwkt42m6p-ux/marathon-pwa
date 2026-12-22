@@ -134,7 +134,8 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
     const originalTag = s.original_tag ?? s.tag
     return { ...s, originalTag, isShifted: s.tag !== originalTag }
   })
-  const hasOverrides = displaySessions.some(s => s.isShifted)
+  // Aus der Wochen-Map, nicht aus den Einheiten: sie kann auch nur Tage ohne Einheit betreffen.
+  const hasOverrides = Object.entries(syncData?.weekOverrides?.[wKey] ?? {}).some(([from, to]) => from !== to)
 
   // T-260 P-06: pending = "not yet successfully pushed"; pushWeekOverride clears it via stamp, so a
   // late-resolving older push cannot clear the marker of a newer edit.
