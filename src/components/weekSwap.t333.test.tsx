@@ -1,6 +1,6 @@
 // T-333: Repro-Tests zum Review Wochen-Tausch/Sync (22.12.2026), R-Nummern siehe
 // Trainingscoach/docs/superpowers/plans/2026-12-22-wochentausch-sync.md.
-// R8–R9 kommen mit T-335 (bis dahin skip).
+// R8–R9 und die Fälle zu Rückkehr/Speicherstatus am Ende gehören zu T-335.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act } from 'react'
@@ -13,6 +13,7 @@ import { applyRemoteWeekOverrides, markWeekOverridePending, isWeekOverridePendin
 import { pushWeekOverride, flushPendingSync } from '../lib/syncActions'
 import { parseAllActivities } from '../lib/strava'
 import * as planLib from '../lib/plan'
+import * as syncActions from '../lib/syncActions'
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 const WK = '2026-12-14'
 const S = { vdot: 47.9, maxHr: 190, restHr: 50, currentWeeklyKm: 50, runsPerWeek: 5, raceType1: 'hm', raceDate1: '2026-10-11', raceType2: 'marathon', raceDate2: '2027-04-25', preRaceEnabled: true, experience: 'fortgeschritten', name: '' } as any
@@ -31,6 +32,7 @@ let c: HTMLDivElement, root: Root
 let gs: typeof import('../lib/githubSync')
 beforeEach(async () => {
   localStorage.clear(); localStorage.setItem('github_sync_token', 't')
+  ;(syncActions as any).resetWeekSaveStatus?.()
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-20T18:00:00'))
   remote = {}; sha = 1; opts = []; putDelay = []; getGate = null
   vi.stubGlobal('fetch', vi.fn(async (_u: string, o: any = {}) => {
@@ -109,13 +111,13 @@ it('R6 langsamer Lese-Request überschreibt den Push-Cache nicht', async () => {
   expect(localStorage.getItem(`week_override_${WK}`)).not.toBeNull()
 })
 it('R7 GET umgeht HTTP-Cache', async () => { await gs.fetchSync(true); expect(opts.at(-1).cache).toMatch(/no-store|no-cache|reload/) })
-it.skip('R8 Rückkehr in die App lädt sync.json neu', async () => {
+it('R8 Rückkehr in die App lädt sync.json neu', async () => {
   await seed({ plan: plan(LIVE) }); await today(); const n = opts.length
   vi.setSystemTime(new Date('2026-12-20T20:00:00'))
   await act(async () => { document.dispatchEvent(new Event('visibilitychange')) }); await settle()
   expect(opts.length).toBeGreaterThan(n)
 })
-it.skip('R9 fehlgeschlagener Push ist sichtbar', async () => {
+it('R9 fehlgeschlagener Push ist sichtbar', async () => {
   await seed({ plan: plan(LIVE) }); await today(); const before = c.textContent
   const f = globalThis.fetch as any; f.mockImplementation(async () => R(403, {}))
   await swap('Do', 'Sa'); expect(isWeekOverridePending(WK)).toBe(true)
@@ -241,4 +243,106 @@ it('T-333 Review: Zurücksetzen erscheint auch, wenn der Tausch nur Tage ohne Ei
   expect(c.textContent).not.toContain('verschoben'); expect(btn('Zurücksetzen')).toBeTruthy()
   await act(async () => btn('Zurücksetzen').click()); await settle()
   expect(remote.weekOverrides[WK]).toEqual({}); expect(btn('Zurücksetzen')).toBeUndefined()
+})
+
+// ── T-335: Rückkehr in die App und Speicherstatus ───────────────────────────
+const status = () => c.querySelector('[role="status"]')?.textContent ?? ''
+const gets = () => opts.filter(o => o.method !== 'PUT').length
+const later = () => vi.setSystemTime(new Date(Date.now() + 2 * 3600_000))
+const fire = async (...events: string[]) => {
+  await act(async () => { for (const e of events) (e === 'online' ? window : document).dispatchEvent(new Event(e)) }); await settle()
+}
+const TWO = [ses('Di', 'Speed', 7), ses('Do', 'Qualität ⭐', 8)]
+// PUTs in Aufrufreihenfolge: true = durchlassen, Zahl = Fehlerstatus; optional erst nach Freigabe.
+function putScript(...steps: Array<true | number>) {
+  const gates: Array<() => void> = []
+  const f = globalThis.fetch as any; const orig = f.getMockImplementation(); let n = 0
+  f.mockImplementation(async (u: string, o: any = {}) => {
+    if (o.method !== 'PUT') return orig(u, o)
+    const i = n++; await new Promise<void>(r => { gates[i] = r })
+    const step = steps[i] ?? true
+    return step === true ? orig(u, o) : R(step, {})
+  })
+  return { release: async (i: number) => { await act(async () => gates[i]()); await settle() }, restore: () => f.mockImplementation(orig) }
+}
+function quotaFor(prefix: string) {
+  const orig = Storage.prototype.setItem
+  return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+    if (k.startsWith(prefix)) throw new DOMException('voll', 'QuotaExceededError')
+    orig.call(this, k, v)
+  })
+}
+it('T-335 Rückkehr zeigt Desktop-Änderungen; visibilitychange + online ergeben eine Anfrage', async () => {
+  await seed({ plan: plan(TWO) }); await today(); const n = gets(); later()
+  remote = { plan: plan(TWO), weekOverrides: { [WK]: { Di: 'Mi' } } }; sha++
+  await fire('visibilitychange', 'online'); await fire('online')
+  expect(gets()).toBe(n + 1); expect(row('Speed')).toBe('Mi')
+})
+it('T-335 online nach Offline-Fehlschlag lädt erneut, unsichtbar lädt nicht, nach Unmount kein Listener', async () => {
+  await seed({ plan: plan(TWO) }); await today(); later()
+  const f = globalThis.fetch as any; const orig = f.getMockImplementation()
+  f.mockImplementation(async () => { throw new TypeError('offline') })
+  await fire('visibilitychange'); expect(row('Speed')).toBe('Di')
+  f.mockImplementation(orig); remote = { plan: plan(TWO), weekOverrides: { [WK]: { Di: 'Mi' } } }; sha++
+  const vis = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden'); const n = gets()
+  await fire('visibilitychange'); expect(gets()).toBe(n)
+  vis.mockRestore()
+  await fire('online'); expect(row('Speed')).toBe('Mi')
+  await act(async () => root.render(<div />)); later(); const m = gets()
+  await fire('visibilitychange', 'online'); expect(gets()).toBe(m)
+})
+for (const [name, quota] of [['', false], [' bei vollem Speicher', true]] as const)
+it(`T-335 Rückkehr während eines laufenden Tauschs behält Anzeige und Marker${name}`, async () => {
+  await seed({ plan: plan(TWO) }); await today()
+  const p = putScript(true); const spy = quota ? quotaFor('week_override_') : null
+  await swap('Di', 'Sa'); later(); await fire('visibilitychange', 'online')
+  expect(row('Speed')).toBe('Sa'); expect(isWeekOverridePending(WK)).toBe(!quota); expect(status()).toContain('Speichert …')
+  await p.release(0); spy?.mockRestore()
+  expect(row('Speed')).toBe('Sa'); expect(status()).toContain('✓ Gespeichert'); expect(remote.weekOverrides[WK]).toEqual({ Di: 'Sa' })
+})
+it('T-335 zwei schnelle Tausche: nur der Ausgang des letzten zählt (erster scheitert)', async () => {
+  await seed({ plan: plan(TWO) }); await today(); const p = putScript(500, true)
+  await swap('Di', 'Mi'); vi.setSystemTime(new Date(Date.now() + 1000)); await swap('Mi', 'Sa')
+  await p.release(0); expect(status()).toContain('Speichert …'); expect(status()).not.toContain('ausstehend')
+  await p.release(1); expect(status()).toContain('✓ Gespeichert')
+})
+it('T-335 zwei schnelle Tausche: letzter scheitert -> ausstehend, „Erneut senden“ holt nach', async () => {
+  await seed({ plan: plan(TWO) }); await today(); const p = putScript(true, 500)
+  await swap('Di', 'Mi'); vi.setSystemTime(new Date(Date.now() + 1000)); await swap('Mi', 'Sa')
+  await p.release(0); expect(status()).toContain('Speichert …')
+  await p.release(1); expect(status()).toContain('Übertragung ausstehend, wird automatisch nachgeholt')
+  p.restore()
+  await act(async () => btn('Erneut senden').click()); await settle()
+  expect(status()).toContain('✓ Gespeichert'); expect(remote.weekOverrides[WK]).toEqual({ Di: 'Sa' })
+})
+it('T-335 Zugriffsfehler zeigt den Fehlertext', async () => {
+  await seed({ plan: plan(TWO) }); await today()
+  ;(globalThis.fetch as any).mockImplementation(async () => R(403, {}))
+  await swap('Di', 'Sa'); expect(status()).toContain('ausstehend'); expect(status()).toContain('keinen Zugriff')
+})
+it('T-335 beim Öffnen mit pendender Woche erscheint der Hinweis, der Flush räumt ihn weg', async () => {
+  local([{ originalDay: 'Di', currentDay: 'Mi' }]); markWeekOverridePending(WK)
+  await seed({ plan: plan(TWO) }); await today()
+  expect(status()).toContain('ausstehend'); expect(btn('Erneut senden')).toBeTruthy()
+  const r = (await gs.fetchSync())!
+  await act(async () => { await flushPendingSync(r.data, r.sha) }); await settle()
+  expect(status()).not.toContain('ausstehend'); expect(btn('Erneut senden')).toBeUndefined()
+})
+it('T-335 ohne Token kein Versprechen auf automatisches Nachholen', async () => {
+  await seed({ plan: plan(TWO) }); await today(); localStorage.removeItem('github_sync_token')
+  await swap('Di', 'Sa')
+  expect(status()).toContain('GitHub-Token'); expect(status()).not.toContain('automatisch nachgeholt')
+})
+it('T-335 AC4: voller Speicher + Push-Fehler -> kein Marker, sichtbarer Fehler, Flush löscht nichts', async () => {
+  const keep = { [WK]: { Do: 'Sa' } }
+  await seed({ plan: plan(TWO), weekOverrides: keep }); await today()
+  const online = failPuts(); const spy = quotaFor('week_override_')
+  markWeekOverridePending(WK)  // älterer, noch offener Tausch ist damit überholt
+  await swap('Di', 'Mi')
+  expect(isWeekOverridePending(WK)).toBe(false)
+  expect(status()).toContain('Nicht gespeichert'); expect(status()).toContain('Gerätespeicher voll')
+  online(); const r = (await gs.fetchSync(true))!; await flushPendingSync(r.data, r.sha)
+  expect(remote.weekOverrides).toEqual(keep)
+  await act(async () => btn('Erneut senden').click()); await settle(); spy.mockRestore()
+  expect(remote.weekOverrides[WK]).toEqual({ Do: 'Sa', Di: 'Mi' }); expect(status()).toContain('✓ Gespeichert')
 })

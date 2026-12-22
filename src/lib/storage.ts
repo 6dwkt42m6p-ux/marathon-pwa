@@ -1,7 +1,7 @@
 // Inhalt: AppSettings + localStorage-Helfer (inkl. Notizen und weekOverrides).
 // Einstieg: safeSetItem (quota-sicher, T-170), loadSettings/saveSettings, mergeSettingsForPush,
 //   mergeRemoteSettings, resolvePreRaceEnabled, resolveRaceTargets, load/save/deleteNote,
-//   applyRemoteWeekOverrides, mark/clear/isWeekOverridePending, holdWeekOverridePending, isWeekOverrideHeld, swapsToMap, saveWeekMap, effectiveWeekOverrides, sameMap, STORAGE_WARNING_KEY.
+//   applyRemoteWeekOverrides, subscribe/notifyWeekState, mark/clear/isWeekOverridePending, holdWeekOverridePending, isWeekOverrideHeld, swapsToMap, saveWeekMap, effectiveWeekOverrides, sameMap, STORAGE_WARNING_KEY.
 // Regeln: neutrale Basis — importiert KEINE andere lib-Datei (Evict per registerEvictCallback).
 
 // ── T-170: quota-safe write helper ──────────────────────────────────────────
@@ -276,10 +276,19 @@ const WEEK_OVERRIDE_PENDING_PREFIX = 'wo_pending_'
 const WEEK_DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 export type DaySwap = { originalDay: string; currentDay: string }
 
+// T-335: Anzeige des Speicherstatus folgt Marker- und Push-Änderungen.
+const _weekListeners = new Set<() => void>()
+export function subscribeWeekState(listener: () => void): () => void {
+  _weekListeners.add(listener)
+  return () => { _weekListeners.delete(listener) }
+}
+export function notifyWeekState(): void { _weekListeners.forEach(l => l()) }
+
 // T-260 P-06: a local swap not yet confirmed in the remote sync.json. Value = stamp of the local
 // edit, so a push that resolves late cannot clear the marker of a newer edit (clear-if-equal).
 export function markWeekOverridePending(weekKey: string, stamp: string = new Date().toISOString()): string {
   safeSetItem(WEEK_OVERRIDE_PENDING_PREFIX + weekKey, stamp)
+  notifyWeekState()
   return stamp
 }
 
@@ -288,6 +297,7 @@ export function clearWeekOverridePending(weekKey: string, stamp?: string): void 
     const k = WEEK_OVERRIDE_PENDING_PREFIX + weekKey
     if (stamp === undefined || localStorage.getItem(k) === stamp) localStorage.removeItem(k)
   } catch { /* iOS private mode */ }
+  notifyWeekState()
 }
 
 export function isWeekOverridePending(weekKey: string): boolean {
@@ -298,12 +308,17 @@ export function isWeekOverridePending(weekKey: string): boolean {
 // früherer Push den Stand noch überschreiben kann.
 const _heldWeeks = new Map<string, number>()
 
-export function holdWeekOverridePending(weekKey: string): () => void {
+// Map des jüngsten laufenden Pushs: gilt für die Anzeige auch dann, wenn sie lokal nicht speicherbar war.
+const _heldMaps = new Map<string, Record<string, string>>()
+
+export function holdWeekOverridePending(weekKey: string, map?: Record<string, string>): () => void {
+  if (map) _heldMaps.set(weekKey, map)
   _heldWeeks.set(weekKey, (_heldWeeks.get(weekKey) ?? 0) + 1)
   return () => {
     const rest = (_heldWeeks.get(weekKey) ?? 1) - 1
     if (rest > 0) _heldWeeks.set(weekKey, rest)
-    else _heldWeeks.delete(weekKey)
+    else { _heldWeeks.delete(weekKey); _heldMaps.delete(weekKey) }
+    notifyWeekState()
   }
 }
 
@@ -389,12 +404,13 @@ export function pendingWeekOverrideMaps(): Record<string, { stamp: string; map: 
   return out
 }
 
-// T-333: gültige Tausche aller Wochen — ungepushte Woche -> lokale Map, sonst Remote (T-260 P-06).
+// T-333: gültige Tausche aller Wochen — laufender Push vor ungepushter lokaler Map vor Remote (T-260 P-06).
 export function effectiveWeekOverrides(
   remote: Record<string, Record<string, string>> | null | undefined,
 ): Record<string, Record<string, string>> {
   const out: Record<string, Record<string, string>> = {}
   for (const [wk, map] of Object.entries(remote ?? {})) if (map && typeof map === 'object') out[wk] = map
   for (const [wk, { map }] of Object.entries(pendingWeekOverrideMaps())) out[wk] = map
+  for (const [wk, map] of _heldMaps) out[wk] = map
   return out
 }

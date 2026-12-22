@@ -5,7 +5,7 @@
 // Regeln: Plan verbatim rendern (T-024); effektiver Tag kommt nur aus useSyncData/planWithOverrides (T-333),
 //   Tausch geht als weekOverrides an den Desktop (T-217/T-231).
 
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef, useSyncExternalStore } from 'react'
 import {
   assessDeviation, assessDeviationForRestDay,
   syncedCurrentWeek, syncedSessionForTag, sessionKey, isPlanStale, daysUntil, weekHasSessionError, applySwap,
@@ -18,9 +18,11 @@ import {
   type SyncedThreshold,
 } from '../lib/strava'
 import type { AppSettings } from '../lib/storage'
-import { resolvePreRaceEnabled, markWeekOverridePending, saveWeekMap } from '../lib/storage'
+import {
+  resolvePreRaceEnabled, isWeekOverridePending, pendingWeekOverrideMaps, subscribeWeekState,
+} from '../lib/storage'
 import { useSyncData } from '../hooks/useSyncData'
-import { pushWeekOverride, pushPlanRecomputeRequest } from '../lib/syncActions'
+import { saveWeekSwap, weekSaveStatus, pushPlanRecomputeRequest } from '../lib/syncActions'
 import RolleBadge from './RolleBadge'
 
 interface Props {
@@ -40,6 +42,43 @@ const DAYS_ORDER = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 // T-024: plan-relevant input fingerprint — when this changes, request recompute
 function planInputFingerprint(s: AppSettings): string {
   return [s.vdot, s.currentWeeklyKm, s.runsPerWeek, s.raceType1, s.raceDate1, s.raceType2, s.raceDate2, s.preRaceEnabled, s.experience].join('|')
+}
+
+// T-335: Speicherstatus der Wochen-Tausche — Push-Ausgang plus offener Marker.
+function SaveStatus({ weekKey, onRetry }: { weekKey: string; onRetry: (map: Record<string, string>) => void }) {
+  const save    = useSyncExternalStore(subscribeWeekState, () => weekSaveStatus(weekKey))
+  const pending = useSyncExternalStore(subscribeWeekState, () => isWeekOverridePending(weekKey))
+  const noToken = save?.state === 'noToken'
+  const lost    = (save?.state === 'failed' || noToken) && !save.stored
+  let text = ''
+  let retry = false
+  if (save?.state === 'saving') text = 'Speichert …'
+  else if (noToken) {
+    text = '⚠️ Nicht übertragen: ohne GitHub-Token (Einstellungen) bleibt der Tausch nur auf diesem Gerät'
+    retry = true
+  } else if (pending) {
+    text = '⚠️ Übertragung ausstehend, wird automatisch nachgeholt'
+    retry = true
+  } else if (lost) {
+    text = '⚠️ Nicht gespeichert, der Tausch wird nicht automatisch nachgeholt'
+    retry = true
+  } else if (save) text = '✓ Gespeichert'
+
+  const error = retry ? save?.error : null
+  return (
+    <div role="status" style={{ fontSize: '12px', color: retry ? '#FF9800' : 'var(--text-2)' }}>
+      {text}{error && ` (${error})`}
+      {retry && (
+        <button
+          className="btn-small"
+          onClick={() => onRetry(lost ? save.map : pendingWeekOverrideMaps()[weekKey]?.map ?? {})}
+          style={{ fontSize: '11px', padding: '3px 8px', marginLeft: '8px' }}
+        >
+          Erneut senden
+        </button>
+      )}
+    </div>
+  )
 }
 
 export default function TodayWorkout({ settings, activitiesVersion = 0, effectiveVdot = settings.vdot, syncedFtp, syncedThreshold }: Props) {
@@ -137,16 +176,12 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
   // Aus der Wochen-Map, nicht aus den Einheiten: sie kann auch nur Tage ohne Einheit betreffen.
   const hasOverrides = Object.entries(syncData?.weekOverrides?.[wKey] ?? {}).some(([from, to]) => from !== to)
 
-  // T-260 P-06: pending = "not yet successfully pushed"; pushWeekOverride clears it via stamp, so a
+  // T-260 P-06: pending = "not yet successfully pushed"; saveWeekSwap pushes and clears it via stamp, so a
   // late-resolving older push cannot clear the marker of a newer edit.
-  async function persistWeek(map: Record<string, string>) {
+  function persistWeek(map: Record<string, string>) {
     setSwapping(null)
-    saveWeekMap(wKey, map)
-    const stamp = markWeekOverridePending(wKey)
+    void saveWeekSwap(wKey, map)  // Ausgang steht in weekSaveStatus
     setWeekMap(wKey, map)
-    try {
-      await pushWeekOverride(wKey, map, stamp)
-    } catch { /* sync failure is non-critical — week stays pending, re-pushed on next App start */ }
   }
 
   // T-328: Doppeltag-Einheiten teilen den Ursprungstag und wandern gemeinsam.
@@ -154,12 +189,12 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
   function handleSwap(originalDay: string, targetDay: string) {
     const days = displaySessions.map(s => s.originalTag)
     setExpanded(targetDay)
-    void persistWeek(applySwap(syncData?.weekOverrides?.[wKey] ?? {}, days, originalDay, targetDay))
+    persistWeek(applySwap(syncData?.weekOverrides?.[wKey] ?? {}, days, originalDay, targetDay))
   }
 
   // T-231: "Zurücksetzen" entfernt ALLE Tausche der Woche, auch vom Desktop eingebackene.
   function resetOverrides() {
-    void persistWeek({})
+    persistWeek({})
   }
 
   const plannedKmSynced  = syncedCurrentW?.planned_km ?? 0
@@ -284,13 +319,16 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
       </div>
 
       {/* Wochenplan header row */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div className="section-title" style={{ flex: 1 }}>Wochenplan</div>
-        {hasOverrides && (
-          <button className="btn-small" onClick={resetOverrides} style={{ fontSize: '11px', padding: '3px 8px' }}>
-            ↺ Zurücksetzen
-          </button>
-        )}
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="section-title" style={{ flex: 1 }}>Wochenplan</div>
+          {hasOverrides && (
+            <button className="btn-small" onClick={resetOverrides} style={{ fontSize: '11px', padding: '3px 8px' }}>
+              ↺ Zurücksetzen
+            </button>
+          )}
+        </div>
+        <SaveStatus weekKey={wKey} onRetry={persistWeek} />
       </div>
 
       <div className="sessions-list">

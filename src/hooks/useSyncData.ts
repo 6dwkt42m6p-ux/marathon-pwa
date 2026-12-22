@@ -1,10 +1,11 @@
 // Inhalt: Gemeinsamer Lesezugriff von Heute, Plan und Analyse auf sync.json (T-333).
 // Einstieg: useSyncData() -> { data, plan, loading, setWeekMap }; `plan` trägt bereits die effektiven Tage.
 // Regeln: data.weekOverrides ist die Momentaufnahme Remote + ungepushte lokale Wochen, plan leitet sich nur daraus ab.
-//   Liest nur: Pending-Marker enden in Push/Flush/App-Start, nie beim Tab-Wechsel gegen den Cache.
+//   Liest nur: Pending-Marker enden in Push/Flush/App-Start/-Rückkehr, nie beim Tab-Wechsel gegen den Cache.
+//   Lädt bei App-Rückkehr und `online` neu (T-335).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { fetchSync, type SyncData } from '../lib/githubSync'
+import { fetchSync, fetchSyncFresh, onAppResume, type SyncData } from '../lib/githubSync'
 import { planWithOverrides } from '../lib/plan'
 import { effectiveWeekOverrides } from '../lib/storage'
 
@@ -14,14 +15,16 @@ export function useSyncData() {
 
   useEffect(() => {
     let mounted = true
-    fetchSync()
+    const load = (request: typeof fetchSync) => request()
       .then(result => {
         if (!mounted || !result) return
         setData({ ...result.data, weekOverrides: effectiveWeekOverrides(result.data.weekOverrides) })
       })
-      .catch(() => { /* offline: Konsumenten zeigen ihren Leerzustand */ })
+      .catch(() => { /* offline: bisheriger Stand bzw. Leerzustand bleibt */ })
       .finally(() => { if (mounted) setLoading(false) })
-    return () => { mounted = false }
+    void load(fetchSync)
+    const unsubscribe = onAppResume(() => void load(fetchSyncFresh))
+    return () => { mounted = false; unsubscribe() }
   }, [])
 
   const syncedPlan = data?.plan

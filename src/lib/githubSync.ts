@@ -1,7 +1,7 @@
 // Inhalt: Geraete-Sync ueber data/sync.json im GitHub-Repo (Desktop <-> PWA).
 // Zweck: sync.json lesen (TTL-Cache, UTF-8-sicher, T-208) und schreiben (pushSync);
 //   Typen des Desktop-Plans (T-024: PWA rendert verbatim, rechnet nie neu).
-// Einstieg: fetchSync, refreshIfOutdated, pushSync, SyncData, SyncedPlan/SyncedPlanWeek/SyncedPlanSession,
+// Einstieg: fetchSync, fetchSyncFresh + onAppResume (T-335), refreshIfOutdated, pushSync, SyncData, SyncedPlan/SyncedPlanWeek/SyncedPlanSession,
 //   getToken/setToken/clearToken/hasToken (GitHub-PAT).
 // Regeln: importiert ./storage (safeSetItem) und Typen aus ./plan; Write-back-Queues
 //   (Injury/Notes/weekOverrides) sind PWA->Desktop, Desktop bleibt SSoT.
@@ -136,8 +136,28 @@ function headers() {
 
 // T-334: ein hängender Request würde sonst die Schreib-Warteschlange (syncActions) dauerhaft blockieren.
 const REQUEST_TIMEOUT_MS = 15_000
-function request(url: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(url, { ...init, headers: headers(), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+async function request(url: string, init: RequestInit = {}): Promise<Response> {
+  const req = { ...init, headers: headers() }
+  if (typeof AbortSignal.timeout === 'function') {
+    return fetch(url, { ...req, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+  }
+  // T-335: iOS < 16. Der Timer deckt auch das Lesen des Bodys ab und endet erst danach.
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS)
+  const done = () => clearTimeout(timer)
+  let res: Response
+  try {
+    res = await fetch(url, { ...req, signal: ctl.signal })
+  } catch (e) {
+    done()
+    throw e
+  }
+  if (!res.ok) done()  // Fehlerantworten werden nicht gelesen
+  else {
+    const json = res.json.bind(res)
+    res.json = () => json().finally(done)
+  }
+  return res
 }
 
 // Module-level cache for fetchSync — deduplicates parallel calls and avoids
@@ -207,6 +227,26 @@ export async function fetchSync(force = false): Promise<{ data: SyncData; sha: s
   })
   _fetchInFlight = p
   return p
+}
+
+// T-335: für die Rückkehr in die App — Cache umgehen, aber kurz aufeinander folgende Ereignisse
+// (visibilitychange + online, mehrere Konsumenten) teilen sich eine Anfrage.
+const RESUME_DEDUPE_MS = 5_000
+export function fetchSyncFresh(): Promise<{ data: SyncData; sha: string } | null> {
+  if (_fetchInFlight) return _fetchInFlight  // nicht über fetchSync: das läse erst den 60-s-Cache
+  const age = _fetchCache ? Date.now() - _fetchCache.ts : -1
+  return fetchSync(age < 0 || age >= RESUME_DEDUPE_MS)
+}
+
+/** Ruft `resume` bei Rückkehr in die App und bei wiederhergestelltem Netz; liefert das Abmelden. */
+export function onAppResume(resume: () => void): () => void {
+  const onVisibility = () => { if (document.visibilityState === 'visible') resume() }
+  document.addEventListener('visibilitychange', onVisibility)
+  window.addEventListener('online', resume)
+  return () => {
+    document.removeEventListener('visibilitychange', onVisibility)
+    window.removeEventListener('online', resume)
+  }
 }
 
 // Wurde während der Anfrage geschrieben, ist die Antwort überholt: Push-Cache nehmen oder neu lesen.
