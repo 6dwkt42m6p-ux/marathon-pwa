@@ -10,12 +10,14 @@ import {
   fetchActivityStreams,
   fetchActivityLaps,
   classifyWorkoutStructure,
+  localISODate,
   type ActivitySummary,
   type WorkoutClassification,
   type ActivityStreams,
 } from '../lib/strava'
 import { analyzeRun, analyzeWorkoutLaps, formatPace, type WorkoutLapAnalysis } from '../lib/vdot'
-import { loadNote, saveNote, deleteNote, type ActivityNote } from '../lib/storage'
+import { loadNote, saveNote, deleteNote, type ActivityNote, type FuelLog } from '../lib/storage'
+import { canLogFuel, gelSize } from '../lib/fuelLog'
 import type { WorkoutSession, PlanDeviation, WorkoutStrukturDaten } from '../lib/plan'
 import { sessionExecutionQuality, executionBadgeParts, dataQualityScore } from '../lib/analytics'
 import {
@@ -25,6 +27,7 @@ import {
 import { pyRound } from '../lib/pyRound'
 import { helpText } from '../lib/glossary'
 import { HelpToggle } from './analysis/HelpToggle'
+import { FuelLogInput } from './FuelLogInput'
 import { pushNoteMutations } from '../lib/syncActions'
 import {
   buildSaveNoteMutation, buildDeleteNoteMutation,
@@ -340,6 +343,8 @@ interface RunDetailProps {
   syncedNotes?: Record<string, SyncedNote>
   // T-196/D-047: Desktop-resolved test-run results (sync.json `testRuns`), read-only.
   testRuns?: Record<string, TestRunResult>
+  // T-339: plan.fuel.gel_g (Desktop-Einstellung), ohne Angabe 30 g
+  gelG?: number
 }
 
 export default function RunDetail({
@@ -352,6 +357,7 @@ export default function RunDetail({
   onNoteSaved,
   syncedNotes,
   testRuns,
+  gelG,
 }: RunDetailProps) {
   const [classification, setClassification] = useState<WorkoutClassification | null>(null)
   const [streams,        setStreams]        = useState<ActivityStreams | null>(null)
@@ -368,6 +374,8 @@ export default function RunDetail({
   const [noteText,   setNoteText]     = useState<string>(effectiveNote?.text ?? '')
   const [noteRating, setNoteRating]   = useState<number>(effectiveNote?.rating ?? 0)
   const [noteSaved,  setNoteSaved]    = useState<ActivityNote | null>(effectiveNote)
+  const [fuelCarbs,  setFuelCarbs]    = useState<number | null>(effectiveNote?.fuel?.carbs_g ?? null)
+  const [fuelGut,    setFuelGut]      = useState<number | null>(effectiveNote?.fuel?.gut ?? null)
   // T-170: saveNote() can fail on quota-exhaustion — surfaced instead of a false success.
   const [noteSaveError, setNoteSaveError] = useState<string | null>(null)
 
@@ -389,9 +397,29 @@ export default function RunDetail({
     }
   }
 
+  // T-339: nur eine echte Änderung wird gesendet (Objekt/null); sonst fehlt der Schlüssel und der
+  // Desktop behält seinen Bestand — auch Grammzahlen, die kein Vielfaches der Gelgröße sind.
+  const savedFuel = noteSaved?.fuel ?? null
+  const fuelHalf  = (fuelCarbs === null) !== (fuelGut === null)
+  const fuelEmpty = fuelCarbs === null && fuelGut === null
+  const fuelDirty = fuelCarbs !== (savedFuel?.carbs_g ?? null) || fuelGut !== (savedFuel?.gut ?? null)
+  const noteEmpty = !noteText.trim() && noteRating === 0 && fuelEmpty
+  const canSaveNote = !fuelHalf && (!noteEmpty || savedFuel !== null)
+
+  function fuelChange(): FuelLog | null | undefined {
+    if (fuelCarbs !== null && fuelGut !== null && fuelDirty) {
+      return { carbs_g: fuelCarbs, gut: fuelGut, dur_min: Math.round(act.durationSec / 60), date: localISODate(act.date) }
+    }
+    // Nach „Löschen“ hält der Desktop seinen Wert noch bis zum nächsten Abgleich → ausdrücklich löschen.
+    if (fuelEmpty && (fuelDirty || (!noteSaved && syncedNote?.fuel))) return null
+    return undefined
+  }
+
   async function handleSaveNote() {
-    if (!noteText.trim() && noteRating === 0) return
-    const ok = saveNote(act.id, noteText.trim(), noteRating)
+    if (!canSaveNote) return
+    if (noteEmpty) return handleDeleteNote()  // einziger Inhalt war die entfernte Verpflegung
+    const fuel = fuelChange()
+    const ok = saveNote(act.id, noteText.trim(), noteRating, fuel === undefined ? noteSaved?.fuel : fuel)
     if (!ok) {
       // T-170: Kern des Tickets — Rückgabewert auswerten statt Erfolg vortäuschen.
       setNoteSaveError('Notiz konnte nicht gespeichert werden — Speicher voll.')
@@ -401,13 +429,15 @@ export default function RunDetail({
     const saved = loadNote(act.id)!
     setNoteSaved(saved)
     onNoteSaved()
-    await enqueueMutationAndPush(buildSaveNoteMutation(act.id, noteText.trim(), noteRating))
+    await enqueueMutationAndPush(buildSaveNoteMutation(act.id, noteText.trim(), noteRating, fuel))
   }
 
   async function handleDeleteNote() {
     deleteNote(act.id)
     setNoteText('')
     setNoteRating(0)
+    setFuelCarbs(null)
+    setFuelGut(null)
     setNoteSaved(null)
     onNoteSaved()
     await enqueueMutationAndPush(buildDeleteNoteMutation(act.id))
@@ -732,10 +762,15 @@ export default function RunDetail({
             boxSizing: 'border-box',
           }}
         />
+        {canLogFuel(act.durationSec) && (
+          <FuelLogInput carbs={fuelCarbs} gut={fuelGut} gelG={gelSize(gelG)}
+            onCarbs={setFuelCarbs} onGut={setFuelGut}
+            onClear={() => { setFuelCarbs(null); setFuelGut(null) }} />
+        )}
         <div style={{ display: 'flex', gap: '8px', marginTop: '8px', alignItems: 'center' }}>
           <button
             onClick={handleSaveNote}
-            disabled={!noteText.trim() && noteRating === 0}
+            disabled={!canSaveNote}
             style={{
               fontSize: '12px',
               padding: '5px 14px',
@@ -743,8 +778,8 @@ export default function RunDetail({
               border: 'none',
               background: 'var(--accent)',
               color: '#fff',
-              cursor: (!noteText.trim() && noteRating === 0) ? 'not-allowed' : 'pointer',
-              opacity: (!noteText.trim() && noteRating === 0) ? 0.5 : 1,
+              cursor: canSaveNote ? 'pointer' : 'not-allowed',
+              opacity: canSaveNote ? 1 : 0.5,
             }}
           >
             Speichern

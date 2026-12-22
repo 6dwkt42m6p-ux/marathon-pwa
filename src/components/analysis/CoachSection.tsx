@@ -193,6 +193,7 @@ function ActivityCard({ act, actIdx, isExpanded, onToggleExpand, syncedPlan, tsb
               vdot={effectiveVdot}
               onNoteSaved={onNoteSaved}
               syncedNotes={syncedPlan?.notes}
+              gelG={syncedPlan?.fuel?.gel_g}
               testRuns={syncedTestRuns}
             />
           ) : act.actType === 'ride' ? (
