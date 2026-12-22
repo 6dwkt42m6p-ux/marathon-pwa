@@ -337,7 +337,7 @@ it('T-335 AC4: voller Speicher + Push-Fehler -> kein Marker, sichtbarer Fehler, 
   const keep = { [WK]: { Do: 'Sa' } }
   await seed({ plan: plan(TWO), weekOverrides: keep }); await today()
   const online = failPuts(); const spy = quotaFor('week_override_')
-  markWeekOverridePending(WK)  // älterer, noch offener Tausch ist damit überholt
+  markWeekOverridePending(WK)  // Marker ohne lokale Kopie ist verwaist
   await swap('Di', 'Mi')
   expect(isWeekOverridePending(WK)).toBe(false)
   expect(status()).toContain('Nicht gespeichert'); expect(status()).toContain('Gerätespeicher voll')
@@ -345,6 +345,101 @@ it('T-335 AC4: voller Speicher + Push-Fehler -> kein Marker, sichtbarer Fehler, 
   expect(remote.weekOverrides).toEqual(keep)
   await act(async () => btn('Erneut senden').click()); await settle(); spy.mockRestore()
   expect(remote.weekOverrides[WK]).toEqual({ Do: 'Sa', Di: 'Mi' }); expect(status()).toContain('✓ Gespeichert')
+})
+
+// ── T-335 Review ────────────────────────────────────────────────────────────
+const noNet = () => { local([]); localStorage.removeItem('github_sync_token') }
+const flush = async () => { const r = (await gs.fetchSync(true))!; await act(async () => { await flushPendingSync(r.data, r.sha) }); await settle() }
+const stored = () => JSON.parse(localStorage.getItem(`week_override_${WK}`) ?? 'null')
+it('T-335 Review 1: nach nachholendem Flush kein „ohne Token“-Hinweis und kein Knopf', async () => {
+  await seed({ plan: plan(TWO) }); await today(); noNet()
+  await swap('Di', 'Sa'); expect(status()).toContain('GitHub-Token')
+  localStorage.setItem('github_sync_token', 't'); await flush()
+  expect(remote.weekOverrides[WK]).toEqual({ Di: 'Sa' })
+  expect(status()).toContain('✓ Gespeichert'); expect(status()).not.toContain('GitHub-Token')
+  expect(btn('Erneut senden')).toBeUndefined()
+})
+it('T-335 Review 1: ein echter Reset ({}) ist weiter erneut sendbar', async () => {
+  await seed({ plan: plan(TWO), weekOverrides: { [WK]: { Di: 'Mi' } } }); await today(); noNet()
+  await act(async () => btn('Zurücksetzen').click()); await settle()
+  localStorage.setItem('github_sync_token', 't')
+  await act(async () => btn('Erneut senden').click()); await settle()
+  expect(remote.weekOverrides[WK]).toEqual({}); expect(status()).toContain('✓ Gespeichert')
+})
+// A ist offline gespeichert (Marker), danach ist der Speicher voll.
+async function offlineAThenFull() {
+  await seed({ plan: plan(TWO) }); await today(); const online = failPuts()
+  await swap('Di', 'Mi'); expect(isWeekOverridePending(WK)).toBe(true)
+  vi.setSystemTime(new Date(Date.now() + 1000))
+  return { online, spy: quotaFor('week_override_') }
+}
+it('T-335 Review 2: voller Speicher + Push-Fehler von B -> A bleibt samt Marker, B sichtbar nicht gespeichert', async () => {
+  const { online, spy } = await offlineAThenFull()
+  await swap('Mi', 'Sa')
+  expect(isWeekOverridePending(WK)).toBe(true); expect(stored()).toEqual([{ originalDay: 'Di', currentDay: 'Mi' }])
+  expect(status()).toContain('Nicht gespeichert'); expect(status()).toContain('Gerätespeicher voll')
+  expect(status()).not.toContain('wird automatisch nachgeholt')
+  online(); await flush()
+  expect(remote.weekOverrides[WK]).toEqual({ Di: 'Mi' }); expect(status()).toContain('Nicht gespeichert')
+  await act(async () => btn('Erneut senden').click()); await settle(); spy.mockRestore()
+  expect(remote.weekOverrides[WK]).toEqual({ Di: 'Sa' }); expect(status()).toContain('✓ Gespeichert')
+})
+it('T-335 Review 2: Push von B gelingt trotz vollem Speicher -> späterer Flush schreibt A nicht über B', async () => {
+  const { online, spy } = await offlineAThenFull(); online()
+  await swap('Mi', 'Sa'); spy.mockRestore()
+  expect(isWeekOverridePending(WK)).toBe(false); await flush()
+  expect(remote.weekOverrides[WK]).toEqual({ Di: 'Sa' }); expect(status()).toContain('✓ Gespeichert')
+})
+it('T-335 Review 2: Flush während des laufenden Pushs von B schreibt A nicht über B', async () => {
+  const { online, spy } = await offlineAThenFull(); online()
+  const p = putScript(true); await swap('Mi', 'Sa')
+  const r = (await gs.fetchSync(true))!; applyRemoteWeekOverrides(r.data.weekOverrides); const done = flushPendingSync(r.data, r.sha)
+  await p.release(0); await act(async () => { await done }); spy.mockRestore()
+  expect(remote.weekOverrides[WK]).toEqual({ Di: 'Sa' }); expect(isWeekOverridePending(WK)).toBe(false)
+})
+for (const [name, raw] of [['fehlender', null], ['korrupter', '{kaputt'], ['unbrauchbarer', '[null,5]']] as const)
+it(`T-335 Review 2: Marker mit ${name} lokaler Kopie führt nie zu einem Flush mit {}`, async () => {
+  const keep = { [WK]: { Di: 'Mi' } }
+  await seed({ plan: plan(TWO), weekOverrides: keep })
+  if (raw !== null) localStorage.setItem(`week_override_${WK}`, raw)
+  markWeekOverridePending(WK); await flush()
+  expect(remote.weekOverrides).toEqual(keep)
+  await today(); expect(row('Speed')).toBe('Mi'); expect(btn('Erneut senden')).toBeUndefined()
+})
+it('T-335 Review 3: abgelaufener Token (401) zeigt Zugriffsfehler statt „wird automatisch nachgeholt“', async () => {
+  await seed({ plan: plan(TWO) }); await today()
+  ;(globalThis.fetch as any).mockImplementation(async () => R(401, {}))
+  await swap('Di', 'Sa'); expect(isWeekOverridePending(WK)).toBe(true)
+  expect(status()).toContain('ausstehend'); expect(status()).toContain('abgelaufen')
+  expect(status()).not.toContain('automatisch nachgeholt')
+})
+// GETs hängen, bis sie einzeln freigegeben (true) oder abgebrochen (false) werden.
+function hangingGets() {
+  const gates: Array<(ok: boolean) => void> = []
+  const f = globalThis.fetch as any; const orig = f.getMockImplementation()
+  f.mockImplementation(async (u: string, o: any = {}) => {
+    if (!await new Promise<boolean>(r => { gates.push(r) })) throw new TypeError('offline')
+    return orig(u, o)
+  })
+  return { count: () => gates.length, end: async (i: number, ok: boolean) => { await act(async () => gates[i](ok)); await settle() } }
+}
+it('T-335 Review 4: online während eines ohne Netz gestarteten GET lädt nach dessen Fehler genau einmal neu', async () => {
+  await seed({ plan: plan(TWO) }); await today(); later(); const g = hangingGets()
+  remote = { plan: plan(TWO), weekOverrides: { [WK]: { Di: 'Mi' } } }; sha++
+  await fire('visibilitychange'); await fire('online'); expect(g.count()).toBe(1)
+  await g.end(0, false); expect(g.count()).toBe(2)
+  await g.end(1, true); expect(row('Speed')).toBe('Mi'); expect(g.count()).toBe(2)
+})
+it('T-335 Review 4: scheitert auch der zweite Versuch, gibt es keine Schleife', async () => {
+  await seed({ plan: plan(TWO) }); await today(); later(); const g = hangingGets()
+  await fire('visibilitychange'); await fire('online'); await g.end(0, false); await g.end(1, false)
+  expect(g.count()).toBe(2)
+})
+it('T-335 Review 4: ohne online-Ereignis kein zweiter Versuch; gelingt die Anfrage, keine Doppelanfrage', async () => {
+  await seed({ plan: plan(TWO) }); await today(); later(); const g = hangingGets()
+  await fire('visibilitychange'); await g.end(0, false); expect(g.count()).toBe(1)
+  later(); await fire('visibilitychange'); await fire('online'); await g.end(1, true)
+  expect(g.count()).toBe(2)
 })
 
 // ── T-337: Lauf am Rollen-Tag ───────────────────────────────────────────────

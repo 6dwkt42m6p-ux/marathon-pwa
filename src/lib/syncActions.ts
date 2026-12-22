@@ -22,7 +22,7 @@ import { savePendingMutation, type InjuryBreakMutation } from './injury'
 import {
   mergeSettingsForPush, pendingWeekOverrideMaps, clearWeekOverridePending, sameMap,
   holdWeekOverridePending, isWeekOverrideHeld, saveWeekMap, markWeekOverridePending,
-  isWeekOverridePending, notifyWeekState, type AppSettings,
+  isWeekOverridePending, weekOverridePendingStamp, notifyWeekState, type AppSettings,
 } from './storage'
 
 type Builder = (base: SyncData) => SyncData
@@ -111,6 +111,8 @@ export interface WeekSave {
   /** false: lokal nicht speicherbar (Speicher voll) — es wird nichts automatisch nachgeholt. */
   stored: boolean
   error:  string | null
+  /** true: GitHub lehnt den Zugriff ab (401/403/404) — ohne Eingriff wird nichts nachgeholt. */
+  access: boolean
 }
 
 const _weekSaves = new Map<string, WeekSave>()
@@ -119,23 +121,24 @@ export function weekSaveStatus(weekKey: string): WeekSave | undefined { return _
 /** Nur für Tests. */
 export function resetWeekSaveStatus(): void { _weekSaves.clear() }
 
-// Ohne lokale Kopie kein Marker (auch kein älterer): ein Flush schriebe sonst einen falschen Stand.
+// Lokal nicht speicherbar: kein neuer Marker. Ein älterer samt gültiger Kopie bleibt; gelingt der Push
+// trotzdem, beendet ihn dessen Stempel, damit der Flush den alten Stand nicht darüberschreibt.
 export async function saveWeekSwap(weekKey: string, map: Record<string, string>): Promise<void> {
   let stored = saveWeekMap(weekKey, map)
-  let stamp = ''
   if (stored) {
-    stamp = markWeekOverridePending(weekKey)
+    markWeekOverridePending(weekKey)
     stored = isWeekOverridePending(weekKey)
-  } else clearWeekOverridePending(weekKey)
+  } else if (!pendingWeekOverrideMaps()[weekKey]) clearWeekOverridePending(weekKey)
+  const stamp = weekOverridePendingStamp(weekKey) ?? ''  // neuer Marker, sonst der für den früheren Stand
 
-  const current: WeekSave = { state: 'saving', map, stored, error: null }
+  const current: WeekSave = { state: 'saving', map, stored, error: null, access: false }
   _weekSaves.set(weekKey, current)
   notifyWeekState()
   const finish = (state: WeekSave['state'], accessError: string | null = null) => {
     if (_weekSaves.get(weekKey) !== current) return  // ein neuerer Tausch bestimmt die Anzeige
     const error = state === 'saved' ? null
       : [stored ? null : 'Gerätespeicher voll', accessError].filter(Boolean).join(' · ') || null
-    _weekSaves.set(weekKey, { ...current, state, error })
+    _weekSaves.set(weekKey, { ...current, state, error, access: accessError !== null })
     notifyWeekState()
   }
   try {

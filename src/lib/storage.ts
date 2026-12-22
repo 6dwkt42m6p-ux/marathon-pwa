@@ -1,7 +1,7 @@
 // Inhalt: AppSettings + localStorage-Helfer (inkl. Notizen und weekOverrides).
 // Einstieg: safeSetItem (quota-sicher, T-170), loadSettings/saveSettings, mergeSettingsForPush,
 //   mergeRemoteSettings, resolvePreRaceEnabled, resolveRaceTargets, load/save/deleteNote,
-//   applyRemoteWeekOverrides, subscribe/notifyWeekState, mark/clear/isWeekOverridePending, holdWeekOverridePending, isWeekOverrideHeld, swapsToMap, saveWeekMap, effectiveWeekOverrides, sameMap, STORAGE_WARNING_KEY.
+//   applyRemoteWeekOverrides, subscribe/notifyWeekState, mark/clear/isWeekOverridePending, weekOverridePendingStamp, pendingWeekOverrideMaps, holdWeekOverridePending, isWeekOverrideHeld, swapsToMap, saveWeekMap, effectiveWeekOverrides, sameMap, STORAGE_WARNING_KEY.
 // Regeln: neutrale Basis — importiert KEINE andere lib-Datei (Evict per registerEvictCallback).
 
 // ── T-170: quota-safe write helper ──────────────────────────────────────────
@@ -326,11 +326,23 @@ export function isWeekOverrideHeld(weekKey: string): boolean {
   return _heldWeeks.has(weekKey)
 }
 
-function loadWeekSwaps(weekKey: string): DaySwap[] {
+/** Stempel des offenen Markers, null ohne Marker. */
+export function weekOverridePendingStamp(weekKey: string): string | null {
+  try { return localStorage.getItem(WEEK_OVERRIDE_PENDING_PREFIX + weekKey) } catch { return null }
+}
+
+// null = keine gültige Kopie (fehlt/korrupt). Ein bewusster Reset ist als `[]` gespeichert und gültig.
+function localWeekCopy(weekKey: string): DaySwap[] | null {
   try {
-    const parsed = JSON.parse(localStorage.getItem(WEEK_OVERRIDE_PREFIX + weekKey) ?? '[]')
-    return Array.isArray(parsed) ? parsed.filter(a => a?.originalDay && a?.currentDay) : []
-  } catch { return [] /* korrupt -> aus Remote neu aufbauen */ }
+    const parsed = JSON.parse(localStorage.getItem(WEEK_OVERRIDE_PREFIX + weekKey) ?? 'null')
+    if (!Array.isArray(parsed)) return null
+    const valid = parsed.filter(a => a?.originalDay && a?.currentDay)
+    return valid.length || !parsed.length ? valid : null
+  } catch { return null }
+}
+
+function loadWeekSwaps(weekKey: string): DaySwap[] {
+  return localWeekCopy(weekKey) ?? []  // korrupt -> aus Remote neu aufbauen
 }
 
 // Remote shape: only swapped days (originalDay → currentDay).
@@ -377,6 +389,8 @@ export function applyRemoteWeekOverrides(weekOverrides: Record<string, Record<st
       const raw = remote[weekKey]
       const map: Record<string, string> = raw && typeof raw === 'object' ? raw : {}
       const arr = loadWeekSwaps(weekKey)
+      // Ein Marker ohne gültige Kopie ist verwaist: Remote gilt.
+      if (isWeekOverridePending(weekKey) && !localWeekCopy(weekKey)) clearWeekOverridePending(weekKey)
       if (isWeekOverridePending(weekKey)) {
         if (!isWeekOverrideHeld(weekKey) && sameMap(swapsToMap(arr), map)) clearWeekOverridePending(weekKey)
         continue
@@ -398,7 +412,8 @@ export function pendingWeekOverrideMaps(): Record<string, { stamp: string; map: 
       const k = localStorage.key(i) || ''
       if (!k.startsWith(WEEK_OVERRIDE_PENDING_PREFIX)) continue
       const weekKey = k.slice(WEEK_OVERRIDE_PENDING_PREFIX.length)
-      out[weekKey] = { stamp: localStorage.getItem(k) ?? '', map: swapsToMap(loadWeekSwaps(weekKey)) }
+      const copy = localWeekCopy(weekKey)  // ohne Kopie nichts zu senden, nie {} als Ersatz
+      if (copy) out[weekKey] = { stamp: localStorage.getItem(k) ?? '', map: swapsToMap(copy) }
     }
   } catch { /* storage unreadable */ }
   return out

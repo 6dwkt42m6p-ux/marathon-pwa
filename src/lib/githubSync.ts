@@ -20,12 +20,14 @@ export const SYNC_REPO = `${OWNER}/${REPO}`
 const REPO_URL = `${API}/repos/${OWNER}/${REPO}`
 export const SYNC_CONTENTS_URL = `${REPO_URL}/contents/${PATH}`
 
-// Token sieht das private Sync-Repo nicht: GitHub antwortet 403 oder (privat, unsichtbar) 404.
+// Token abgelaufen/ungültig (401) oder ohne Sicht aufs private Sync-Repo (403, unsichtbar 404).
 export class SyncAccessError extends Error {
   readonly status: number
   constructor(status: number) {
-    super(`GitHub ${status}: Token hat keinen Zugriff auf ${SYNC_REPO} — Token-Scope erweitern ` +
-      `(Fine-grained Token: Repository access inkl. ${REPO}, Permission Contents: Read and write).`)
+    super(status === 401
+      ? 'GitHub 401: Token ungültig oder abgelaufen — in den Einstellungen einen neuen Token speichern.'
+      : `GitHub ${status}: Token hat keinen Zugriff auf ${SYNC_REPO} — Token-Scope erweitern ` +
+        `(Fine-grained Token: Repository access inkl. ${REPO}, Permission Contents: Read and write).`)
     this.name = 'SyncAccessError'
     this.status = status
     Object.setPrototypeOf(this, new.target.prototype)
@@ -169,6 +171,12 @@ let _fetchInFlight: Promise<{ data: SyncData; sha: string } | null> | null = nul
 // T-334: zählt (möglicherweise) angekommene Schreibzugriffe; davor gestartete Leseantworten verfallen.
 let _writeGen = 0
 const _readGen = new WeakMap<SyncData, number>()  // Stand der Generation, zu dem ein Objekt gelesen wurde
+// T-335: je Anfrage merken, ob seit ihrem Start das Netz zurückkam. Dieser Listener ist beim Modul-Load
+// registriert und läuft daher vor denen aus onAppResume.
+let _onlineCount = 0
+const _startedAt = new WeakMap<Promise<unknown>, number>()
+if (typeof window !== 'undefined') window.addEventListener('online', () => { _onlineCount++ })
+
 function _invalidateReads(): void {
   _writeGen++
   _fetchCache = null
@@ -198,7 +206,7 @@ async function _repoAccessible(): Promise<boolean> {
 async function _doFetchSync(): Promise<{ data: SyncData; sha: string } | null> {
   // no-store: GitHub sendet max-age=60, auch der 409-Retry bekäme sonst eine alte sha.
   const res = await request(SYNC_CONTENTS_URL, { cache: 'no-store' })
-  if (res.status === 403) throw new SyncAccessError(403)
+  if (res.status === 401 || res.status === 403) throw new SyncAccessError(res.status)
   if (res.status === 404) {
     // Privates Repo: 404 heißt auch „kein Zugriff". Nur wenn das Repo lesbar ist, fehlt bloß die Datei.
     if (!(await _repoAccessible())) throw new SyncAccessError(404)
@@ -226,6 +234,7 @@ export async function fetchSync(force = false): Promise<{ data: SyncData; sha: s
     if (_fetchInFlight === p) _fetchInFlight = null  // eine neuere force-Anfrage nicht abhängen
   })
   _fetchInFlight = p
+  _startedAt.set(p, _onlineCount)
   return p
 }
 
@@ -233,7 +242,12 @@ export async function fetchSync(force = false): Promise<{ data: SyncData; sha: s
 // (visibilitychange + online, mehrere Konsumenten) teilen sich eine Anfrage.
 const RESUME_DEDUPE_MS = 5_000
 export function fetchSyncFresh(): Promise<{ data: SyncData; sha: string } | null> {
-  if (_fetchInFlight) return _fetchInFlight  // nicht über fetchSync: das läse erst den 60-s-Cache
+  const shared = _fetchInFlight
+  if (shared) {  // nicht über fetchSync: das läse erst den 60-s-Cache
+    if (_startedAt.get(shared) === _onlineCount) return shared
+    // Vor dem letzten `online` gestartet: scheitert sie, einmal neu; weitere Wartende teilen das.
+    return shared.catch(() => _fetchInFlight ?? fetchSync(true))
+  }
   const age = _fetchCache ? Date.now() - _fetchCache.ts : -1
   return fetchSync(age < 0 || age >= RESUME_DEDUPE_MS)
 }
@@ -295,7 +309,7 @@ export async function pushSync(
     throw e
   }
   if (res.status >= 500) _invalidateReads()
-  if (res.status === 403 || res.status === 404) throw new SyncAccessError(res.status)
+  if (res.status === 401 || res.status === 403 || res.status === 404) throw new SyncAccessError(res.status)
   if (res.status === 409 && !_retried) {
     // Stale sha due to concurrent Streamlit write — fetch fresh sha and retry once.
     // force=true bypasses the 60s TTL cache: the cache sha is exactly what caused the

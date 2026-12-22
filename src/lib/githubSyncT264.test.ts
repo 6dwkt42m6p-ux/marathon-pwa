@@ -62,7 +62,13 @@ describe('githubSync — privates Daten-Repo (T-264)', () => {
     await expect(fetchSync(true)).rejects.toBeInstanceOf(SyncAccessError)
   })
 
-  it.each([403, 404])('PUT %i → SyncAccessError', async (status) => {
+  it('401 beim Lesen (Token ungültig/abgelaufen) → SyncAccessError mit Klartext', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 401 })))
+    await expect(fetchSync(true)).rejects.toBeInstanceOf(SyncAccessError)
+    await expect(fetchSync(true)).rejects.toThrow(/ungültig oder abgelaufen/)
+  })
+
+  it.each([401, 403, 404])('PUT %i → SyncAccessError', async (status) => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status })))
     await expect(pushSync({ settings: {} }, 's1')).rejects.toBeInstanceOf(SyncAccessError)
   })

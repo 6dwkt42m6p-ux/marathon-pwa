@@ -19,7 +19,7 @@ import {
 } from '../lib/strava'
 import type { AppSettings } from '../lib/storage'
 import {
-  resolvePreRaceEnabled, isWeekOverridePending, pendingWeekOverrideMaps, subscribeWeekState,
+  resolvePreRaceEnabled, pendingWeekOverrideMaps, subscribeWeekState,
 } from '../lib/storage'
 import { useSyncData } from '../hooks/useSyncData'
 import { saveWeekSwap, weekSaveStatus, pushPlanRecomputeRequest } from '../lib/syncActions'
@@ -45,24 +45,33 @@ function planInputFingerprint(s: AppSettings): string {
 }
 
 // T-335: Speicherstatus der Wochen-Tausche — Push-Ausgang plus offener Marker.
-function SaveStatus({ weekKey, onRetry }: { weekKey: string; onRetry: (map: Record<string, string>) => void }) {
+export function SaveStatus({ weekKey, onRetry }: { weekKey: string; onRetry: (map: Record<string, string>) => void }) {
   const save    = useSyncExternalStore(subscribeWeekState, () => weekSaveStatus(weekKey))
-  const pending = useSyncExternalStore(subscribeWeekState, () => isWeekOverridePending(weekKey))
-  const noToken = save?.state === 'noToken'
-  const lost    = (save?.state === 'failed' || noToken) && !save.stored
+  const pending = useSyncExternalStore(subscribeWeekState, () => !!pendingWeekOverrideMaps()[weekKey])
+  // Lokal nicht gespeichert und nicht übertragen: ein Marker gehört dann zu einem früheren Stand.
+  const lost    = !!save && !save.stored && (save.state === 'failed' || save.state === 'noToken')
   let text = ''
   let retry = false
   if (save?.state === 'saving') text = 'Speichert …'
-  else if (noToken) {
-    text = '⚠️ Nicht übertragen: ohne GitHub-Token (Einstellungen) bleibt der Tausch nur auf diesem Gerät'
+  else if (lost) {
+    text = pending
+      ? '⚠️ Nicht gespeichert, nachgeholt wird nur der frühere Stand'
+      : '⚠️ Nicht gespeichert, der Tausch wird nicht automatisch nachgeholt'
     retry = true
-  } else if (pending) {
-    text = '⚠️ Übertragung ausstehend, wird automatisch nachgeholt'
+  } else if (pending && !(save?.state === 'saved' && !save.stored)) {
+    text = save?.state === 'noToken'
+      ? '⚠️ Nicht übertragen: ohne GitHub-Token (Einstellungen) bleibt der Tausch nur auf diesem Gerät'
+      : save?.access
+        ? '⚠️ Übertragung ausstehend: GitHub-Zugriff in den Einstellungen prüfen'
+        : '⚠️ Übertragung ausstehend, wird automatisch nachgeholt'
     retry = true
-  } else if (lost) {
-    text = '⚠️ Nicht gespeichert, der Tausch wird nicht automatisch nachgeholt'
-    retry = true
-  } else if (save) text = '✓ Gespeichert'
+  } else if (save) text = '✓ Gespeichert'  // auch wenn erst ein Flush übertragen hat
+
+  // Gewünschter Stand: pendende lokale Map, sonst der letzte Versuch — nie ein {} als Ersatz.
+  function resend() {
+    const map = lost ? save.map : pendingWeekOverrideMaps()[weekKey]?.map ?? save?.map
+    if (map) onRetry(map)
+  }
 
   const error = retry ? save?.error : null
   return (
@@ -71,7 +80,7 @@ function SaveStatus({ weekKey, onRetry }: { weekKey: string; onRetry: (map: Reco
       {retry && (
         <button
           className="btn-small"
-          onClick={() => onRetry(lost ? save.map : pendingWeekOverrideMaps()[weekKey]?.map ?? {})}
+          onClick={resend}
           style={{ fontSize: '11px', padding: '3px 8px', marginLeft: '8px' }}
         >
           Erneut senden
