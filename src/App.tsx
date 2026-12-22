@@ -12,7 +12,7 @@ const Settings = lazy(() => import('./components/Settings'))
 // CoachChat import kept intentionally — deaktiviert via COACH_TAB_ENABLED (separate Anthropic-API-Kosten).
 // Reaktivierung: COACH_TAB_ENABLED auf true setzen, kein weiterer Code-Aufwand.
 const CoachChat = lazy(() => import('./components/CoachChat'))
-import { hasToken, fetchSync } from './lib/githubSync'
+import { hasToken, fetchSync, fetchSyncFresh, onAppResume } from './lib/githubSync'
 import { flushPendingSync } from './lib/syncActions'
 import { syncActivities, getValidToken, secsSinceLastSync, SYNC_MIN_INTERVAL_SEC, type SyncedThreshold, getStorageWarning, clearStorageWarning } from './lib/strava'
 import { selectEffectiveVdot } from './lib/vdot'
@@ -94,39 +94,44 @@ export default function App() {
     }
   }, [online])  // re-register when online state changes so trySync sees current value
 
-  // On startup: pull sync data from GitHub and apply
+  // Pull sync data from GitHub and apply — on startup and (T-335) on app resume / back online.
   useEffect(() => {
-    if (!hasToken()) return
     let mounted = true
-    fetchSync().then(result => {
-      if (!mounted || !result) return
-      const { data } = result
-      // T-123: capture desktop-derived VDOT as canonical source
-      if (data.plan?.vdot) setSyncedVdot(data.plan.vdot)
-      // T-125: capture FTP from synced plan (null when not set on Desktop)
-      if (data.plan?.ftp != null && data.plan.ftp > 0) setSyncedFtp(data.plan.ftp)
-      // T-138: capture threshold from synced plan for rTSS/hrTSS in PWA
-      if (data.plan?.threshold) setSyncedThreshold(data.plan.threshold as SyncedThreshold)
-      else setSyncedThreshold(null)
-      // Apply remote settings if they exist (remote wins on first load).
-      // T-182 Phase B review fix (Bug 2): mergeRemoteSettings strips null/undefined remote
-      // values before merging — a blind spread let `raceDate1: null` (Event 1 disabled on the
-      // Desktop) land in the non-nullable AppSettings.raceDate1 and corrupt VdotPaces.tsx.
-      if (data.settings) {
-        const merged = mergeRemoteSettings(loadSettings(), data.settings)
-        saveSettings(merged)
-        setSettings(merged)
-      }
-      // Apply week overrides from remote into localStorage.
-      // T-260 P-06: always (a missing field = no swaps remote) — remote is SSoT for non-pending
-      // weeks; still-pending local swaps (push failed/offline) are re-pushed once.
-      applyRemoteWeekOverrides(data.weekOverrides)
-      // T-156/T-260/T-297: pending week swaps + remaining note mutations in ONE push (two parallel
-      // PUTs on the same sha → 409). Best-effort, fire-and-forget: never rejects, markers only
-      // after success; one attempt, no retry, no new timer/poll.
-      void flushPendingSync(data, result.sha)
-    }).catch(() => { /* silent — sync is best-effort */ })
-    return () => { mounted = false }
+    const pull = (initial: boolean) => {
+      if (!hasToken()) return
+      ;(initial ? fetchSync() : fetchSyncFresh()).then(result => {
+        if (!mounted || !result) return
+        const { data } = result
+        // T-123: capture desktop-derived VDOT as canonical source
+        if (data.plan?.vdot) setSyncedVdot(data.plan.vdot)
+        // T-125: capture FTP from synced plan (null when not set on Desktop)
+        if (data.plan?.ftp != null && data.plan.ftp > 0) setSyncedFtp(data.plan.ftp)
+        // T-138: capture threshold from synced plan for rTSS/hrTSS in PWA
+        if (data.plan?.threshold) setSyncedThreshold(data.plan.threshold as SyncedThreshold)
+        else setSyncedThreshold(null)
+        // Apply remote settings if they exist (remote wins on first load only: a resume must not
+        // overwrite settings the user has just changed).
+        // T-182 Phase B review fix (Bug 2): mergeRemoteSettings strips null/undefined remote
+        // values before merging — a blind spread let `raceDate1: null` (Event 1 disabled on the
+        // Desktop) land in the non-nullable AppSettings.raceDate1 and corrupt VdotPaces.tsx.
+        if (initial && data.settings) {
+          const merged = mergeRemoteSettings(loadSettings(), data.settings)
+          saveSettings(merged)
+          setSettings(merged)
+        }
+        // Apply week overrides from remote into localStorage.
+        // T-260 P-06: always (a missing field = no swaps remote) — remote is SSoT for non-pending
+        // weeks; still-pending local swaps (push failed/offline) are re-pushed once.
+        applyRemoteWeekOverrides(data.weekOverrides)
+        // T-156/T-260/T-297: pending week swaps + remaining note mutations in ONE push (two parallel
+        // PUTs on the same sha → 409). Best-effort, fire-and-forget: never rejects, markers only
+        // after success; one attempt, no retry, no new timer/poll.
+        void flushPendingSync(data, result.sha)
+      }).catch(() => { /* silent — sync is best-effort */ })
+    }
+    pull(true)
+    const unsubscribe = onAppResume(() => pull(false))
+    return () => { mounted = false; unsubscribe() }
   }, [])
 
   function handleSettingsUpdate(s: AppSettings) {

@@ -2,7 +2,7 @@
 // Test-first: rot zuerst (plannedKm<=0 guard), dann grün nach Impl.
 
 import { describe, it, expect } from 'vitest'
-import { assessDeviation, weeklyPlanStatus, isPlanStale } from './plan'
+import { assessDeviation, assessDeviationForRestDay, weeklyPlanStatus, isPlanStale } from './plan'
 import type { WorkoutSession, SyncedPlan } from './plan'
 import type { ActivitySummary } from './strava'
 
@@ -203,5 +203,22 @@ describe('isPlanStale — kein VDOT-Vergleich (P-05)', () => {
     const plan = { schemaVersion: 1, generatedAt: new Date().toISOString(), generatedBy: 'streamlit', vdot: 49,
       paces: {}, inputHash: 'x', weeks: [] } as unknown as SyncedPlan
     expect(isPlanStale(plan, '2026-10-11', '2027-04-25', null)).toBe(false)
+  })
+})
+
+describe('assessDeviationForRestDay — T-337', () => {
+  const act = { id: 1, name: 'Lauf', date: new Date('2026-12-18T09:00:00'), distanceKm: 10, actType: 'run' } as Parameters<typeof assessDeviationForRestDay>[0]
+
+  it('Lauf an einem Tag mit geplanter Rolle ist kein Ruhetag', () => {
+    const d = assessDeviationForRestDay(act, 0, true)
+    expect(d.plannedLabel).toBe('Rolle (Rad)')
+    expect(d.badge).toBe('statt-rolle')
+    expect(d.coachComment).not.toContain('Ruhetag')
+  })
+
+  it('echter Ruhetag bleibt unverändert', () => {
+    const d = assessDeviationForRestDay(act, 0)
+    expect([d.plannedLabel, d.badge]).toEqual(['Ruhetag', 'ruhetag'])
+    expect(d.coachComment).toBe('Training statt Ruhetag — TSB aktuell im grünen Bereich, beobachte die Erholung.')
   })
 })

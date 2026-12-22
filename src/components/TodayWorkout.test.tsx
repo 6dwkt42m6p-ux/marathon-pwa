@@ -193,7 +193,7 @@ describe('TodayWorkout — T-217 day-swap persists across reload', () => {
     expect(rows.filter(r => r.textContent?.includes('Lauf B')).length).toBe(1)
   })
 
-  it('Fall E: Zurücksetzen auf Desktop-gebautem Tausch → Anzeige sofort auf Original-Tag, Pending-Hinweis sichtbar, Push-Payload leer', async () => {
+  it('Fall E: Zurücksetzen auf Desktop-gebautem Tausch → Anzeige sofort auf Original-Tag, Push-Payload leer', async () => {
     ;(hasToken as unknown as Mock).mockReturnValue(true)
     ;(pushSync as unknown as Mock).mockResolvedValue(undefined)
     const plan = buildPlan([
@@ -215,8 +215,10 @@ describe('TodayWorkout — T-217 day-swap persists across reload', () => {
     })
 
     const text = container.textContent ?? ''
-    expect(text).toContain('wird beim nächsten Desktop-Sync wirksam')
+    // T-333: gilt sofort überall; der Push ist durch, also wartet nichts mehr.
+    expect(isWeekOverridePending(weekStart)).toBe(false)
     expect(text).not.toContain('↻ verschoben')
+    expect(text).not.toContain('Zurücksetzen')
 
     const diRow = Array.from(container.querySelectorAll('.session-row')).find(
       row => row.querySelector('.session-day')?.textContent === 'Di'
@@ -231,22 +233,20 @@ describe('TodayWorkout — T-217 day-swap persists across reload', () => {
     expect(pushedData.weekOverrides?.[weekStart]).toEqual({})
   })
 
-  it('Fall F: nach simuliertem Desktop-Sync (weekOverrides leer, Tags original) verschwindet der Pending-Hinweis', async () => {
-    // Simuliert einen vorherigen "Zurücksetzen"-Klick, der die Sync-Runde noch nicht überlebt hat
-    // (T-231 Persistenz-Flag, JSON-Fingerprint seit Fix-Loop 1) — der nächste Desktop-Lauf hat die
-    // Session bereits unverschoben neu gebaut, weekOverrides ist leer. Der Fallback "keine Shifts
-    // mehr in der Woche" greift hier unabhängig vom generatedAt-Fingerprint.
-    localStorage.setItem(`reset_pending_${weekStart}`, JSON.stringify({ since: 'irgendein-alter-fingerprint' }))
+  it('Fall F: noch nicht übertragener Reset gilt trotz altem Remote-Tausch und bleibt pending', async () => {
+    localStorage.setItem(`week_override_${weekStart}`, '[]')
+    markWeekOverridePending(weekStart)
     const plan = buildPlan([
-      { tag: 'Di', typ: 'Easy', km: 8, vorgabe: 'locker', struktur: '8km locker', dauer: '45 min', hinweis: 'ruhig starten', original_tag: 'Di' },
+      { tag: 'Mi', typ: 'Easy', km: 8, vorgabe: 'locker', struktur: '8km locker', dauer: '45 min', hinweis: 'ruhig starten', original_tag: 'Di' },
     ])
-    ;(fetchSync as unknown as Mock).mockResolvedValue(syncResult(plan, {}))
+    ;(fetchSync as unknown as Mock).mockResolvedValue(syncResult(plan, { [weekStart]: { Di: 'Mi' } }))
 
     await mount()
 
-    const text = container.textContent ?? ''
-    expect(text).not.toContain('wird beim nächsten Desktop-Sync wirksam')
-    expect(text).not.toContain('↻ verschoben')
+    const row = Array.from(container.querySelectorAll('.session-row')).find(r => r.textContent?.includes('Easy'))
+    expect(row!.querySelector('.session-day')?.textContent).toBe('Di')
+    expect(container.textContent).not.toContain('Zurücksetzen')
+    expect(isWeekOverridePending(weekStart)).toBe(true)
   })
 
   it('Fall G (Fix-Loop 1): Reset (alt) + unabhängiger NEUER Desktop-Tausch (generatedAt neu) → Hinweis weg, neuer Tausch sichtbar statt weggemaskiert', async () => {
@@ -269,7 +269,8 @@ describe('TodayWorkout — T-217 day-swap persists across reload', () => {
       await Promise.resolve()
       await Promise.resolve()
     })
-    expect(container.textContent).toContain('wird beim nächsten Desktop-Sync wirksam')
+    // T-333: ohne Pending-Hinweis; der Reset ist sofort sichtbar.
+    expect(container.textContent).not.toContain('↻ verschoben')
 
     // Simuliert einen App-Neustart/Tab-Wechsel NACH einem echten Desktop-Rebuild: neues
     // generatedAt, ein komplett unabhängiger neuer Tausch (Fr→Sa) — der ursprünglich
@@ -289,7 +290,6 @@ describe('TodayWorkout — T-217 day-swap persists across reload', () => {
     await mount()
 
     const text = container.textContent ?? ''
-    expect(text).not.toContain('wird beim nächsten Desktop-Sync wirksam')
 
     const saRow = Array.from(container.querySelectorAll('.session-row')).find(
       row => row.querySelector('.session-day')?.textContent === 'Sa'
@@ -297,8 +297,9 @@ describe('TodayWorkout — T-217 day-swap persists across reload', () => {
     expect(saRow?.textContent).toContain('Lang')
     expect(text).toContain('↻ verschoben')
 
-    // Kein Leichnam mehr in localStorage nach erfolgreicher Auflösung.
-    expect(localStorage.getItem(`reset_pending_${weekStart}`)).toBeNull()
+    // Der gepushte Reset wartet nicht mehr und verdeckt den neuen Tausch nicht; der ist zurücksetzbar.
+    expect(isWeekOverridePending(weekStart)).toBe(false)
+    expect(text).toContain('Zurücksetzen')
   })
 
   it('Fall H (T-260 P-06): Desktop hat die Woche zurückgesetzt (weekOverrides ohne Woche), lokaler Tausch nicht pending → Tausch verschwindet', async () => {

@@ -1,13 +1,14 @@
 // Inhalt: Heute-Tab — Wochenplan aus sync.json, Tausch der Tage, Abweichung, Race-Countdown.
 // Einstieg: default export TodayWorkout (Sync-Schreibpfade in lib/syncActions, T-282).
-// Abschnitte: weekOverride-/Reset-Persistenz · TodayWorkout · Fallback ohne Plan
+// Abschnitte: TodayWorkout · Fallback ohne Plan
 //   · geteilte Unterkomponenten (PaceRow, RaceCountdownCard).
-// Regeln: Plan verbatim rendern (T-024); Tausch als weekOverrides an den Desktop (T-217/T-231).
+// Regeln: Plan verbatim rendern (T-024); effektiver Tag kommt nur aus useSyncData/planWithOverrides (T-333),
+//   Tausch geht als weekOverrides an den Desktop (T-217/T-231).
 
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef, useSyncExternalStore } from 'react'
 import {
   assessDeviation, assessDeviationForRestDay,
-  syncedCurrentWeek, syncedSessionForTag, isRolleSession, sessionKey, isPlanStale, daysUntil, weekHasSessionError,
+  syncedCurrentWeek, syncedSessionForTag, syncedSessionsForTag, isRolleSession, sessionKey, isPlanStale, daysUntil, weekHasSessionError, applySwap,
   type PlanDeviation,
 } from '../lib/plan'
 import { buildPaceTable } from '../lib/vdot'
@@ -17,12 +18,11 @@ import {
   type SyncedThreshold,
 } from '../lib/strava'
 import type { AppSettings } from '../lib/storage'
-import { resolvePreRaceEnabled, safeSetItem, applyRemoteWeekOverrides, markWeekOverridePending, swapsToMap } from '../lib/storage'
 import {
-  fetchSync,
-  type SyncedPlan, type SyncedPlanSession,
-} from '../lib/githubSync'
-import { pushWeekOverride, pushPlanRecomputeRequest } from '../lib/syncActions'
+  resolvePreRaceEnabled, pendingWeekOverrideMaps, subscribeWeekState,
+} from '../lib/storage'
+import { useSyncData } from '../hooks/useSyncData'
+import { saveWeekSwap, weekSaveStatus, pushPlanRecomputeRequest } from '../lib/syncActions'
 import RolleBadge from './RolleBadge'
 
 interface Props {
@@ -39,59 +39,55 @@ interface Props {
 
 const DAYS_ORDER = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
-interface DayAssignment { originalDay: string; currentDay: string }
-
-function weekKey(weekStart: string | Date): string {
-  if (typeof weekStart === 'string') return weekStart.slice(0, 10)
-  return localISODate(weekStart)
-}
-
-function loadOverrides(key: string): DayAssignment[] | null {
-  try {
-    const raw = localStorage.getItem(`week_override_${key}`)
-    return raw ? JSON.parse(raw) : null
-  } catch { return null }
-}
-
-function saveOverrides(key: string, a: DayAssignment[]) {
-  try { localStorage.setItem(`week_override_${key}`, JSON.stringify(a)) } catch {}
-}
-
-// T-231: "Zurücksetzen" removes ALL swaps of the week (Variante 2) — shown optimistically before
-// Desktop has rebuilt the plan. Persisted per week so the pending hint survives a tab switch
-// (component unmounts/remounts on tab change) until the wKey/syncedPlan effect below reconciles
-// it against a freshly synced plan.
-//
-// Fix-Loop 1 (Review): the flag used to be a bare boolean, resolved by "does ANY shift still
-// exist in the week" — a legitimate, INDEPENDENT new Desktop swap after the reset (e.g. Fr→Sa)
-// kept `stillShiftedOnDesktop` true forever, so the pending hint never cleared AND the new swap
-// was masked back onto its original day. Fix: persist the `generatedAt` fingerprint of the plan
-// AS OF the reset click; pending resolves once a freshly synced plan carries a DIFFERENT
-// generatedAt (Desktop has rebuilt since) — regardless of whether shifts exist afterwards. The
-// "no shifts left" check remains as a secondary fallback (covers old sync.json / same-fingerprint
-// edge cases).
-interface ResetPendingState { since: string }
-
-function loadResetPending(key: string): ResetPendingState | null {
-  try {
-    const raw = localStorage.getItem(`reset_pending_${key}`)
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    return typeof parsed?.since === 'string' ? parsed : null
-  } catch { return null }
-}
-
-function saveResetPending(key: string, since: string) {
-  safeSetItem(`reset_pending_${key}`, JSON.stringify({ since }))
-}
-
-function clearResetPending(key: string) {
-  try { localStorage.removeItem(`reset_pending_${key}`) } catch { /* iOS private mode */ }
-}
-
 // T-024: plan-relevant input fingerprint — when this changes, request recompute
 function planInputFingerprint(s: AppSettings): string {
   return [s.vdot, s.currentWeeklyKm, s.runsPerWeek, s.raceType1, s.raceDate1, s.raceType2, s.raceDate2, s.preRaceEnabled, s.experience].join('|')
+}
+
+// T-335: Speicherstatus der Wochen-Tausche — Push-Ausgang plus offener Marker.
+export function SaveStatus({ weekKey, onRetry }: { weekKey: string; onRetry: (map: Record<string, string>) => void }) {
+  const save    = useSyncExternalStore(subscribeWeekState, () => weekSaveStatus(weekKey))
+  const pending = useSyncExternalStore(subscribeWeekState, () => !!pendingWeekOverrideMaps()[weekKey])
+  // Lokal nicht gespeichert und nicht übertragen: ein Marker gehört dann zu einem früheren Stand.
+  const lost    = !!save && !save.stored && (save.state === 'failed' || save.state === 'noToken')
+  let text = ''
+  let retry = false
+  if (save?.state === 'saving') text = 'Speichert …'
+  else if (lost) {
+    text = pending
+      ? '⚠️ Nicht gespeichert, nachgeholt wird nur der frühere Stand'
+      : '⚠️ Nicht gespeichert, der Tausch wird nicht automatisch nachgeholt'
+    retry = true
+  } else if (pending && !(save?.state === 'saved' && !save.stored)) {
+    text = save?.state === 'noToken'
+      ? '⚠️ Nicht übertragen: ohne GitHub-Token (Einstellungen) bleibt der Tausch nur auf diesem Gerät'
+      : save?.access
+        ? '⚠️ Übertragung ausstehend: GitHub-Zugriff in den Einstellungen prüfen'
+        : '⚠️ Übertragung ausstehend, wird automatisch nachgeholt'
+    retry = true
+  } else if (save) text = '✓ Gespeichert'  // auch wenn erst ein Flush übertragen hat
+
+  // Gewünschter Stand: pendende lokale Map, sonst der letzte Versuch — nie ein {} als Ersatz.
+  function resend() {
+    const map = lost ? save.map : pendingWeekOverrideMaps()[weekKey]?.map ?? save?.map
+    if (map) onRetry(map)
+  }
+
+  const error = retry ? save?.error : null
+  return (
+    <div role="status" style={{ fontSize: '12px', color: retry ? '#FF9800' : 'var(--text-2)' }}>
+      {text}{error && ` (${error})`}
+      {retry && (
+        <button
+          className="btn-small"
+          onClick={resend}
+          style={{ fontSize: '11px', padding: '3px 8px', marginLeft: '8px' }}
+        >
+          Erneut senden
+        </button>
+      )}
+    </div>
+  )
 }
 
 export default function TodayWorkout({ settings, activitiesVersion = 0, effectiveVdot = settings.vdot, syncedFtp, syncedThreshold }: Props) {
@@ -99,38 +95,15 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
   const raceDate2   = new Date(settings.raceDate2)
 
   // ── T-024: Synced plan state ────────────────────────────────────────────────
-  const [syncedPlan, setSyncedPlan] = useState<SyncedPlan | null>(null)
-  const [syncSettings, setSyncSettings] = useState<Record<string, unknown> | null>(null)
-  const [planRecomputeRequested, setPlanRecomputeRequested] = useState(false)
-  const [syncLoading, setSyncLoading] = useState(true)
-  // T-184: sync.json-derived per-activity °C (id-as-string → value). Explicit state (not a
-  // hidden module store) so it participates in the useMemo deps below — otherwise a sync that
-  // resolves after the first render would be invisible to React (coordinator fix-loop finding).
-  const [syncedActivityTemps, setSyncedActivityTemps] = useState<Record<string, number> | undefined>(undefined)
-  // T-217: Desktop-applied day-swaps per week (originalDay → currentDay), needed to tell a
-  // still-pending local override apart from one Desktop has already baked into `tag`.
-  const [syncedWeekOverrides, setSyncedWeekOverrides] = useState<Record<string, Record<string, string>> | undefined>(undefined)
+  // T-333: `syncedPlan` trägt die effektiven Tage; Anzeige und Plan-Check lesen beide daraus.
+  const { data: syncData, plan: syncedPlan, loading: syncLoading, setWeekMap } = useSyncData()
+  const syncSettings           = syncData?.settings ?? null
+  const planRecomputeRequested = syncData?.planRecomputeRequested ?? false
+  // T-184: explicit useMemo dep below — a sync resolving after the first render must recompute.
+  const syncedActivityTemps    = syncData?.activityTemps
 
   // Track previous settings fingerprint to detect plan-relevant changes
   const prevFingerprintRef = useRef<string | null>(null)
-
-  useEffect(() => {
-    let mounted = true
-    fetchSync()
-      .then(result => {
-        if (mounted && result) {
-          setSyncedPlan(result.data.plan ?? null)
-          setSyncSettings(result.data.settings ?? null)
-          setPlanRecomputeRequested(result.data.planRecomputeRequested ?? false)
-          setSyncedActivityTemps(result.data.activityTemps)
-          // T-260 P-06: `{}` for a fetched sync.json without the field — undefined means "not fetched".
-          setSyncedWeekOverrides(result.data.weekOverrides ?? {})
-        }
-      })
-      .catch(() => { /* offline — keep null, show hint screen */ })
-      .finally(() => { if (mounted) setSyncLoading(false) })
-    return () => { mounted = false }
-  }, [])
 
   // T-024: Push planRecomputeRequested flag when plan-relevant inputs change
   useEffect(() => {
@@ -177,13 +150,8 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
 
   // T-157: no deviation assessment when Desktop couldn't build sessions — week has no usable plan
   if (latestAct && syncedCurrentW && !weekHasSessionError(syncedCurrentW)) {
-    const actDay    = new Date(latestAct.date)
-    actDay.setHours(0, 0, 0, 0)
-    const actMonday = mondayOf(actDay)
-    const planMonday = new Date(syncedCurrentW.week_start)
-    planMonday.setHours(0, 0, 0, 0)
-
-    if (actMonday.getTime() === planMonday.getTime()) {
+    // Lokale ISO-Tage vergleichen: new Date('YYYY-MM-DD') wäre UTC und westlich davon der Sonntag (T-333).
+    if (syncedCurrentW.week_start === localISODate(mondayOf(latestAct.date))) {
       const tag         = DAY_TAGS[latestAct.date.getDay()]
       // T-328: Rolle nie als Lauf bewerten — Auswahl nach Aktivitaetstyp
       const planSession = syncedSessionForTag(syncedCurrentW, tag, latestAct.actType)
@@ -201,141 +169,43 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
         }
         latestDeviation = assessDeviation(pseudoSession, latestAct, null, tsb)
       } else {
-        latestDeviation = assessDeviationForRestDay(latestAct, tsb)
+        const rollePlanned = syncedSessionsForTag(syncedCurrentW, tag).some(isRolleSession)
+        latestDeviation = assessDeviationForRestDay(latestAct, tsb, rollePlanned)
       }
     }
   }
 
-  // Day-swap state — keyed to the synced week's start date or fallback
-  const wKey = syncedCurrentW ? weekKey(syncedCurrentW.week_start) : 'noweek'
-
-  // Build DayAssignment array from synced sessions. Identity is the tag BEFORE Desktop applied
-  // weekOverrides (T-217) — stable across a Desktop rebuild, unlike `s.tag` itself which changes
-  // the moment Desktop bakes an override in. Falls back to `s.tag` for old sync.json snapshots
-  // without `original_tag` (AC1 backward-compat).
-  const rawSyncedSessions: SyncedPlanSession[] = syncedCurrentW?.sessions ?? []
-  // T-328: eine Zuordnung je Tag-Identitaet — Doppeltag-Zweiteinheit teilt die Identitaet des Laufs
-  // und wandert damit beim Tausch mit.
-  const defaultAssignments: DayAssignment[] = Array.from(
-    new Set(rawSyncedSessions.map(s => s.original_tag ?? s.tag)),
-  ).map(d => ({ originalDay: d, currentDay: d }))
-
-  const [assignments, setAssignments] = useState<DayAssignment[]>(() =>
-    loadOverrides(wKey) ?? defaultAssignments
-  )
-  // T-231: locally-pending "Zurücksetzen" — see displaySessions below for how it overrides tags.
-  const [resetPending, setResetPending] = useState<boolean>(false)
-  // T-217 AC3: `assignments` was only ever initialized once at mount, when `wKey` is still the
-  // 'noweek' placeholder (fetchSync resolves after first render). Rebuild whenever the resolved
-  // week or the synced plan itself changes, so a genuinely-saved override is picked up instead
-  // of staying stuck on the 'noweek' initial value forever.
-  useEffect(() => {
-    // T-260 P-06: remote is SSoT for weeks/days that are not locally pending — a Desktop reset
-    // (week popped) or single undo (day popped) must take back the stale local swap.
-    if (syncedWeekOverrides !== undefined) applyRemoteWeekOverrides(syncedWeekOverrides)
-    setAssignments(loadOverrides(wKey) ?? defaultAssignments)
-    // T-231 (Fix-Loop 1): resolve a pending reset once Desktop has demonstrably rebuilt the plan
-    // SINCE the reset click — primary signal is `generatedAt` differing from the fingerprint
-    // taken at click time, NOT "does any shift still exist" (a later, independent Desktop swap
-    // must not keep the hint alive nor get masked back onto its original day, see review).
-    // `weekOverrides[wKey]` alone is not a reliable signal either — resetOverrides() already
-    // pushes it empty the moment the button is clicked, before Desktop rebuilds `tag`.
-    const pending = loadResetPending(wKey)
-    if (pending) {
-      const rebuiltSincePending = !!syncedPlan?.generatedAt && syncedPlan.generatedAt !== pending.since
-      const stillShiftedOnDesktop = rawSyncedSessions.some(s => s.tag !== (s.original_tag ?? s.tag))
-      // Secondary fallback: no shifts left at all also counts as resolved (old sync.json /
-      // same-fingerprint edge cases), even without a fresh generatedAt.
-      if (rebuiltSincePending || !stillShiftedOnDesktop) {
-        clearResetPending(wKey)
-        setResetPending(false)
-      } else {
-        setResetPending(true)
-      }
-    } else {
-      setResetPending(false)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wKey, syncedPlan, syncedWeekOverrides])
+  const wKey = syncedCurrentW?.week_start ?? 'noweek'
   const [swapping, setSwapping] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(todayTag)
 
-  // T-260 P-06: pending = "not yet successfully pushed". Cleared on push success via stamp (a newer
-  // edit re-marks the week, so a late-resolving older push cannot clear it). Clearing only on an
-  // exact remote confirmation (Fix-Loop 1) left the marker forever once Desktop changed the week
-  // and then re-pushed over the Desktop on every start (Re-Review P1). A remount within the
-  // fetchSync TTL is covered by pushSync seeding the cache with the pushed state.
-  async function pushOverridesToGitHub(overrides: DayAssignment[], stamp: string) {
-    try {
-      // T-282/T-297: fetch(force) → nur diese Woche mit 409-Rebuild → Marker-Clear (Stamp) nach
-      // Erfolg; ohne Token kein Netz, Woche bleibt pending (Token-Policy in lib/syncActions).
-      await pushWeekOverride(wKey, swapsToMap(overrides), stamp)
-    } catch { /* sync failure is non-critical — week stays pending, re-pushed on next App start */ }
+  const displaySessions = (syncedCurrentW?.sessions ?? []).map(s => {
+    const originalTag = s.original_tag ?? s.tag
+    return { ...s, originalTag, isShifted: s.tag !== originalTag }
+  })
+  // Aus der Wochen-Map, nicht aus den Einheiten: sie kann auch nur Tage ohne Einheit betreffen.
+  const hasOverrides = Object.entries(syncData?.weekOverrides?.[wKey] ?? {}).some(([from, to]) => from !== to)
+
+  // T-260 P-06: pending = "not yet successfully pushed"; saveWeekSwap pushes and clears it via stamp, so a
+  // late-resolving older push cannot clear the marker of a newer edit.
+  function persistWeek(map: Record<string, string>) {
+    setSwapping(null)
+    void saveWeekSwap(wKey, map)  // Ausgang steht in weekSaveStatus
+    setWeekMap(wKey, map)
   }
 
+  // T-328: Doppeltag-Einheiten teilen den Ursprungstag und wandern gemeinsam.
+  // Basis ist die ganze Wochen-Map wie am Desktop, nicht nur die Tage mit Einheit.
   function handleSwap(originalDay: string, targetDay: string) {
-    const next = assignments.map(a => ({ ...a }))
-    const moving    = next.find(a => a.originalDay === originalDay)!
-    const sourceDay = moving.currentDay
-    next.filter(a => a.currentDay === targetDay && a.originalDay !== originalDay)
-      .forEach(a => { a.currentDay = sourceDay })
-    moving.currentDay = targetDay
-    setAssignments(next)
-    saveOverrides(wKey, next)
-    const stamp = markWeekOverridePending(wKey)
-    setSwapping(null)
+    const days = displaySessions.map(s => s.originalTag)
     setExpanded(targetDay)
-    pushOverridesToGitHub(next, stamp)
+    persistWeek(applySwap(syncData?.weekOverrides?.[wKey] ?? {}, days, originalDay, targetDay))
   }
 
-  // T-231 Variante 2 (Coordinator-Entscheidung): "Zurücksetzen" heißt für den Nutzer "alle
-  // Tausche weg" — entfernt ALLE Tausche der Woche (auch bereits Desktop-gebaute), zeigt das
-  // sofort optimistisch an (original_tag) und blendet einen Hinweis ein, bis Desktop die Woche
-  // tatsächlich neu gebaut hat (Muster injuryPending/Deferred-Write-Back).
+  // T-231: "Zurücksetzen" entfernt ALLE Tausche der Woche, auch vom Desktop eingebackene.
   function resetOverrides() {
-    setAssignments(defaultAssignments)
-    saveOverrides(wKey, defaultAssignments)
-    setSwapping(null)
-    setResetPending(true)
-    // Fix-Loop 1: fingerprint the plan AS OF this click — resolved once a later synced plan
-    // carries a different generatedAt (see reconciliation effect above).
-    saveResetPending(wKey, syncedPlan?.generatedAt ?? new Date().toISOString())
-    pushOverridesToGitHub(defaultAssignments, markWeekOverridePending(wKey))
+    persistWeek({})
   }
-
-  // Apply assignments to synced sessions and sort.
-  // T-217 AC2: a local override is only applied as a PENDING overlay when Desktop hasn't
-  // already baked the same swap into `tag` via weekOverrides — otherwise a swap of two
-  // sessions (Do↔So) would shift a second time on top of the already-shifted plan.
-  const displaySessions = useMemo(() => {
-    if (!rawSyncedSessions.length) return []
-    return rawSyncedSessions
-      .map(s => {
-        const identity = s.original_tag ?? s.tag
-        // T-231: pending reset takes back ALL swaps of the week immediately, including ones
-        // Desktop already baked into `tag` — resolved once Desktop rebuilds (see effect above).
-        if (resetPending) {
-          return { ...s, tag: identity, originalTag: identity, isShifted: false }
-        }
-        const local           = assignments.find(a => a.originalDay === identity)
-        const localIsSwap     = !!local && local.originalDay !== local.currentDay
-        // T-260 Fix-Loop 2: "on Desktop" means BAKED into `tag`, not merely present in the remote
-        // weekOverrides — right after a PWA push the map carries the swap while the plan is not
-        // rebuilt yet (since pushSync seeds the fetch cache this is visible immediately on remount).
-        const alreadyOnDesktop = localIsSwap && s.tag === local!.currentDay
-        const tag       = localIsSwap && !alreadyOnDesktop ? local!.currentDay : s.tag
-        const isShifted = tag !== (s.original_tag ?? tag)
-        return { ...s, tag, originalTag: identity, isShifted }
-      })
-      // stabil + Lauf vor Rolle (T-328)
-      .sort((a, b) => DAYS_ORDER.indexOf(a.tag) - DAYS_ORDER.indexOf(b.tag) || Number(isRolleSession(a)) - Number(isRolleSession(b)))
-  }, [rawSyncedSessions, assignments, resetPending])
-
-  // T-217 AC2/AC3: reset button must also surface a still-pending local swap that the
-  // per-session `isShifted` formula can mask (old sync.json without `original_tag`, see
-  // displaySessions comment above) — the two conditions are deliberately independent (OR).
-  const hasOverrides = displaySessions.some(s => s.isShifted) ||
-    assignments.some(a => a.originalDay !== a.currentDay)
 
   const plannedKmSynced  = syncedCurrentW?.planned_km ?? 0
   const progressPct      = plannedKmSynced > 0 ? Math.min(100, (actualKmWeek / plannedKmSynced) * 100) : 0
@@ -426,6 +296,9 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
         }}>
           <div style={{ fontWeight: 700, fontSize: '11px', color: 'var(--text-2)', marginBottom: '6px', letterSpacing: '0.04em' }}>
             LETZTE EINHEIT — PLAN-CHECK
+            {latestDeviation.badge === 'statt-rolle' && (
+              <span style={{ marginLeft: '8px', color: latestDeviation.badgeColor }}>🔁 Lauf statt Rolle</span>
+            )}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', rowGap: '3px', columnGap: '10px' }}>
             <span style={{ color: 'var(--text-2)' }}>Geplant:</span>
@@ -459,28 +332,17 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
       </div>
 
       {/* Wochenplan header row */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div className="section-title" style={{ flex: 1 }}>Wochenplan</div>
-        {hasOverrides && (
-          <button className="btn-small" onClick={resetOverrides} style={{ fontSize: '11px', padding: '3px 8px' }}>
-            ↺ Zurücksetzen
-          </button>
-        )}
-      </div>
-
-      {/* T-231: pending reset — optimistic already applied above, this is the deferred-write hint */}
-      {resetPending && (
-        <div style={{
-          background: '#FF980020',
-          border: '1px solid #FF980055',
-          borderRadius: '8px',
-          padding: '8px 12px',
-          fontSize: '12px',
-          color: '#FF9800',
-        }}>
-          ↺ Zurückgesetzt — wird beim nächsten Desktop-Sync wirksam
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="section-title" style={{ flex: 1 }}>Wochenplan</div>
+          {hasOverrides && (
+            <button className="btn-small" onClick={resetOverrides} style={{ fontSize: '11px', padding: '3px 8px' }}>
+              ↺ Zurücksetzen
+            </button>
+          )}
         </div>
-      )}
+        <SaveStatus weekKey={wKey} onRetry={persistWeek} />
+      </div>
 
       <div className="sessions-list">
         {displaySessions.length === 0 && (
@@ -490,7 +352,7 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
         )}
 
         {DAYS_ORDER.flatMap(day => {
-          const daySessions = displaySessions.filter(s => s.tag === day) as (SyncedPlanSession & { originalTag: string; isShifted: boolean })[]
+          const daySessions = displaySessions.filter(s => s.tag === day)
           const isToday = day === todayTag
 
           if (daySessions.length === 0) {
@@ -538,7 +400,8 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  {!second && (
+                  {/* Ohne original_tag (alte Payload) wäre ein Tausch nicht darstellbar (T-333). */}
+                  {!second && session.original_tag && (
                     <button
                       className={`swap-btn ${isSwapping ? 'active' : ''}`}
                       onClick={e => { e.stopPropagation(); setSwapping(isSwapping ? null : session.originalTag) }}
@@ -559,7 +422,7 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
                   <div className="day-picker-row">
                     {DAYS_ORDER.map(targetDay => {
                       const targetSession = displaySessions.find(
-                        s => s.tag === targetDay && (s as SyncedPlanSession & { originalTag: string }).originalTag !== session.originalTag
+                        s => s.tag === targetDay && s.originalTag !== session.originalTag
                       )
                       const isCurrent = day === targetDay
                       return (

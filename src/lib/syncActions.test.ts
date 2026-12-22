@@ -532,7 +532,7 @@ describe('T-297 AC3/AC5 (D-070): kombinierter Flush Notizen + Wochen-Tausche', (
   })
 })
 
-describe('T-297 AC4: swapsToMap exportiert und von TodayWorkout genutzt', () => {
+describe('T-297 AC4: swapsToMap exportiert, TodayWorkout ohne eigene Map-Logik', () => {
   it('nur getauschte Tage, Remote-Shape originalDay → currentDay', () => {
     expect(swapsToMap([
       { originalDay: 'Di', currentDay: 'Mi' }, { originalDay: 'Mi', currentDay: 'Di' }, { originalDay: 'Fr', currentDay: 'Fr' },
@@ -541,7 +541,7 @@ describe('T-297 AC4: swapsToMap exportiert und von TodayWorkout genutzt', () => 
 
   it('TodayWorkout baut die Map nicht mehr inline', () => {
     const tw = src('components/TodayWorkout.tsx')
-    expect(tw).toMatch(/swapsToMap\(/)
+    expect(tw).toMatch(/applySwap\(/)  // T-333: Map kommt direkt aus plan.applySwap
     expect(tw).not.toMatch(/originalDay !== a\.currentDay\) map\[/)
   })
 })

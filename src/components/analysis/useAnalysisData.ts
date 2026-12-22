@@ -35,7 +35,7 @@ import {
 import { durabilityTrend, loadAllDurability, type DurabilityTrend } from '../../lib/durability'
 import { weeklyPlanStatus } from '../../lib/plan'
 import type { AppSettings } from '../../lib/storage'
-import { fetchSync, type SyncedPlan, type SyncData } from '../../lib/githubSync'
+import { useSyncData } from '../../hooks/useSyncData'
 
 export interface AnalysisArgs {
   settings: AppSettings
@@ -48,17 +48,14 @@ export interface AnalysisArgs {
 
 export function useAnalysisData({ settings, effectiveVdot, syncedFtp, syncedThreshold, workSplitsProp, strideDataByIdProp }: AnalysisArgs) {
   const [cached, setCached] = useState<StravaActivity[]>(getCachedActivities)
-  const [syncedPlan, setSyncedPlan] = useState<SyncedPlan | null>(null)
-  // T-184: sync.json-derived per-activity °C (id-as-string → value). Explicit state (not a
-  // hidden module store) so it participates in the useMemo deps below — otherwise a sync that
-  // resolves after the first render would be invisible to React (coordinator fix-loop finding).
-  const [syncedActivityTemps, setSyncedActivityTemps] = useState<Record<string, number> | undefined>(undefined)
-  // T-196/D-047: Desktop-resolved test-run results (sync.json `testRuns`), same fetchSync
-  // roundtrip as syncedActivityTemps/syncedPlan — read-only, passed through to RunDetail.
-  const [syncedTestRuns, setSyncedTestRuns] = useState<SyncData['testRuns']>(undefined)
-  // T-270: Desktop-HF-Histogramme für sekundengenaue 80/20 — State, damit useMemo neu rechnet.
-  const [syncedIntensityHist, setSyncedIntensityHist] = useState<SyncData['intensityHist']>(undefined)
-  const [syncLoading, setSyncLoading] = useState(true)
+  // T-333: Sync-Plan mit effektiven Tagen (SSoT für die Abweichungs-Bewertung).
+  const { data: syncData, plan: syncedPlan, loading: syncLoading } = useSyncData()
+  // T-184: explicit useMemo dep below — a sync resolving after the first render must recompute.
+  const syncedActivityTemps = syncData?.activityTemps
+  // T-196/D-047: Desktop-resolved test-run results, read-only, passed through to RunDetail.
+  const syncedTestRuns      = syncData?.testRuns
+  // T-270: Desktop-HF-Histogramme für sekundengenaue 80/20.
+  const syncedIntensityHist = syncData?.intensityHist
   // T-124-fix: bulk-fetched stream/lap analytics — loaded once per mount when Strava is connected.
   const [localWorkSplits, setLocalWorkSplits]       = useState<Record<string, number[]> | null>(workSplitsProp ?? null)
   const [localStrideData, setLocalStrideData]       = useState<Record<string, StrideDataEntry> | null>(strideDataByIdProp ?? null)
@@ -76,22 +73,6 @@ export function useAnalysisData({ settings, effectiveVdot, syncedFtp, syncedThre
         if (mounted && fresh && fresh.length > 0) setCached(fresh)
       }).catch(() => {})
     }).catch(() => {})
-    return () => { mounted = false }
-  }, [])
-
-  // Load synced plan from GitHub (SSoT for deviation assessment)
-  useEffect(() => {
-    let mounted = true
-    fetchSync()
-      .then(result => {
-        if (!mounted || !result) return
-        setSyncedPlan(result.data.plan ?? null)
-        setSyncedActivityTemps(result.data.activityTemps)
-        setSyncedTestRuns(result.data.testRuns)
-        setSyncedIntensityHist(result.data.intensityHist)
-      })
-      .catch(() => { /* offline — keep null */ })
-      .finally(() => { if (mounted) setSyncLoading(false) })
     return () => { mounted = false }
   }, [])
 
