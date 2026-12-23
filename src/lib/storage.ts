@@ -123,6 +123,8 @@ const FALLBACK_RACE_TARGET_SEC2 = 179 * 60 + 59  // 2:59:59 — pre-T-220 hardco
 
 export interface RaceTarget {
   sec: number
+  distM: number   // T-343: aus raceType1/2 des Desktops, sonst HM bzw. Marathon
+  label: string   // „Halbmarathon“ | „Marathon“
   title: string
 }
 
@@ -156,9 +158,14 @@ export function resolveRaceTargets(
 ): RaceTargets {
   const sec1 = _resolveTargetSec(syncSettings?.['raceTargetSec1'], FALLBACK_RACE_TARGET_SEC1)
   const sec2 = _resolveTargetSec(syncSettings?.['raceTargetSec2'], FALLBACK_RACE_TARGET_SEC2)
+  const target = (sec: number, type: unknown, fallback: 'hm' | 'marathon'): RaceTarget => {
+    const hm = (type === 'hm' || type === 'marathon' ? type : fallback) === 'hm'
+    const label = hm ? 'Halbmarathon' : 'Marathon'
+    return { sec, distM: hm ? 21097 : 42195, label, title: `Sub ${_fmtRaceTargetTime(sec)}h ${label}` }
+  }
   return {
-    event1: { sec: sec1, title: `Sub ${_fmtRaceTargetTime(sec1)}h Halbmarathon` },
-    event2: { sec: sec2, title: `Sub ${_fmtRaceTargetTime(sec2)}h Marathon` },
+    event1: target(sec1, syncSettings?.['raceType1'], 'hm'),
+    event2: target(sec2, syncSettings?.['raceType2'], 'marathon'),
   }
 }
 
