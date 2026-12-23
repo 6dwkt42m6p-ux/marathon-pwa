@@ -44,8 +44,8 @@ export default function VdotPaces({ settings, effectiveVdot, syncedFtp, syncedTh
   // hardcoded 1:29:59/2:59:59 constants — falls back to those constants for older sync.json
   // snapshots or while syncSettings hasn't loaded yet (both handled inside the resolver).
   const raceTargets = resolveRaceTargets(syncSettings)
-  const vdotHmSub130 = vdotFromRace(21097, raceTargets.event1.sec)
-  const vdotMarSub300 = vdotFromRace(42195, raceTargets.event2.sec)
+  const vdotHmSub130 = vdotFromRace(raceTargets.event1.distM, raceTargets.event1.sec)
+  const vdotMarSub300 = vdotFromRace(raceTargets.event2.distM, raceTargets.event2.sec)
 
   const hmDate  = new Date(settings.raceDate1)
   const marDate = new Date(settings.raceDate2)
@@ -63,8 +63,8 @@ export default function VdotPaces({ settings, effectiveVdot, syncedFtp, syncedTh
   const _fade    = durabilityTrend(loadAllDurability())?.fade?.recentAvg ?? null
   const _lowData = _acts.length < 10
 
-  const hmPred  = racePredictor(vdot, 21097, { weeksToRace: hmWeeks,  tsb: _atl.tsb, ctlRising: _rising, paceFadeRecent: _fade, lowData: _lowData })
-  const marPred = racePredictor(vdot, 42195, { weeksToRace: marWeeks, tsb: _atl.tsb, ctlRising: _rising, paceFadeRecent: _fade, lowData: _lowData })
+  const hmPred  = racePredictor(vdot, raceTargets.event1.distM, { weeksToRace: hmWeeks,  tsb: _atl.tsb, ctlRising: _rising, paceFadeRecent: _fade, lowData: _lowData })
+  const marPred = racePredictor(vdot, raceTargets.event2.distM, { weeksToRace: marWeeks, tsb: _atl.tsb, ctlRising: _rising, paceFadeRecent: _fade, lowData: _lowData })
 
   return (
     <div className="tab-content">
@@ -116,7 +116,7 @@ export default function VdotPaces({ settings, effectiveVdot, syncedFtp, syncedTh
               targetVdot={vdotHmSub130}
               feas={hmFeas}
             />
-            <PredictorCard title="Prognose Halbmarathon" pred={hmPred} />
+            <PredictorCard title={`Prognose ${raceTargets.event1.label}`} pred={hmPred} />
           </>
         )}
         <FeasCard
@@ -127,7 +127,7 @@ export default function VdotPaces({ settings, effectiveVdot, syncedFtp, syncedTh
           targetVdot={vdotMarSub300}
           feas={marFeas}
         />
-        <PredictorCard title="Prognose Marathon" pred={marPred} />
+        <PredictorCard title={`Prognose ${raceTargets.event2.label}`} pred={marPred} />
       </div>
 
       {syncedThreshold?.lthr ? (

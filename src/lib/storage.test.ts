@@ -311,6 +311,14 @@ describe('resolveRaceTargets — T-220', () => {
     expect(r.event2.sec).toBe(10740)
   })
 
+  it('T-343: zwei Marathons — Distanz und Titel folgen raceType, ohne Angabe HM/Marathon', () => {
+    const two = resolveRaceTargets({ raceTargetSec1: 10740, raceTargetSec2: 10740, raceType1: 'marathon', raceType2: 'marathon' })
+    expect(two.event1).toEqual({ sec: 10740, distM: 42195, label: 'Marathon', title: 'Sub 2:59h Marathon' })
+    expect(two.event1).toEqual(two.event2)
+    const old = resolveRaceTargets({ raceTargetSec1: 5400, raceTargetSec2: 10740, raceType1: null })
+    expect([old.event1.distM, old.event2.distM]).toEqual([21097, 42195])
+  })
+
   it('raceTargetSec1: null (Event 1 disabled on the Desktop, T-220 AC 1) → falls back, does not throw/NaN', () => {
     const r = resolveRaceTargets({ raceTargetSec1: null, raceTargetSec2: 10740 })
     expect(r.event1.sec).toBe(89 * 60 + 59)
