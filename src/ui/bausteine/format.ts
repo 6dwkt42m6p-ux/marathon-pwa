@@ -1,0 +1,31 @@
+// Inhalt: Datums- und Werteformate der neuen Ansicht.
+
+import { zahl } from '../../lib/einheitText'
+import type { Eintrag } from '../../lib/planAnsicht'
+import type { ActivitySummary } from '../../lib/strava'
+
+export const datum = (d: Date, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => d.toLocaleDateString('de-AT', o)
+export const vonBis = (montag: string) => {
+  const a = new Date(`${montag}T00:00:00`)
+  const b = new Date(a)
+  b.setDate(b.getDate() + 6)
+  return `${datum(a)} – ${datum(b)}`
+}
+
+export const dauer = (sek: number) => {
+  const min = Math.round(sek / 60)
+  return min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`
+}
+
+export const istWert = (a: ActivitySummary) => a.actType === 'ride' ? dauer(a.durationSec) : `${zahl(a.distanceKm)} km`
+
+export const istZusatz = (a: ActivitySummary) => [
+  a.actType === 'run' && a.paceSec > 0 ? `${a.paceFmt} /km` : `${a.elevationM} Höhenmeter`,
+  a.avgHr ? `Puls ${Math.round(a.avgHr)}` : '',
+].filter(Boolean).join(' · ')
+
+export const SPORT = { run: 'Lauf', ride: 'Radfahrt', hike: 'Wanderung' } as const
+
+export const STATUS_TEXT: Record<Eintrag['status'], string> = {
+  erledigt: 'Erledigt', zusaetzlich: 'Zusätzlich', ausgefallen: 'Ausgefallen', offen: 'Keine Daten', heute: 'Heute', geplant: 'Geplant',
+}

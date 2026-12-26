@@ -1,0 +1,96 @@
+// T-347: Anzeige-Ableitungen für Heute und Plan (künstliche Daten).
+import { describe, it, expect } from 'vitest'
+import { wochenListe, wochenTage, phasenGruppen } from './planAnsicht'
+import { einheitTitel, klartext, schritte, ablaufSegmente } from './einheitText'
+import type { SyncedPlan, SyncedPlanSession } from './githubSync'
+import type { ActivitySummary } from './strava'
+
+const s = (tag: string, extra: Partial<SyncedPlanSession> = {}): SyncedPlanSession => ({
+  tag, original_tag: tag, typ: 'Easy', km: 10, vorgabe: '5:00 /km (Z2)', struktur: '10 km @ 5:00 /km (Z2).', dauer: '50 min', hinweis: 'x', ...extra,
+})
+const act = (id: number, datum: string, actType: 'run' | 'ride' | 'hike' = 'run', km = 10) =>
+  ({ id, actType, distanceKm: km, date: new Date(`${datum}T08:00:00`), name: 'Test' }) as ActivitySummary
+const plan = (weeks: [string, string, SyncedPlanSession[]][]) => ({
+  weeks: weeks.map(([week_start, phase, sessions], i) => ({ week_nr: i + 1, week_start, phase, planned_km: 40, is_current: false, sessions })),
+}) as SyncedPlan
+
+const HEUTE = new Date('2026-12-26T10:00:00')  // Samstag
+
+describe('wochenListe', () => {
+  it('lückenlos vom ältesten Lauf bis zur letzten Planwoche, Lücken ohne Plan', () => {
+    const l = wochenListe(plan([['2026-12-21', 'Aufbau', []], ['2026-12-28', 'Aufbau', []]]), [act(1, '2026-12-02', 'run', 8)], HEUTE)
+    expect(l.map(w => w.montag)).toEqual(['2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28'])
+    expect(l.map(w => w.plan !== null)).toEqual([false, false, false, true, true])
+    expect(l.map(w => w.zeit)).toEqual(['vergangen', 'vergangen', 'vergangen', 'laufend', 'kommend'])
+    expect(l.map(w => w.gelaufen)).toEqual([8, 0, 0, 0, null])
+    expect(l[0].geplant).toBeNull()
+  })
+
+  it('ohne Aktivitäten keine gelaufenen km', () => {
+    expect(wochenListe(plan([['2026-12-14', 'Basis', []]]), [], HEUTE)[0].gelaufen).toBeNull()
+  })
+
+  it('Phasen werden zu zusammenhängenden Gruppen', () => {
+    const l = wochenListe(plan([['2026-12-07', 'Basis', []], ['2026-12-14', 'Basis (Entlastung)', []], ['2026-12-21', 'Aufbau', []]]), [], HEUTE)
+    expect(phasenGruppen(l).map(g => [g.name, g.wochen.length])).toEqual([['Basis', 2], ['Aufbau', 1]])
+  })
+})
+
+describe('wochenTage', () => {
+  const woche = (sessions: SyncedPlanSession[], acts: ActivitySummary[]) => {
+    const l = wochenListe(plan([['2026-12-21', 'Aufbau', sessions]]), acts, HEUTE)
+    return wochenTage(l[l.length - 1], acts, HEUTE)
+  }
+  const status = (t: ReturnType<typeof woche>) => t.map(d => d.eintraege.map(e => e.status).join('+'))
+
+  it('erledigt, ausgefallen, zusätzlich, heute, geplant', () => {
+    const t = woche(
+      [s('Di'), s('Mi'), s('Sa'), s('So')],
+      [act(1, '2026-12-14'), act(2, '2026-12-23'), act(3, '2026-12-24')],
+    )
+    expect(status(t)).toEqual(['', 'ausgefallen', 'erledigt', 'zusaetzlich', '', 'heute', 'geplant'])
+  })
+
+  it('Doppeltag: Lauf zur Laufeinheit, Rad zur Rolle; Wanderung ist zusätzlich', () => {
+    const rolle = s('Mo', { typ: 'Aerob', km: null, rolle: { art: 'kurz', dauer_min: [40, 50], hf: null, watt: null, ftp_test: false } })
+    const t = woche([s('Mo'), rolle], [act(1, '2026-12-21', 'ride'), act(2, '2026-12-21', 'hike'), act(3, '2026-12-21')])
+    expect(t[0].eintraege.map(e => [e.session?.typ ?? null, e.akt?.id ?? null])).toEqual([['Easy', 3], ['Aerob', 1], [null, 2]])
+  })
+
+  it('ohne Aktivitätsdaten wird nichts als ausgefallen behauptet', () => {
+    expect(status(woche([s('Di')], []))[1]).toBe('offen')
+  })
+})
+
+describe('einheitText', () => {
+  it('Titel aus der Struktur, sonst aus dem Typ', () => {
+    const sd = (kind: 'intervals' | 'tempo' | 'strides' | 'test', reps: number, rep_m: number | null, rep_sec: number | null = null) =>
+      ({ kind, reps, rep_m, rep_sec, target_pace_sec: 240, zone: 'I' as const, rest_sec: 90, wu_km: 2, cd_km: 1 })
+    expect(einheitTitel(s('Di', { typ: 'Qualität ⭐', struktur_daten: sd('intervals', 5, 1000) }))).toBe('5 × 1000 m')
+    expect(einheitTitel(s('Di', { typ: 'Qualität ⭐', struktur_daten: sd('tempo', 2, null, 600) }))).toBe('2 × 10 min Schwelle')
+    expect(einheitTitel(s('Di', { struktur_daten: sd('strides', 6, 100) }))).toBe('Locker mit Strides')
+    expect(einheitTitel(s('Di', { typ: 'Test 🎯', struktur_daten: sd('test', 1, 5000) }))).toBe('Testlauf 5 km')
+    expect(einheitTitel(s('Di'))).toBe('Locker')
+    expect(einheitTitel(s('So', { typ: 'Ausdauer', dauer: '104–124 min' }))).toBe('Langer Lauf')
+    expect(einheitTitel(s('Mi', { typ: 'Ausdauer', dauer: '57–64 min' }))).toBe('Ausdauerlauf')
+    expect(einheitTitel(s('Di', { typ: 'Aerob', km: null }))).toBe('Rad locker')
+  })
+
+  it('Klartext ohne Zeichen und Kürzel', () => {
+    expect(klartext('4:54+ /km (Z1–Z2) 🏁')).toBe('4:54 /km oder langsamer (Pulszone 1–2)')
+    expect(klartext('5×1000m @ 4:00 /km (I-Pace, Z5)')).toBe('5 × 1000 m in 4:00 /km (Intervalltempo, Pulszone 5)')
+    expect(klartext('0.5 km Easy auslaufen')).toBe('0,5 km locker auslaufen')
+  })
+
+  it('Schritte aus den Pfeilen', () => {
+    expect(schritte(s('Di', { struktur: '2 km @ 4:54 /km einlaufen → 5 km maximal → auslaufen' })))
+      .toEqual(['2 km in 4:54 /km einlaufen', '5 km maximal', 'Auslaufen'])
+  })
+
+  it('Ablaufgrafik: je Wiederholung Arbeit und Pause', () => {
+    const seg = ablaufSegmente(s('Di', { km: 10, struktur_daten: { kind: 'intervals', reps: 5, rep_m: 1000, rep_sec: null, target_pace_sec: 240, zone: 'I', rest_sec: 90, wu_km: 3, cd_km: 2 } }))
+    expect(seg.filter(x => x.zone === 5)).toHaveLength(5)
+    expect(seg).toHaveLength(2 + 5 + 4)
+    expect(ablaufSegmente(s('Di'))).toEqual([{ g: 10, zone: 2 }])
+  })
+})

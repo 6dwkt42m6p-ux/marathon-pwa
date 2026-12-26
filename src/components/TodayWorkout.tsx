@@ -5,25 +5,25 @@
 // Regeln: Plan verbatim rendern (T-024); effektiver Tag kommt nur aus useSyncData/planWithOverrides (T-333),
 //   Tausch geht als weekOverrides an den Desktop (T-217/T-231).
 
-import { useState, useMemo, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useState, useMemo } from 'react'
 import {
-  assessDeviation, assessDeviationForRestDay,
-  syncedCurrentWeek, syncedSessionForTag, syncedSessionsForTag, isRolleSession, sessionKey, isPlanStale, daysUntil, weekHasSessionError, applySwap,
+  letzterPlanCheck, syncedCurrentWeek, sessionKey, isPlanStale, daysUntil, weekHasSessionError, applySwap,
   type PlanDeviation,
 } from '../lib/plan'
 import { buildPaceTable } from '../lib/vdot'
 import {
   getCachedActivities, thisWeekKm, DAY_TAGS, parseAllActivities,
-  computeAtlCtl, mondayOf, localISODate,
+  computeAtlCtl,
   type SyncedThreshold,
 } from '../lib/strava'
 import type { AppSettings } from '../lib/storage'
-import {
-  resolvePreRaceEnabled, pendingWeekOverrideMaps, subscribeWeekState,
-} from '../lib/storage'
+import { resolvePreRaceEnabled } from '../lib/storage'
 import { useSyncData } from '../hooks/useSyncData'
-import { saveWeekSwap, weekSaveStatus, pushPlanRecomputeRequest } from '../lib/syncActions'
+import { useWochenTausch, usePlanNeuberechnung } from '../hooks/useWochenTausch'
+import SaveStatus from './SaveStatus'
 import RolleBadge from './RolleBadge'
+
+export { SaveStatus }  // T-347: eigene Datei, von der neuen Ansicht mitgenutzt
 
 interface Props {
   settings: AppSettings
@@ -39,57 +39,6 @@ interface Props {
 
 const DAYS_ORDER = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
-// T-024: plan-relevant input fingerprint — when this changes, request recompute
-function planInputFingerprint(s: AppSettings): string {
-  return [s.vdot, s.currentWeeklyKm, s.runsPerWeek, s.raceType1, s.raceDate1, s.raceType2, s.raceDate2, s.preRaceEnabled, s.experience].join('|')
-}
-
-// T-335: Speicherstatus der Wochen-Tausche — Push-Ausgang plus offener Marker.
-export function SaveStatus({ weekKey, onRetry }: { weekKey: string; onRetry: (map: Record<string, string>) => void }) {
-  const save    = useSyncExternalStore(subscribeWeekState, () => weekSaveStatus(weekKey))
-  const pending = useSyncExternalStore(subscribeWeekState, () => !!pendingWeekOverrideMaps()[weekKey])
-  // Lokal nicht gespeichert und nicht übertragen: ein Marker gehört dann zu einem früheren Stand.
-  const lost    = !!save && !save.stored && (save.state === 'failed' || save.state === 'noToken')
-  let text = ''
-  let retry = false
-  if (save?.state === 'saving') text = 'Speichert …'
-  else if (lost) {
-    text = pending
-      ? '⚠️ Nicht gespeichert, nachgeholt wird nur der frühere Stand'
-      : '⚠️ Nicht gespeichert, der Tausch wird nicht automatisch nachgeholt'
-    retry = true
-  } else if (pending && !(save?.state === 'saved' && !save.stored)) {
-    text = save?.state === 'noToken'
-      ? '⚠️ Nicht übertragen: ohne GitHub-Token (Einstellungen) bleibt der Tausch nur auf diesem Gerät'
-      : save?.access
-        ? '⚠️ Übertragung ausstehend: GitHub-Zugriff in den Einstellungen prüfen'
-        : '⚠️ Übertragung ausstehend, wird automatisch nachgeholt'
-    retry = true
-  } else if (save) text = '✓ Gespeichert'  // auch wenn erst ein Flush übertragen hat
-
-  // Gewünschter Stand: pendende lokale Map, sonst der letzte Versuch — nie ein {} als Ersatz.
-  function resend() {
-    const map = lost ? save.map : pendingWeekOverrideMaps()[weekKey]?.map ?? save?.map
-    if (map) onRetry(map)
-  }
-
-  const error = retry ? save?.error : null
-  return (
-    <div role="status" style={{ fontSize: '12px', color: retry ? '#FF9800' : 'var(--text-2)' }}>
-      {text}{error && ` (${error})`}
-      {retry && (
-        <button
-          className="btn-small"
-          onClick={resend}
-          style={{ fontSize: '11px', padding: '3px 8px', marginLeft: '8px' }}
-        >
-          Erneut senden
-        </button>
-      )}
-    </div>
-  )
-}
-
 export default function TodayWorkout({ settings, activitiesVersion = 0, effectiveVdot = settings.vdot, syncedFtp, syncedThreshold }: Props) {
   const raceDate1   = new Date(settings.raceDate1)
   const raceDate2   = new Date(settings.raceDate2)
@@ -102,24 +51,7 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
   // T-184: explicit useMemo dep below — a sync resolving after the first render must recompute.
   const syncedActivityTemps    = syncData?.activityTemps
 
-  // Track previous settings fingerprint to detect plan-relevant changes
-  const prevFingerprintRef = useRef<string | null>(null)
-
-  // T-024: Push planRecomputeRequested flag when plan-relevant inputs change
-  useEffect(() => {
-    const fp = planInputFingerprint(settings)
-    if (prevFingerprintRef.current === null) {
-      // First render — just record fingerprint
-      prevFingerprintRef.current = fp
-      return
-    }
-    if (fp === prevFingerprintRef.current) return
-    // Settings changed — request recompute
-    prevFingerprintRef.current = fp
-    // Fire-and-forget: best effort, non-critical (T-282: fetch(force) → push mit 409-Rebuild;
-    // T-297: Token-Policy liegt in lib/syncActions).
-    pushPlanRecomputeRequest().catch(() => { /* non-critical */ })
-  }, [settings])  // eslint-disable-line react-hooks/exhaustive-deps
+  usePlanNeuberechnung(settings)
 
   // ── Common data ─────────────────────────────────────────────────────────────
   const paces = useMemo(() => buildPaceTable(effectiveVdot), [effectiveVdot])
@@ -145,35 +77,8 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
   const preRaceActive = resolvePreRaceEnabled(settings.preRaceEnabled, syncSettings)
 
   // Derive PlanDeviation for the most recent activity against the synced plan
-  let latestDeviation: PlanDeviation | null = null
   const latestAct = allActs.length > 0 ? allActs[0] : null
-
-  // T-157: no deviation assessment when Desktop couldn't build sessions — week has no usable plan
-  if (latestAct && syncedCurrentW && !weekHasSessionError(syncedCurrentW)) {
-    // Lokale ISO-Tage vergleichen: new Date('YYYY-MM-DD') wäre UTC und westlich davon der Sonntag (T-333).
-    if (syncedCurrentW.week_start === localISODate(mondayOf(latestAct.date))) {
-      const tag         = DAY_TAGS[latestAct.date.getDay()]
-      // T-328: Rolle nie als Lauf bewerten — Auswahl nach Aktivitaetstyp
-      const planSession = syncedSessionForTag(syncedCurrentW, tag, latestAct.actType)
-      if (planSession) {
-        // Convert SyncedPlanSession to the shape assessDeviation expects
-        const pseudoSession = {
-          session:   planSession.typ,
-          typ:       planSession.typ,
-          distanzKm: planSession.km ?? 0,
-          vorgabe:   planSession.vorgabe,
-          struktur:  planSession.struktur,
-          dauerMin:  planSession.dauer,
-          hinweis:   planSession.hinweis,
-          wochentag: planSession.tag,
-        }
-        latestDeviation = assessDeviation(pseudoSession, latestAct, null, tsb)
-      } else {
-        const rollePlanned = syncedSessionsForTag(syncedCurrentW, tag).some(isRolleSession)
-        latestDeviation = assessDeviationForRestDay(latestAct, tsb, rollePlanned)
-      }
-    }
-  }
+  const latestDeviation: PlanDeviation | null = letzterPlanCheck(syncedCurrentW, latestAct, tsb)
 
   const wKey = syncedCurrentW?.week_start ?? 'noweek'
   const [swapping, setSwapping] = useState<string | null>(null)
@@ -186,12 +91,10 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
   // Aus der Wochen-Map, nicht aus den Einheiten: sie kann auch nur Tage ohne Einheit betreffen.
   const hasOverrides = Object.entries(syncData?.weekOverrides?.[wKey] ?? {}).some(([from, to]) => from !== to)
 
-  // T-260 P-06: pending = "not yet successfully pushed"; saveWeekSwap pushes and clears it via stamp, so a
-  // late-resolving older push cannot clear the marker of a newer edit.
+  const speichere = useWochenTausch(wKey, setWeekMap)
   function persistWeek(map: Record<string, string>) {
     setSwapping(null)
-    void saveWeekSwap(wKey, map)  // Ausgang steht in weekSaveStatus
-    setWeekMap(wKey, map)
+    speichere(map)
   }
 
   // T-328: Doppeltag-Einheiten teilen den Ursprungstag und wandern gemeinsam.

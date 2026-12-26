@@ -6,6 +6,8 @@ describe('Hash-Adressen', () => {
     ['', { bereich: 'heute' }],
     ['#/heute', { bereich: 'heute' }],
     ['#/plan/2026-W52', { bereich: 'plan', detail: '2026-W52' }],
+    ['#/plan/2026-W52.So-0', { bereich: 'plan', detail: '2026-W52.So-0' }],
+    ['#/plan/uebersicht', { bereich: 'plan', detail: 'uebersicht' }],
     ['#/einheiten/4711', { bereich: 'einheiten', detail: '4711' }],
     ['#/form/tempo', { bereich: 'form', detail: 'tempo' }],
     ['#/profil', { bereich: 'profil' }],

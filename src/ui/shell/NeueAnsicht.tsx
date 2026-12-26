@@ -18,6 +18,7 @@ import type { Bereich, Route } from './route'
 import type { AppDaten, BereichProps } from './types'
 import './fonts.css'
 import './ui.css'
+import './bereiche.css'
 import './alt.css'
 
 const INHALT: Record<Bereich, ComponentType<BereichProps>> = { heute: Heute, plan: Plan, einheiten: Einheiten, form: Form, profil: Profil }

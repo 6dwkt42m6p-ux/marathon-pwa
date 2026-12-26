@@ -6,7 +6,7 @@
 //   zeigen Konsumenten einen expliziten Leerzustand.
 // Regeln: importiert ./strava (Index) und Typen aus ./githubSync.
 
-import { mondayOf, localISODate, type ActivitySummary, type WorkoutClassification } from './strava'
+import { mondayOf, localISODate, DAY_TAGS, type ActivitySummary, type WorkoutClassification } from './strava'
 import type { SyncedPlan, SyncedPlanWeek, SyncedPlanSession, SyncedRolle } from './githubSync'
 
 // Re-export synced plan types for convenience in components
@@ -332,6 +332,28 @@ export function assessDeviationForRestDay(
     badge:        rollePlanned ? 'statt-rolle' : 'ruhetag',
     badgeColor:   '#FFC107',
   }
+}
+
+// Plan-Check der jüngsten Aktivität gegen ihre Einheit der laufenden Woche (T-014).
+export function letzterPlanCheck(week: SyncedPlanWeek | null, act: ActivitySummary | null, tsb: number): PlanDeviation | null {
+  // T-157: no deviation assessment when Desktop couldn't build sessions — week has no usable plan
+  if (!act || !week || weekHasSessionError(week)) return null
+  // Lokale ISO-Tage vergleichen: new Date('YYYY-MM-DD') wäre UTC und westlich davon der Sonntag (T-333).
+  if (week.week_start !== localISODate(mondayOf(act.date))) return null
+  const tag         = DAY_TAGS[act.date.getDay()]
+  // T-328: Rolle nie als Lauf bewerten — Auswahl nach Aktivitaetstyp
+  const planSession = syncedSessionForTag(week, tag, act.actType)
+  if (!planSession) return assessDeviationForRestDay(act, tsb, syncedSessionsForTag(week, tag).some(isRolleSession))
+  return assessDeviation({
+    session:   planSession.typ,
+    typ:       planSession.typ,
+    distanzKm: planSession.km ?? 0,
+    vorgabe:   planSession.vorgabe,
+    struktur:  planSession.struktur,
+    dauerMin:  planSession.dauer,
+    hinweis:   planSession.hinweis,
+    wochentag: planSession.tag,
+  }, act, null, tsb)
 }
 
 // Kalendertage von `now` bis `date` (lokal). Math.round statt ceil: ueber den DST-Wechsel

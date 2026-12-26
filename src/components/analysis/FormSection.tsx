@@ -2,6 +2,7 @@
 // Einstieg: FormSection({ tsbData, injury, openHelp, onToggleHelp }) — Glossar-ⓘ-Zustand liegt in Analysis.
 // Regeln: kein eigener State; rendert nichts ohne tsbData (T-144, T-244).
 
+import { tsbStufe } from '../../lib/planAnsicht'
 import { helpText } from '../../lib/glossary'
 import type { AnalysisData } from './useAnalysisData'
 import { HelpToggle } from './HelpToggle'
@@ -17,10 +18,11 @@ export function FormSection({ tsbData, injury, openHelp, onToggleHelp }: {
   let tsbColor: string
   let tsbLabel: string
   let tsbIcon: string
-  if      (tsb < -30) { tsbColor = '#e53935'; tsbLabel = 'Überbelastung';  tsbIcon = '🔴' }
-  else if (tsb < 0)   { tsbColor = '#FFC107'; tsbLabel = 'Aufbau';         tsbIcon = '🟡' }
-  else if (tsb <= 20) { tsbColor = '#4CAF50'; tsbLabel = 'Fit';            tsbIcon = '🟢' }
-  else                { tsbColor = '#3b82f6'; tsbLabel = 'Rennform';       tsbIcon = '🏁' }
+  const stufe = tsbStufe(tsb)
+  if      (stufe === 'ueberlastet') { tsbColor = '#e53935'; tsbLabel = 'Überbelastung';  tsbIcon = '🔴' }
+  else if (stufe === 'aufbau')      { tsbColor = '#FFC107'; tsbLabel = 'Aufbau';         tsbIcon = '🟡' }
+  else if (stufe === 'fit')         { tsbColor = '#4CAF50'; tsbLabel = 'Fit';            tsbIcon = '🟢' }
+  else                              { tsbColor = '#3b82f6'; tsbLabel = 'Rennform';       tsbIcon = '🏁' }
   return (
     <>
       <div className="section-title">Trainingsform (TSB)</div>
