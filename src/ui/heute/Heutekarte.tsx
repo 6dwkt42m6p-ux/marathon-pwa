@@ -6,17 +6,18 @@ import Knopf from '../bausteine/Knopf'
 import Verschieben from '../bausteine/Verschieben'
 import { istWert, istZusatz, SPORT } from '../bausteine/format'
 import { ablaufSegmente, einheitMass, einheitTitel, klartext, schritte } from '../../lib/einheitText'
-import type { Eintrag, PlanTag } from '../../lib/planAnsicht'
+import type { Eintrag, PlanTag, Verschieberegel } from '../../lib/planAnsicht'
 
 interface Props {
   eintrag: Eintrag
   tage: PlanTag[]
   onAnsehen: () => void
-  /** fehlt, wenn die Einheit nicht verschoben werden kann */
-  onVerschieben?: (ziel: string) => void
+  /** null: nichts zu verschieben */
+  regel: Verschieberegel | null
+  onVerschieben: (ziel: string) => void
 }
 
-export default function Heutekarte({ eintrag, tage, onAnsehen, onVerschieben }: Props) {
+export default function Heutekarte({ eintrag, tage, onAnsehen, regel, onVerschieben }: Props) {
   const [wahl, setWahl] = useState(false)
   const s = eintrag.session!
   const a = eintrag.akt
@@ -43,9 +44,10 @@ export default function Heutekarte({ eintrag, tage, onAnsehen, onVerschieben }: 
       {a && <p className="mc-m">{SPORT[a.actType]} „{a.name}“ ist erfasst.</p>}
       <div className="mc-knoepfe">
         <Knopf onClick={onAnsehen}>Ansehen</Knopf>
-        {!a && onVerschieben && <Knopf zweit aria-expanded={wahl} onClick={() => setWahl(w => !w)}>Verschieben</Knopf>}
+        {!a && regel?.sperre === null && <Knopf zweit aria-expanded={wahl} onClick={() => setWahl(w => !w)}>Verschieben</Knopf>}
       </div>
-      {wahl && !a && onVerschieben && <Verschieben tage={tage} tag={eintrag.tag} onWahl={z => { setWahl(false); onVerschieben(z) }} />}
+      {!a && regel?.sperre && <div className="mc-m">{regel.sperre}</div>}
+      {wahl && !a && regel?.sperre === null && <Verschieben tage={tage} tag={eintrag.tag} regel={regel} onWahl={z => { setWahl(false); onVerschieben(z) }} />}
     </section>
   )
 }

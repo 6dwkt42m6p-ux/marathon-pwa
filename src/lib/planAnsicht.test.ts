@@ -1,6 +1,6 @@
 // T-347: Anzeige-Ableitungen für Heute und Plan (künstliche Daten).
 import { describe, it, expect } from 'vitest'
-import { wochenListe, wochenTage, phasenGruppen } from './planAnsicht'
+import { wochenListe, wochenTage, phasenGruppen, verschiebeRegel, istVergangen } from './planAnsicht'
 import { einheitTitel, klartext, schritte, ablaufSegmente } from './einheitText'
 import type { SyncedPlan, SyncedPlanSession } from './githubSync'
 import type { ActivitySummary } from './strava'
@@ -59,6 +59,68 @@ describe('wochenTage', () => {
 
   it('ohne Aktivitätsdaten wird nichts als ausgefallen behauptet', () => {
     expect(status(woche([s('Di')], []))[1]).toBe('offen')
+  })
+})
+
+describe('wochenTage am Renntag', () => {
+  const einlaufen = s('So', { typ: 'Pre-Race', km: 2 })
+  const rennen = s('So', { typ: 'Wettkampf', km: null, dauer: 'Zielzeit' })
+  const ids = (acts: ActivitySummary[], renn: { datum: string; typ: 'hm' | 'marathon' }[] = [], sessions = [einlaufen, rennen]) => {
+    const jetzt = new Date('2026-12-27T20:00:00')
+    const l = wochenListe(plan([['2026-12-21', 'Renntag', sessions]]), acts, jetzt)
+    return wochenTage(l[l.length - 1], acts, jetzt, renn)[6].eintraege.map(e => [e.session?.typ ?? null, e.akt?.id ?? null])
+  }
+  const lauf = (id: number, km: number) => act(id, '2026-12-27', 'run', km)
+  const M = [{ datum: '2026-12-27', typ: 'marathon' as const }]
+
+  it('Rennen bekommt den langen Lauf, Einlaufen den kurzen', () => {
+    expect(ids([lauf(1, 2), lauf(2, 42.3)], M)).toEqual([['Pre-Race', 1], ['Wettkampf', 2]])
+    expect(ids([lauf(1, 2), lauf(2, 42.3)], M, [rennen])).toEqual([['Wettkampf', 2], [null, 1]])
+  })
+
+  it('Renndistanz aus dem Renntyp; ohne Renntermin der längste Lauf', () => {
+    expect(ids([lauf(1, 21.2), lauf(2, 25)], [{ datum: '2026-12-27', typ: 'hm' }], [rennen])).toEqual([['Wettkampf', 1], [null, 2]])
+    expect(ids([lauf(1, 3), lauf(2, 42.3)], [], [rennen])).toEqual([['Wettkampf', 2], [null, 1]])
+  })
+
+  it('nur das Rennen erfasst: es geht nicht ans Einlaufen; nur Einlaufen erfasst: nicht ans Rennen', () => {
+    expect(ids([lauf(2, 42.3)], M)).toEqual([['Pre-Race', null], ['Wettkampf', 2]])
+    expect(ids([lauf(1, 2)], M)).toEqual([['Pre-Race', 1], ['Wettkampf', null]])
+  })
+})
+
+describe('verschiebeRegel', () => {
+  const regel = (sessions: SyncedPlanSession[], tag: string, acts = [act(9, '2026-12-14')], montag = '2026-12-21') => {
+    const l = wochenListe(plan([[montag, 'Aufbau', sessions]]), acts, HEUTE)
+    const w = l.find(x => x.montag === montag)!
+    const tage = wochenTage(w, acts, HEUTE)
+    return verschiebeRegel(w, tage, tage.flatMap(t => t.eintraege).find(e => e.tag === tag && e.session)!, HEUTE)
+  }
+  const gesperrt = (r: ReturnType<typeof regel>) => r && r.sperre === null ? Object.keys(r.ziele) : null
+
+  it('vergangene Woche: nichts zu verschieben', () => {
+    expect(regel([s('Di')], 'Di', [], '2026-12-14')).toBeNull()
+    expect(istVergangen('2026-12-14', HEUTE)).toBe(true)
+    expect(istVergangen('2026-12-21', HEUTE)).toBe(false)
+  })
+
+  it('erledigte Einheit, Rennen, Einlaufen und Doppeltag sind gesperrt', () => {
+    expect(regel([s('Di')], 'Di', [act(1, '2026-12-22')])?.sperre).toMatch(/Erledigt/)
+    expect(regel([s('Sa', { typ: 'Wettkampf', km: null })], 'Sa')?.sperre).toMatch(/Renn/)
+    expect(regel([s('So', { typ: 'Pre-Race' })], 'So')?.sperre).toMatch(/Renn/)
+    expect(regel([s('So'), s('So', { typ: 'Aerob', km: null })], 'So')?.sperre).toMatch(/Zwei Einheiten/)
+  })
+
+  it('Ziele: vergangen, erledigt, Rennen, Doppeltag; ausgefallene Einheit darf ab heute', () => {
+    const r = regel([s('Mi'), s('Do'), s('Sa', { typ: 'Wettkampf', km: null }), s('So'), s('So', { typ: 'Aerob', km: null })], 'Mi', [act(1, '2026-12-24')])
+    expect(gesperrt(r)).toEqual(['Mo', 'Di', 'Do', 'Fr', 'Sa', 'So'])
+    const r2 = regel([s('Mi'), s('So')], 'Mi', [act(1, '2026-12-14')])
+    expect(gesperrt(r2)).toEqual(['Mo', 'Di', 'Do', 'Fr'])
+    expect(r2 && r2.sperre === null && r2.hinweis).toMatch(/Mittwoch/)
+  })
+
+  it('kommende Woche: kein Tag vergangen, Testlauf verschiebbar', () => {
+    expect(gesperrt(regel([s('Fr', { typ: 'Test 🎯' })], 'Fr', [], '2026-12-28'))).toEqual([])
   })
 })
 

@@ -128,6 +128,7 @@ html[data-mc-theme='light'] { --mc-z1: #A9BBC6; --mc-z2: #6C9BC4; --mc-z3: #2C68
 .mc-tagwahl { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .mc .mc-tagwahl button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; border: 0; border-radius: 10px; background: var(--mc-soft); color: var(--mc-ink); font-weight: 600; font-size: 15px; padding: 0; cursor: pointer; }
 .mc .mc-tagwahl button[aria-pressed='true'] { background: var(--mc-ink); color: var(--mc-card); cursor: default; }
+.mc .mc-tagwahl button:disabled:not([aria-pressed='true']) { background: transparent; color: var(--mc-mut); opacity: .45; cursor: default; box-shadow: inset 0 0 0 1px var(--mc-line); }
 .mc-punkt { width: 5px; height: 5px; border-radius: 3px; background: currentColor; }
 .mc-punkt-leer { opacity: 0; }
 

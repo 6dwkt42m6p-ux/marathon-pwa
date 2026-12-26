@@ -14,7 +14,7 @@ import { useTausch } from '../shell/useTausch'
 import { useMedia, AB_BREIT } from '../shell/useMedia'
 import { isoWoche } from '../shell/route'
 import type { BereichProps } from '../shell/types'
-import { wochenTage, phaseText } from '../../lib/planAnsicht'
+import { wochenTage, verschiebeRegel, phaseText } from '../../lib/planAnsicht'
 import { weekHasSessionError } from '../../lib/plan'
 import { zahl } from '../../lib/einheitText'
 import Saison from './Saison'
@@ -38,7 +38,7 @@ export default function Plan(props: BereichProps) {
   const gesucht = wochen.findIndex(w => isoWoche(w.montag) === adrWoche)
   const index = gesucht >= 0 ? gesucht : Math.max(0, laufend)
   const woche = wochen[index]
-  const tage = woche ? wochenTage(woche, acts) : []
+  const tage = woche ? wochenTage(woche, acts, new Date(), daten.rennen) : []
   const eintrag = tage.flatMap(t => t.eintraege).find(e => e.key === key)
   const tausch = useTausch(daten, woche?.plan ?? null)
 
@@ -58,7 +58,7 @@ export default function Plan(props: BereichProps) {
   const zeige = (montag: string) => gehe({ bereich: 'plan', detail: isoWoche(montag) }, !uebersicht)
   const oeffne = (k: string) => gehe({ bereich: 'plan', detail: `${isoWoche(woche.montag)}.${k}` }, !!eintrag)
   const zu = () => schliesse('plan')
-  const darfTauschen = !!eintrag?.session?.original_tag && woche.zeit !== 'vergangen' && eintrag.key.endsWith('-0')
+  const regel = eintrag ? verschiebeRegel(woche, tage, eintrag) : null
   const prozent = woche.geplant ? Math.min(100, (woche.gelaufen ?? 0) / woche.geplant * 100) : 0
   const phase = woche.plan ? phaseText(woche.plan.phase) : ''
 
@@ -131,9 +131,9 @@ export default function Plan(props: BereichProps) {
             <div ref={feldRef}>
               <div className="mc-m">{woche.plan ? `Woche ${woche.plan.week_nr} · ${phase}` : 'Ohne gespeicherten Plan'}</div>
               <Einheit {...props} eintrag={eintrag} daten={daten} onGespeichert={() => setStand(n => n + 1)}
-                verschieben={darfTauschen && (
+                verschieben={regel && (
                   <>
-                    <Verschieben tage={tage} tag={eintrag.tag} onWahl={ziel => {
+                    <Verschieben tage={tage} tag={eintrag.tag} regel={regel} onWahl={ziel => {
                       tausch.verschiebe(eintrag.session!.original_tag!, ziel)
                       gehe({ bereich: 'plan', detail: `${isoWoche(woche.montag)}.${ziel}-0` }, true)
                     }} />

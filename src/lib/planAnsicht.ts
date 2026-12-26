@@ -1,6 +1,6 @@
 // Inhalt: Wochen und Tage der neuen Ansicht — Plan und Gelaufenes nebeneinander (T-347).
-// Einstieg: wochenListe (alle Wochen, auch ohne Plan), wochenTage (Einträge je Tag), phasenGruppen.
-// Regeln: nur Zuordnung für die Anzeige, keine Trainingsrechnung; Wochen ohne Plan bleiben leer (plan = null).
+// Einstieg: wochenListe (alle Wochen, auch ohne Plan), wochenTage (Einträge je Tag), verschiebeRegel, phasenGruppen.
+// Regeln: nur Zuordnung für die Anzeige und Sperren beim Verschieben, keine Trainingsrechnung; Wochen ohne Plan bleiben leer (plan = null).
 
 import { isRolleSession, syncedSessionsForTag } from './plan'
 import { mondayOf, localISODate, type ActivitySummary } from './strava'
@@ -29,6 +29,12 @@ export interface Eintrag {
 }
 
 export interface PlanTag { tag: string; datum: Date; heute: boolean; eintraege: Eintrag[] }
+
+export interface Renntermin { datum: string; typ: 'hm' | 'marathon' }
+const RENN_KM = { hm: 21.1, marathon: 42.2 }
+const istRennen = (s: SyncedPlanSession) => s.typ === 'Wettkampf'
+/** Einlaufen und Rennen hängen am Renntag. */
+const istFest = (s: SyncedPlanSession) => istRennen(s) || s.typ === 'Pre-Race'
 
 const tagNach = (montag: string, n: number) => {
   const d = new Date(`${montag}T00:00:00`)
@@ -72,7 +78,7 @@ function passt(s: SyncedPlanSession, a: ActivitySummary): boolean {
   return a.actType === 'run'
 }
 
-export function wochenTage(woche: Woche, acts: ActivitySummary[], jetzt = new Date()): PlanTag[] {
+export function wochenTage(woche: Woche, acts: ActivitySummary[], jetzt = new Date(), rennen: Renntermin[] = []): PlanTag[] {
   const heute = localISODate(jetzt)
   const ab = datenBeginn(acts)
   return WOCHENTAGE.map((tag, i) => {
@@ -80,17 +86,64 @@ export function wochenTage(woche: Woche, acts: ActivitySummary[], jetzt = new Da
     const iso = localISODate(datum)
     const frei = acts.filter(a => localISODate(a.date) === iso).sort((a, b) => a.date.getTime() - b.date.getTime())
     const sessions = woche.plan ? syncedSessionsForTag(woche.plan, tag) : []
+    const renntyp = rennen.find(r => r.datum === iso)?.typ
+    const zugeordnet = new Map<SyncedPlanSession, ActivitySummary>()
+    // Das Rennen wählt zuerst, sonst bekäme das Einlaufen den einzigen (langen) Lauf.
+    for (const session of [...sessions].sort((a, b) => Number(istRennen(b)) - Number(istRennen(a)))) {
+      const soll = session.km ?? (istRennen(session) ? renntyp && RENN_KM[renntyp] : 0)
+      const abstand = (a: ActivitySummary, km: number) => Math.abs(a.distanceKm - km)
+      // Rennen ohne bekannte Distanz: der längste Lauf.
+      let akt: ActivitySummary | undefined = frei.filter(a => passt(session, a)).sort((a, b) =>
+        istRennen(session) && !soll ? b.distanceKm - a.distanceKm : abstand(a, soll || 0) - abstand(b, soll || 0))[0]
+      const einlaufen = sessions.find(s => s.typ === 'Pre-Race')?.km
+      if (akt && istRennen(session) && soll && einlaufen != null && abstand(akt, einlaufen) < abstand(akt, soll)) akt = undefined
+      if (!akt) continue
+      zugeordnet.set(session, akt)
+      frei.splice(frei.indexOf(akt), 1)
+    }
     const eintraege: Omit<Eintrag, 'key'>[] = sessions.map(session => {
-      const kandidaten = frei.filter(a => passt(session, a))
-      const soll = session.km ?? 0
-      const akt = kandidaten.sort((a, b) => Math.abs(a.distanceKm - soll) - Math.abs(b.distanceKm - soll))[0] ?? null
-      if (akt) frei.splice(frei.indexOf(akt), 1)
+      const akt = zugeordnet.get(session) ?? null
       const status: Status = akt ? 'erledigt' : iso === heute ? 'heute' : iso > heute ? 'geplant' : ab && iso >= ab ? 'ausgefallen' : 'offen'
       return { tag, datum, session, akt, status }
     })
     for (const akt of frei) eintraege.push({ tag, datum, session: null, akt, status: 'zusaetzlich' })
     return { tag, datum, heute: iso === heute, eintraege: eintraege.map((e, n) => ({ ...e, key: `${tag}-${n}` })) }
   })
+}
+
+/** Vergangene Wochen sind nur zum Lesen. */
+export const istVergangen = (montag: string, jetzt = new Date()) => montag < localISODate(mondayOf(jetzt))
+
+export type Verschieberegel =
+  | { sperre: string }
+  | { sperre: null; ziele: Record<string, string>; hinweis: string | null }  // ziele: gesperrter Tag -> Grund
+
+const ZWEI = 'Zwei Einheiten an diesem Tag'
+
+/** Was beim Verschieben von `e` erlaubt ist; null = nichts zu verschieben (vergangene Woche, keine Einheit). */
+export function verschiebeRegel(woche: Woche, tage: PlanTag[], e: Eintrag, jetzt = new Date()): Verschieberegel | null {
+  if (!e.session?.original_tag || istVergangen(woche.montag, jetzt)) return null
+  const geplant = (t: PlanTag) => t.eintraege.filter(x => x.session)
+  const quelle = tage[WOCHENTAGE.indexOf(e.tag)]
+  if (geplant(quelle).length > 1) return { sperre: `${ZWEI}: Verschieben ist gesperrt.` }
+  if (e.akt) return { sperre: 'Erledigte Einheiten lassen sich nicht verschieben.' }
+  if (istFest(e.session)) return { sperre: 'Rennen und Einlaufen sind an den Renntag gebunden.' }
+
+  const heute = localISODate(jetzt)
+  const ziele: Record<string, string> = {}
+  for (const t of tage) {
+    if (t === quelle) continue
+    const dort = geplant(t)
+    const grund = localISODate(t.datum) < heute ? 'vorbei'
+      : dort.length > 1 ? 'zwei Einheiten'
+      : dort.some(x => x.akt) ? 'erledigt'
+      : dort.some(x => istFest(x.session!)) ? 'Renntag' : null
+    if (grund) ziele[t.tag] = grund
+  }
+  const hinweis = localISODate(quelle.datum) < heute
+    ? `Liegt am Zieltag schon eine Einheit, rückt sie auf ${quelle.datum.toLocaleDateString('de-AT', { weekday: 'long' })} und gilt als ausgefallen.`
+    : null
+  return { sperre: null, ziele, hinweis }
 }
 
 export const phaseName = (phase: string) => phase.split('(')[0].trim()

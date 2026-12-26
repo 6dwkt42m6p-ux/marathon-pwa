@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { useSyncData } from '../../hooks/useSyncData'
 import { getCachedActivities, parseAllActivities } from '../../lib/strava'
 import { isPlanStale } from '../../lib/plan'
-import { wochenListe } from '../../lib/planAnsicht'
+import { wochenListe, type Renntermin } from '../../lib/planAnsicht'
 import type { AppSettings } from '../../lib/storage'
 
 export function usePlanDaten(settings: AppSettings, activitiesVersion: number) {
@@ -16,7 +16,10 @@ export function usePlanDaten(settings: AppSettings, activitiesVersion: number) {
   const veraltet = !!plan && (
     isPlanStale(plan, settings.raceDate1, settings.raceDate2, data?.settings ?? null) || !!data?.planRecomputeRequested
   )
-  return { data, plan, loading, setWeekMap, cached, acts, wochen, veraltet }
+  const rennen: Renntermin[] = [
+    { datum: settings.raceDate1, typ: settings.raceType1 }, { datum: settings.raceDate2, typ: settings.raceType2 },
+  ]
+  return { rennen, data, plan, loading, setWeekMap, cached, acts, wochen, veraltet }
 }
 
 export type PlanDaten = ReturnType<typeof usePlanDaten>

@@ -13,7 +13,7 @@ import { isoWoche } from '../shell/route'
 import { naechstesRennen, inTagen } from '../shell/kopf'
 import type { BereichProps } from '../shell/types'
 import { usePlanNeuberechnung } from '../../hooks/useWochenTausch'
-import { wochenTage, tsbStufe, WOCHENTAGE, type PlanTag } from '../../lib/planAnsicht'
+import { wochenTage, verschiebeRegel, tsbStufe, WOCHENTAGE, type PlanTag } from '../../lib/planAnsicht'
 import { ablaufSegmente, einheitMass, einheitTitel, zahl } from '../../lib/einheitText'
 import { letzterPlanCheck, syncedSessionForTag, weekHasSessionError, daysUntil } from '../../lib/plan'
 import { computeAtlCtl, thisWeekKm, localISODate, DAY_TAGS } from '../../lib/strava'
@@ -26,10 +26,10 @@ const langerTag = (d: Date) => datum(d, { weekday: 'long' })
 
 export default function Heute({ settings, activitiesVersion, syncedFtp, syncedThreshold, gehe }: BereichProps) {
   const daten = usePlanDaten(settings, activitiesVersion)
-  const { plan, data, wochen, acts, cached, loading, veraltet } = daten
+  const { plan, data, wochen, acts, cached, loading, veraltet, rennen: termine } = daten
   usePlanNeuberechnung(settings)
   const woche = wochen.find(w => w.zeit === 'laufend')
-  const tage = woche ? wochenTage(woche, acts) : []
+  const tage = woche ? wochenTage(woche, acts, new Date(), termine) : []
   const tausch = useTausch(daten, woche?.plan ?? null)
 
   if (loading) return <div className="mc-m" role="status">Plan wird geladen…</div>
@@ -55,7 +55,7 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
     gehe({ bereich: 'plan', detail: key ? `${isoWoche(montag)}.${key}` : isoWoche(montag) })
 
   // Nächste Einheit nach heute (diese oder nächste Woche).
-  const folgende: PlanTag[] = wochen.filter(w => w.zeit !== 'vergangen').slice(0, 2).flatMap(w => wochenTage(w, acts))
+  const folgende: PlanTag[] = wochen.filter(w => w.zeit !== 'vergangen').slice(0, 2).flatMap(w => wochenTage(w, acts, jetzt, termine))
   const naechste = folgende.find(t => localISODate(t.datum) > heuteIso && t.eintraege.some(e => e.session))
   const naechsteEinheit = naechste?.eintraege.find(e => e.session)?.session
 
@@ -68,7 +68,7 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
   // Prüfpunkte: Testläufe, höchste Woche, Rennen
   const punkte: { text: string; wann: string; montag?: string }[] = []
   for (const w of wochen.filter(x => x.plan && x.zeit !== 'vergangen')) {
-    for (const t of wochenTage(w, acts)) {
+    for (const t of wochenTage(w, acts, jetzt, termine)) {
       for (const e of t.eintraege) {
         if (e.session && /Test/.test(e.session.typ) && !e.akt && localISODate(t.datum) >= heuteIso && punkte.length < 2) {
           punkte.push({ text: einheitTitel(e.session), wann: datum(t.datum), montag: w.montag })
@@ -126,9 +126,10 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
             <p>Für die laufende Woche ist kein Plan gespeichert.</p>
           </Karte>
         ) : sessions.length ? (
-          sessions.map((e, i) => (
+          sessions.map(e => (
             <Heutekarte key={e.key} eintrag={e} tage={tage} onAnsehen={() => oeffne(woche.montag, e.key)}
-              onVerschieben={i === 0 && e.session!.original_tag ? ziel => tausch.verschiebe(e.session!.original_tag!, ziel) : undefined} />
+              regel={verschiebeRegel(woche, tage, e)}
+              onVerschieben={ziel => tausch.verschiebe(e.session!.original_tag!, ziel)} />
           ))
         ) : !fehler && (
           <Karte titel={urlaub ? 'Urlaub' : pause ? 'Heute kein Training' : 'Ruhetag'}>
@@ -164,14 +165,16 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
             </button>
             <div className="mc-minitage">
               {tage.map((t, i) => {
-                const s = t.eintraege.find(e => e.session)?.session
+                const einheiten = t.eintraege.flatMap(e => e.session ?? [])
+                const s = einheiten[0]
+                const km = einheiten.reduce((n, x) => n + (x.km ?? 0), 0)
                 const erledigt = t.eintraege.some(e => e.akt)
                 const weg = t.eintraege.some(e => e.status === 'ausgefallen')
                 return (
                   <div key={t.tag} className={t.heute ? 'heute' : undefined}>
                     <div className={weg ? 'mc-mini weg' : 'mc-mini'}>{s && <Ablauf segmente={ablaufSegmente(s)} klein />}</div>
                     <span>{WOCHENTAGE[i]}</span>
-                    <small>{erledigt ? 'fertig' : weg ? 'fehlt' : s?.km != null ? zahl(s.km) : ''}</small>
+                    <small>{erledigt ? 'fertig' : weg ? 'fehlt' : km ? zahl(km) : ''}</small>
                   </div>
                 )
               })}
