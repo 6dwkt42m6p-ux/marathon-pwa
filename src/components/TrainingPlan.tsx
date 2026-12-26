@@ -1,7 +1,7 @@
 // Inhalt: Plan-Tab — Wochentabelle des Desktop-Plans mit Ist-Km.
 // Einstieg: default export TrainingPlan; SyncedPlanTable/SyncedPlanRow (verbatim, T-024).
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { weekHasSessionError, isPlanStale, sessionKey } from '../lib/plan'
 import RolleBadge from './RolleBadge'
 import { getCachedActivities, parseRuns, computeWeeklyStats, mondayOf, localISODate } from '../lib/strava'
@@ -13,6 +13,13 @@ interface Props {
   settings: AppSettings
   // Incremented by App after every successful syncActivities — triggers cache re-read
   activitiesVersion?: number
+  // T-346: offene Woche von außen (Hash-Adresse der neuen Ansicht); ohne Angabe klappt jede Zeile selbst.
+  wochenWahl?: WochenWahl
+}
+
+interface WochenWahl {
+  istOffen: (weekStart: string) => boolean
+  schalte: (weekStart: string) => void
 }
 
 const PHASE_COLORS: Record<string, string> = {
@@ -32,7 +39,7 @@ function phaseColor(phase: string): string {
   return PHASE_COLORS[base] || '#9E9E9E'
 }
 
-export default function TrainingPlan({ settings, activitiesVersion = 0 }: Props) {
+export default function TrainingPlan({ settings, activitiesVersion = 0, wochenWahl }: Props) {
   const { data: syncData, plan: syncedPlan, loading: syncLoading } = useSyncData()
   const syncSettings           = syncData?.settings ?? null
   const planRecomputeRequested = syncData?.planRecomputeRequested ?? false
@@ -87,6 +94,7 @@ export default function TrainingPlan({ settings, activitiesVersion = 0 }: Props)
         <SyncedPlanTable
           plan={syncedPlan}
           actualKmMap={actualKmMap}
+          wochenWahl={wochenWahl}
         />
 
         <div style={{ fontSize: '11px', color: 'var(--text-2)', textAlign: 'right', marginTop: '4px' }}>
@@ -118,13 +126,14 @@ export default function TrainingPlan({ settings, activitiesVersion = 0 }: Props)
 interface SyncedPlanTableProps {
   plan:         SyncedPlan
   actualKmMap:  Map<string, number>
+  wochenWahl?:  WochenWahl
 }
 
-function SyncedPlanTable({ plan, actualKmMap }: SyncedPlanTableProps) {
+function SyncedPlanTable({ plan, actualKmMap, wochenWahl }: SyncedPlanTableProps) {
   return (
     <div className="plan-table">
       {plan.weeks.map(week => (
-        <SyncedPlanRow key={week.week_nr} week={week} actualKm={actualKmMap.get(week.week_start)} />
+        <SyncedPlanRow key={week.week_nr} week={week} actualKm={actualKmMap.get(week.week_start)} wochenWahl={wochenWahl} />
       ))}
     </div>
   )
@@ -133,10 +142,17 @@ function SyncedPlanTable({ plan, actualKmMap }: SyncedPlanTableProps) {
 interface SyncedPlanRowProps {
   week:     SyncedPlanWeek
   actualKm: number | undefined
+  wochenWahl?: WochenWahl
 }
 
-function SyncedPlanRow({ week, actualKm }: SyncedPlanRowProps) {
-  const [expanded, setExpanded] = useState(false)
+function SyncedPlanRow({ week, actualKm, wochenWahl }: SyncedPlanRowProps) {
+  const [lokalOffen, setLokalOffen] = useState(false)
+  const expanded = wochenWahl ? wochenWahl.istOffen(week.week_start) : lokalOffen
+  const toggle = () => wochenWahl ? wochenWahl.schalte(week.week_start) : setLokalOffen(e => !e)
+  // Direktaufruf einer Woche: hinscrollen (nur beim ersten Anzeigen).
+  const zeile = useRef<HTMLDivElement>(null)
+  const startOffen = useRef(Boolean(wochenWahl?.istOffen(week.week_start)))
+  useEffect(() => { if (startOffen.current) zeile.current?.scrollIntoView?.({ block: 'start' }) }, [])
   const color     = phaseColor(week.phase)
   const dateStr   = new Date(week.week_start).toLocaleDateString('de-AT', { day: '2-digit', month: 'short' })
   const kmDiffPct = actualKm !== undefined && week.planned_km > 0
@@ -161,8 +177,13 @@ function SyncedPlanRow({ week, actualKm }: SyncedPlanRowProps) {
     <>
       <div
         className={`plan-row ${isCurrent ? 'current' : ''} ${isPast ? 'past' : ''}`}
-        onClick={() => setExpanded(e => !e)}
+        ref={zeile}
+        onClick={toggle}
         style={{ cursor: 'pointer' }}
+        {...(wochenWahl && {
+          role: 'button', tabIndex: 0, 'aria-expanded': expanded,
+          onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle() } },
+        })}
       >
         <div className="plan-row-left">
           <span className="plan-week">W{week.week_nr}</span>

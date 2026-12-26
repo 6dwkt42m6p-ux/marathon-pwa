@@ -2,6 +2,7 @@
 // Einstieg: CoachSection(props) rendert die Liste; ActivityCard = eine Karte (Plan-Zuordnung nur aus synced Plan, T-169).
 // Regeln: kein eigener State — expandedId/noteVersion halten Analysis; Rechenlogik in lib/vdot + lib/plan.
 
+import type { ReactNode } from 'react'
 import { DAY_TAGS, type SyncedThreshold } from '../../lib/strava'
 import { analyzeRun, analyzeRide, isWorkoutActivity } from '../../lib/vdot'
 import {
@@ -20,6 +21,9 @@ import { RideDetail } from './RideDetail'
 
 type Act = AnalysisData['recentActs'][number]
 
+// T-346: die neue Ansicht zeigt das Detail nicht in der Karte, sondern in ihrem Detailfeld.
+export type DetailRahmen = (kopf: { titel: string; unter?: string }, inhalt: ReactNode) => ReactNode
+
 interface CardProps {
   act: Act
   actIdx: number
@@ -33,9 +37,10 @@ interface CardProps {
   syncedTestRuns: SyncData['testRuns']
   noteVersion: number
   onNoteSaved: () => void
+  detailRahmen?: DetailRahmen
 }
 
-function ActivityCard({ act, actIdx, isExpanded, onToggleExpand, syncedPlan, tsb: tsbNow, effectiveVdot, settings, syncedThreshold, syncedTestRuns, noteVersion, onNoteSaved }: CardProps) {
+function ActivityCard({ act, actIdx, isExpanded, onToggleExpand, syncedPlan, tsb: tsbNow, effectiveVdot, settings, syncedThreshold, syncedTestRuns, noteVersion, onNoteSaved, detailRahmen }: CardProps) {
 
   // Planned session: only from synced plan (SSoT) — no local generator fallback (T-169)
   const actTag = DAY_TAGS[act.date.getDay()]
@@ -122,6 +127,29 @@ function ActivityCard({ act, actIdx, isExpanded, onToggleExpand, syncedPlan, tsb
     frei:      '',  // no plan — don't show badge
   }
 
+  function detail() {
+    return act.actType === 'run' ? (
+      <RunDetail
+        analysis={analysis as ReturnType<typeof analyzeRun>}
+        act={act}
+        phase={phase}
+        plannedSession={plannedSession}
+        deviation={deviation}
+        vdot={effectiveVdot}
+        onNoteSaved={onNoteSaved}
+        syncedNotes={syncedPlan?.notes}
+        gelG={syncedPlan?.fuel?.gel_g}
+        testRuns={syncedTestRuns}
+      />
+    ) : act.actType === 'ride' ? (
+      <RideDetail analysis={analysis as ReturnType<typeof analyzeRide>} act={act} />
+    ) : (
+      <div style={{ fontSize: '13px', color: 'var(--text-2)' }}>
+        Wanderung · {act.distanceKm} km · {act.elevationM} m Höhe
+      </div>
+    )
+  }
+
   // T-156: merge local + synced note; noteVersion ensures re-render after save
   const hasNote = noteVersion >= 0 && resolveNote(loadNote(act.id), syncedPlan?.notes?.[String(act.id)] ?? null) !== null
   return (
@@ -129,6 +157,10 @@ function ActivityCard({ act, actIdx, isExpanded, onToggleExpand, syncedPlan, tsb
       <div
         className="activity-header"
         onClick={() => onToggleExpand(act.id)}
+        {...(detailRahmen && {
+          role: 'button', tabIndex: 0, 'aria-expanded': isExpanded,
+          onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggleExpand(act.id) } },
+        })}
       >
         <span style={{ fontSize: '16px' }}>{actIcon}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -181,35 +213,14 @@ function ActivityCard({ act, actIdx, isExpanded, onToggleExpand, syncedPlan, tsb
         </span>
       </div>
 
-      {isExpanded && analysis && (
-        <div className="activity-detail">
-          {act.actType === 'run' ? (
-            <RunDetail
-              analysis={analysis as ReturnType<typeof analyzeRun>}
-              act={act}
-              phase={phase}
-              plannedSession={plannedSession}
-              deviation={deviation}
-              vdot={effectiveVdot}
-              onNoteSaved={onNoteSaved}
-              syncedNotes={syncedPlan?.notes}
-              gelG={syncedPlan?.fuel?.gel_g}
-              testRuns={syncedTestRuns}
-            />
-          ) : act.actType === 'ride' ? (
-            <RideDetail analysis={analysis as ReturnType<typeof analyzeRide>} act={act} />
-          ) : (
-            <div style={{ fontSize: '13px', color: 'var(--text-2)' }}>
-              Wanderung · {act.distanceKm} km · {act.elevationM} m Höhe
-            </div>
-          )}
-        </div>
-      )}
+      {isExpanded && analysis && (detailRahmen
+        ? detailRahmen({ titel: act.name, unter: dateStr }, detail())
+        : <div className="activity-detail">{detail()}</div>)}
     </div>
   )
 }
 
-export function CoachSection({ recentActs, syncLoading, syncedPlan, tsbData, expandedId, onToggleExpand, effectiveVdot, settings, syncedThreshold, syncedTestRuns, noteVersion, onNoteSaved }: {
+export function CoachSection({ recentActs, syncLoading, syncedPlan, tsbData, expandedId, onToggleExpand, effectiveVdot, settings, syncedThreshold, syncedTestRuns, noteVersion, onNoteSaved, detailRahmen }: {
   recentActs: AnalysisData['recentActs']
   syncLoading: boolean
   syncedPlan: SyncedPlan | null
@@ -222,6 +233,7 @@ export function CoachSection({ recentActs, syncLoading, syncedPlan, tsbData, exp
   syncedTestRuns: SyncData['testRuns']
   noteVersion: number
   onNoteSaved: () => void
+  detailRahmen?: DetailRahmen
 }) {
   return (
     <>
@@ -252,6 +264,7 @@ export function CoachSection({ recentActs, syncLoading, syncedPlan, tsbData, exp
             syncedTestRuns={syncedTestRuns}
             noteVersion={noteVersion}
             onNoteSaved={onNoteSaved}
+            detailRahmen={detailRahmen}
           />
         ))}
       </div>

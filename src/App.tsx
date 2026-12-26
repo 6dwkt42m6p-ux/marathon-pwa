@@ -4,6 +4,11 @@ import type { AppSettings } from './lib/storage'
 import TodayWorkout from './components/TodayWorkout'
 import TrainingPlan from './components/TrainingPlan'
 import VdotPaces from './components/VdotPaces'
+import AnsichtSchalter from './components/AnsichtSchalter'
+import Fehlergrenze from './ui/shell/Fehlergrenze'
+import { ladeNeueAnsicht, speichereNeueAnsicht } from './lib/ansicht'
+// T-346: neue Ansicht als eigenes Bundle — wer sie nicht einschaltet, lädt nichts davon.
+const NeueAnsicht = lazy(() => import('./ui/shell/NeueAnsicht'))
 // T-173: Analysis/Settings/CoachChat lazy-split — dickste Bundle-Brocken (Analysis 1197 Z.,
 // Settings 744 Z.) und CoachChat (per COACH_TAB_ENABLED deaktiviert, aber sonst totes
 // Bundle-Gewicht). Gemeinsamer <Suspense> in der Tab-Render-Sektion unten.
@@ -139,6 +144,15 @@ export default function App() {
     setSettings(s)
   }
 
+  const [neueAnsicht, setNeueAnsicht] = useState(ladeNeueAnsicht)
+  function schalteAnsicht(an: boolean) {
+    speichereNeueAnsicht(an)
+    // Zurück in die alte Ansicht: Hash-Adresse entfernen, dort liegt auch der Schalter.
+    window.history.replaceState(null, '', window.location.pathname + window.location.search + (an ? '#/heute' : ''))
+    if (!an) setTab('settings')
+    setNeueAnsicht(an)
+  }
+
   // T-123: single canonical VDOT — desktop sync wins, settings.vdot is offline fallback.
   const effectiveVdot = selectEffectiveVdot(syncedVdot, settings.vdot)
   // Show "(lokal)" tag in header when falling back to local settings value
@@ -152,6 +166,28 @@ export default function App() {
   // T-163: storage warning — set when saveCachedActivities couldn't persist even after eviction.
   // Read once on mount; user dismisses via close button which calls clearStorageWarning().
   const [storageWarning, setStorageWarning] = useState<string | null>(() => getStorageWarning())
+
+  if (neueAnsicht) {
+    const zurueck = (
+      <div className="tab-loading" role="alert">
+        Die neue Ansicht lässt sich gerade nicht laden.
+        <button className="btn-primary" onClick={() => schalteAnsicht(false)}>Zur alten Ansicht</button>
+      </div>
+    )
+    return (
+      <Fehlergrenze ersatz={zurueck}>
+        <Suspense fallback={<div className="tab-loading">Lädt…</div>}>
+          <NeueAnsicht
+            settings={settings} onUpdate={handleSettingsUpdate} activitiesVersion={activitiesVersion}
+            effectiveVdot={effectiveVdot} vdotSynchron={syncedVdot !== null} usingDefaultVdot={usingDefaultVdot}
+            syncedFtp={syncedFtp} syncedThreshold={syncedThreshold} online={online}
+            speicherWarnung={storageWarning} onWarnungZu={() => { clearStorageWarning(); setStorageWarning(null) }}
+            onAlteAnsicht={() => schalteAnsicht(false)}
+          />
+        </Suspense>
+      </Fehlergrenze>
+    )
+  }
 
   return (
     <div className="app">
@@ -189,7 +225,7 @@ export default function App() {
         <Suspense fallback={<div className="tab-loading">Lädt…</div>}>
           {tab === 'analyse'  && <Analysis settings={settings} onGoToSettings={() => setTab('settings')} effectiveVdot={effectiveVdot} syncedFtp={syncedFtp} syncedThreshold={syncedThreshold} />}
           {tab === 'coach'    && COACH_TAB_ENABLED && <CoachChat settings={settings} online={online} />}
-          {tab === 'settings' && <Settings settings={settings} onUpdate={handleSettingsUpdate} />}
+          {tab === 'settings' && <><AnsichtSchalter onEin={() => schalteAnsicht(true)} /><Settings settings={settings} onUpdate={handleSettingsUpdate} /></>}
         </Suspense>
       </main>
 
