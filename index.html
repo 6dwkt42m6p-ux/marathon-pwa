@@ -9,6 +9,21 @@
     <meta name="theme-color" content="#1C2333" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <title>Marathon Coach</title>
+    <!-- T-346: Darstellung der neuen Ansicht vor dem ersten Bild setzen (Spiegel von src/lib/ansicht.ts). -->
+    <style>
+      html[data-mc-theme='dark'] body { background: #0D151A; }
+      html[data-mc-theme='light'] body { background: #EDF1F3; }
+    </style>
+    <script>
+      try {
+        if (localStorage.getItem('mc_neue_ansicht') === '1') {
+          var d = localStorage.getItem('mc_darstellung')
+          var hell = d === 'hell' || (d === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)
+          document.documentElement.dataset.mcTheme = hell ? 'light' : 'dark'
+          document.querySelector('meta[name="theme-color"]').content = hell ? '#EDF1F3' : '#0D151A'
+        }
+      } catch (e) { /* Speicher gesperrt: alte Ansicht */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

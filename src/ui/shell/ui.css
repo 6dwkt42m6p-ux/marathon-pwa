@@ -1,0 +1,110 @@
+/* Neue Ansicht (T-346). Farben nach Mockup, nur über Variablen; Umschalten über html[data-mc-theme]. */
+html[data-mc-theme='dark'] {
+  color-scheme: dark;
+  --mc-bg: #0D151A; --mc-card: #17222A; --mc-ink: #EDF3F6; --mc-mut: #A3B5BF; --mc-line: #2C3B45;
+  --mc-acc: #FF9560; --mc-accbg: #3A2419; --mc-soft: #22303A; --mc-seg: #3D505D;
+}
+html[data-mc-theme='light'] {
+  color-scheme: light;
+  --mc-bg: #EDF1F3; --mc-card: #FFFFFF; --mc-ink: #12212B; --mc-mut: #4F626E; --mc-line: #D3DBE0;
+  --mc-acc: #B23C0A; --mc-accbg: #FCE9DF; --mc-soft: #E3E9ED; --mc-seg: #FFFFFF;
+}
+
+.mc {
+  display: flex; flex-direction: column; height: 100dvh;
+  font-family: 'Barlow', system-ui, sans-serif; font-size: 16px; line-height: 1.4;
+  color: var(--mc-ink); background: var(--mc-bg);
+}
+.mc button, .mc input, .mc select, .mc textarea { font-family: inherit; }
+.mc :is(button, input, select, textarea, a, summary, [tabindex]):focus-visible { outline: 3px solid var(--mc-acc); outline-offset: 2px; }
+.mc [tabindex='-1']:focus-visible { outline: none; }
+.mc h1 { font-size: 32px; line-height: 1.1; font-weight: 700; }
+.mc h2 { font-size: 18px; line-height: 1.25; font-weight: 600; }
+.mc-m { color: var(--mc-mut); font-size: 14px; }
+.mc-n { font-family: 'Barlow Condensed', 'Barlow', sans-serif; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Im hellen Modus dunkel hinter der (immer weißen) iOS-Statusleiste. */
+.mc-statusleiste { flex: none; height: env(safe-area-inset-top); background: var(--mc-bg); }
+html[data-mc-theme='light'] .mc-statusleiste { background: #0D151A; }
+
+.mc-rolle { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.mc-seite {
+  display: flex; flex-direction: column; gap: 12px; margin: 0 auto; max-width: 720px;
+  padding: 0 calc(16px + env(safe-area-inset-right)) 24px calc(16px + env(safe-area-inset-left));
+}
+.mc-kopf { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 22px 4px 0; }
+.mc-kopf-knoepfe { display: flex; gap: 8px; }
+.mc button.mc-rund {
+  flex: none; width: 44px; height: 44px; border-radius: 22px; border: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; background: var(--mc-card); color: var(--mc-ink);
+}
+
+.mc-leiste {
+  flex: none; display: flex; background: var(--mc-card); border-top: 1px solid var(--mc-line);
+  padding: 6px 6px max(6px, env(safe-area-inset-bottom));
+}
+.mc-leiste button, .mc-menue button {
+  border: 0; background: none; cursor: pointer; color: var(--mc-mut); font-weight: 500;
+  display: flex; align-items: center;
+}
+.mc-leiste button { flex: 1; min-height: 52px; flex-direction: column; justify-content: center; gap: 2px; font-size: 13px; }
+.mc-leiste button[aria-current] { color: var(--mc-ink); font-weight: 700; }
+
+.mc-menue {
+  flex: none; width: 200px; box-sizing: border-box; overflow-y: auto; background: var(--mc-card);
+  display: flex; flex-direction: column; gap: 4px; padding: 28px 14px max(20px, env(safe-area-inset-bottom));
+}
+.mc-marke { padding: 0 12px 20px; }
+.mc-marke > div:first-child { font-size: 19px; font-weight: 700; }
+.mc-menue button { flex: none; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 10px; font-size: 16px; text-align: left; }
+.mc-menue button[aria-current] { background: var(--mc-soft); color: var(--mc-ink); font-weight: 700; }
+.mc-menue button.mc-modus { margin-top: auto; }
+
+@media (min-width: 900px) {
+  .mc { flex-direction: row; }
+  .mc-statusleiste { position: fixed; inset: 0 0 auto 0; z-index: 5; }
+  .mc-seite { margin: 0; max-width: 784px; padding: 28px 32px 40px; gap: 18px; }
+  .mc-seite-einheiten { max-width: 1240px; }
+  .mc-kopf { padding: env(safe-area-inset-top) 0 0; }
+}
+
+.mc-karte { background: var(--mc-card); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.mc-segment { display: flex; gap: 3px; background: var(--mc-soft); border-radius: 11px; padding: 3px; }
+.mc-segment button {
+  flex: 1; min-height: 44px; border: 0; border-radius: 9px; padding: 0 8px; cursor: pointer;
+  font-size: 15px; font-weight: 600; background: transparent; color: var(--mc-mut);
+}
+.mc-segment button[aria-pressed='true'] { background: var(--mc-seg); color: var(--mc-ink); }
+.mc-kennzahl .mc-n { font-size: 32px; line-height: 1.05; }
+.mc-kennzahl-name { font-weight: 600; font-size: 15px; }
+.mc .mc-btn, .mc .mc-btn2 {
+  min-height: 46px; padding: 0 16px; border: 0; border-radius: 10px; cursor: pointer; font-size: 16px; font-weight: 600;
+}
+.mc .mc-btn { background: var(--mc-ink); color: var(--mc-card); }
+.mc .mc-btn2 { background: var(--mc-soft); color: var(--mc-ink); }
+.mc-hinweis {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--mc-accbg); border-radius: 14px; padding: 12px 16px; font-size: 15px;
+}
+
+/* Liste links, festes Feld daneben; wird es zu schmal, rutscht das Feld darunter. */
+.mc-neben { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.mc-neben > .mc-alt { flex: 3 1 420px; min-width: 0; }
+.mc-platz { flex: 2 1 340px; min-width: 0; align-self: stretch; }
+.mc-platz:empty { display: none; }
+.mc-feld { position: sticky; top: 16px; max-height: calc(100dvh - 32px); }
+.mc-schleier { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .5); }
+.mc-blatt {
+  position: fixed; z-index: 21; left: 0; right: 0; bottom: 0; max-height: calc(100dvh - env(safe-area-inset-top) - 56px);
+  border-radius: 18px 18px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)) !important;
+  animation: mc-hoch .2s ease;
+}
+.mc-feld { border-radius: 14px; }
+.mc-feld, .mc-blatt { box-sizing: border-box; overflow-y: auto; background: var(--mc-card); padding: 16px; }
+.mc-feld-kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.mc .mc-feld-kopf button.mc-rund { background: var(--mc-soft); }
+@keyframes mc-hoch { from { transform: translateY(24px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mc *, .mc *::before, .mc *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

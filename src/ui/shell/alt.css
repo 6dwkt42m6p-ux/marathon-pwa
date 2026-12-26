@@ -1,0 +1,39 @@
+/* Übergang bis T-351: die alten Komponenten (.mc-alt) in Farben und Flächen der neuen Ansicht.
+   Fällt mit den alten Komponenten weg. App.css bleibt unverändert, die alte Ansicht damit auch. */
+.mc {
+  --bg: var(--mc-bg); --bg2: var(--mc-soft); --bg3: var(--mc-soft);
+  --bg-base: var(--mc-bg); --bg-surface: var(--mc-card); --bg-overlay: var(--mc-soft); --blur: none;
+  --border: var(--mc-line); --text-1: var(--mc-ink); --text-2: var(--mc-mut);
+  --accent: var(--mc-acc); --accent-1: var(--mc-acc); --accent-2: var(--mc-acc); --accent-light: var(--mc-acc);
+  --accent-grd: linear-gradient(135deg, #B23C0A, #B23C0A);
+  --surface1: var(--mc-soft); --surface2: var(--mc-soft); --radius-card: 14px;
+}
+.mc .mc-alt .tab-content { padding: 0; }
+.mc .mc-alt :is(button, select, input:not([type='checkbox'], [type='radio'], [type='range'])) { min-height: 44px; }
+.mc .mc-alt button { min-width: 44px; }
+.mc .mc-alt a { color: var(--mc-acc); }
+/* Karten stehen auf dem Seitenhintergrund: eigene Fläche statt halbtransparentem Weiß. */
+.mc .mc-alt .tab-content > :is(div[class*='card'], .settings-group, .strava-connect, .plan-table) { background-color: var(--mc-card); }
+
+/* Statusfarben der alten Komponenten stehen als Inline-Stil im Code: je Darstellung auf lesbare Töne (≥ 4,5:1). */
+html[data-mc-theme='light'] .mc-alt :is([style^="color: rgb(255, 193, 7)"], [style*="; color: rgb(255, 193, 7)"], [style^="color: rgb(241, 196, 15)"], [style*="; color: rgb(241, 196, 15)"], [style^="color: rgb(230, 168, 23)"], [style*="; color: rgb(230, 168, 23)"]) { color: #755500 !important; }
+html[data-mc-theme='light'] .mc-alt :is([style^="color: rgb(255, 152, 0)"], [style*="; color: rgb(255, 152, 0)"], [style^="color: rgb(253, 126, 20)"], [style*="; color: rgb(253, 126, 20)"], [style^="color: rgb(255, 112, 67)"], [style*="; color: rgb(255, 112, 67)"], [style^="color: rgb(255, 107, 53)"], [style*="; color: rgb(255, 107, 53)"]) { color: #9A4500 !important; }
+html[data-mc-theme='light'] .mc-alt :is([style^="color: rgb(76, 175, 80)"], [style*="; color: rgb(76, 175, 80)"], [style^="color: rgb(46, 204, 113)"], [style*="; color: rgb(46, 204, 113)"], [style^="color: rgb(40, 167, 69)"], [style*="; color: rgb(40, 167, 69)"], [style^="color: rgb(18, 131, 2)"], [style*="; color: rgb(18, 131, 2)"]) { color: #1F6430 !important; }
+html[data-mc-theme='light'] .mc-alt :is([style^="color: rgb(66, 165, 245)"], [style*="; color: rgb(66, 165, 245)"], [style^="color: rgb(52, 152, 219)"], [style*="; color: rgb(52, 152, 219)"], [style^="color: rgb(59, 130, 246)"], [style*="; color: rgb(59, 130, 246)"]) { color: #135C96 !important; }
+html[data-mc-theme='light'] .mc-alt :is([style^="color: rgb(38, 198, 218)"], [style*="; color: rgb(38, 198, 218)"], [style^="color: rgb(0, 180, 216)"], [style*="; color: rgb(0, 180, 216)"], [style^="color: rgb(23, 162, 184)"], [style*="; color: rgb(23, 162, 184)"]) { color: #0A5F6B !important; }
+html[data-mc-theme='light'] .mc-alt :is([style^="color: rgb(229, 57, 53)"], [style*="; color: rgb(229, 57, 53)"], [style^="color: rgb(231, 76, 60)"], [style*="; color: rgb(231, 76, 60)"], [style^="color: rgb(220, 53, 69)"], [style*="; color: rgb(220, 53, 69)"]) { color: #A8201C !important; }
+html[data-mc-theme='dark'] .mc-alt :is([style^="color: rgb(229, 57, 53)"], [style*="; color: rgb(229, 57, 53)"], [style^="color: rgb(231, 76, 60)"], [style*="; color: rgb(231, 76, 60)"], [style^="color: rgb(220, 53, 69)"], [style*="; color: rgb(220, 53, 69)"]) { color: #FF8F8A !important; }
+html[data-mc-theme='light'] .mc-alt :is([style^="color: rgb(156, 39, 176)"], [style*="; color: rgb(156, 39, 176)"], [style^="color: rgb(171, 71, 188)"], [style*="; color: rgb(171, 71, 188)"]) { color: #7B1A8E !important; }
+html[data-mc-theme='dark'] .mc-alt :is([style^="color: rgb(156, 39, 176)"], [style*="; color: rgb(156, 39, 176)"], [style^="color: rgb(171, 71, 188)"], [style*="; color: rgb(171, 71, 188)"]) { color: #D58AE4 !important; }
+html[data-mc-theme='light'] .mc-alt :is([style^="color: rgb(136, 136, 136)"], [style*="; color: rgb(136, 136, 136)"], [style^="color: rgb(158, 158, 158)"], [style*="; color: rgb(158, 158, 158)"]) { color: #4F626E !important; }
+html[data-mc-theme='dark'] .mc-alt :is([style^="color: rgb(136, 136, 136)"], [style*="; color: rgb(136, 136, 136)"], [style^="color: rgb(158, 158, 158)"], [style*="; color: rgb(158, 158, 158)"]) { color: #A3B5BF !important; }
+html[data-mc-theme='light'] .mc { --green: #1F6430; --yellow: #755500; --orange: #9A4500; --red: #A8201C; --blue: #135C96; }
+html[data-mc-theme='dark'] .mc { --red: #FF8F8A; }
+/* Vergangene Wochen nicht ausblassen (Kontrast); sie sind an der Position erkennbar. */
+.mc .mc-alt .plan-row.past { opacity: 1; }
+html[data-mc-theme='dark'] .mc .mc-alt .rcc-badge { color: #12212B; }
+.mc .mc-alt .btn-strava { background: #C03A00; }
+.mc .mc-alt .btn-small.btn-danger { color: var(--red); }
+.mc .mc-alt summary { min-height: 44px; display: flex; align-items: center; }
+.mc .mc-alt label:has(input[type='checkbox']) { min-height: 44px; }
+.mc .mc-alt input[type='checkbox'] { width: 24px; height: 24px; flex: none; }
