@@ -98,7 +98,7 @@ describe('Sperren', () => {
 
   it('zwei Einheiten an einem Tag: beide sichtbar und zu öffnen, kein Tausch', async () => {
     const w = woche('2026-12-28', 4)
-    sync.plan = { ...PLAN, weeks: [woche('2026-12-21', 3), { ...w, sessions: [...w.sessions, { ...s('Sa', 3), typ: 'Regeneration' }] }] }
+    sync.plan = { ...PLAN, weeks: [woche('2026-12-21', 3), { ...w, sessions: [...w.sessions, { ...s('Sa', 3), typ: 'Regeneration', original_tag: 'Di' }] }] }
     for (const n of [0, 1]) {
       await zeige(Plan, `#/plan/2026-W53.Sa-${n}`)
       expect(document.querySelectorAll('[data-tag="Sa"] button.mc-eintrag')).toHaveLength(2)

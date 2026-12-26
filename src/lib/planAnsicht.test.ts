@@ -1,6 +1,6 @@
 // T-347: Anzeige-Ableitungen für Heute und Plan (künstliche Daten).
 import { describe, it, expect } from 'vitest'
-import { wochenListe, wochenTage, phasenGruppen, verschiebeRegel, istVergangen } from './planAnsicht'
+import { wochenListe, wochenTage, phasenGruppen, verschiebeRegel, istVergangen, darfZuruecksetzen } from './planAnsicht'
 import { einheitTitel, klartext, schritte, ablaufSegmente } from './einheitText'
 import type { SyncedPlan, SyncedPlanSession } from './githubSync'
 import type { ActivitySummary } from './strava'
@@ -104,15 +104,30 @@ describe('verschiebeRegel', () => {
     expect(istVergangen('2026-12-21', HEUTE)).toBe(false)
   })
 
-  it('erledigte Einheit, Rennen, Einlaufen und Doppeltag sind gesperrt', () => {
+  it('erledigte Einheit, Rennen, Einlaufen und Kollision (verschiedene Ursprungstage) sind gesperrt', () => {
     expect(regel([s('Di')], 'Di', [act(1, '2026-12-22')])?.sperre).toMatch(/Erledigt/)
     expect(regel([s('Sa', { typ: 'Wettkampf', km: null })], 'Sa')?.sperre).toMatch(/Renn/)
     expect(regel([s('So', { typ: 'Pre-Race' })], 'So')?.sperre).toMatch(/Renn/)
-    expect(regel([s('So'), s('So', { typ: 'Aerob', km: null })], 'So')?.sperre).toMatch(/Zwei Einheiten/)
+    expect(regel([s('So'), s('So', { original_tag: 'Do' })], 'So')?.sperre).toMatch(/Zwei Einheiten/)
+  })
+
+  it('echter Doppeltag (Lauf + Rolle) wandert gemeinsam, außer ein Teil ist erledigt', () => {
+    const tag = [s('Sa'), s('Sa', { typ: 'Aerob', km: null })]
+    expect(gesperrt(regel(tag, 'Sa'))).toEqual(['Mo', 'Di', 'Mi', 'Do', 'Fr'])
+    expect(regel(tag, 'Sa', [act(1, '2026-12-26', 'ride')])?.sperre).toMatch(/Erledigt/)
+  })
+
+  it('Zurücksetzen nur ohne erledigte verschobene Einheit', () => {
+    const tage = (acts: ActivitySummary[]) => {
+      const l = wochenListe(plan([['2026-12-21', 'Aufbau', [s('Mi', { original_tag: 'Di' }), s('So', { original_tag: 'Sa' })]]]), acts, HEUTE)
+      return wochenTage(l[l.length - 1], acts, HEUTE)
+    }
+    expect(darfZuruecksetzen(tage([]))).toBe(true)
+    expect(darfZuruecksetzen(tage([act(1, '2026-12-23')]))).toBe(false)
   })
 
   it('Ziele: vergangen, erledigt, Rennen, Doppeltag; ausgefallene Einheit darf ab heute', () => {
-    const r = regel([s('Mi'), s('Do'), s('Sa', { typ: 'Wettkampf', km: null }), s('So'), s('So', { typ: 'Aerob', km: null })], 'Mi', [act(1, '2026-12-24')])
+    const r = regel([s('Mi'), s('Do'), s('Sa', { typ: 'Wettkampf', km: null }), s('So'), s('So', { original_tag: 'Fr' })], 'Mi', [act(1, '2026-12-24')])
     expect(gesperrt(r)).toEqual(['Mo', 'Di', 'Do', 'Fr', 'Sa', 'So'])
     const r2 = regel([s('Mi'), s('So')], 'Mi', [act(1, '2026-12-14')])
     expect(gesperrt(r2)).toEqual(['Mo', 'Di', 'Do', 'Fr'])

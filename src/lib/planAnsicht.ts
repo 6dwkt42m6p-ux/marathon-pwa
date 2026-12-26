@@ -120,22 +120,30 @@ export type Verschieberegel =
 
 const ZWEI = 'Zwei Einheiten an diesem Tag'
 
+const geplantAm = (t: PlanTag) => t.eintraege.filter(x => x.session)
+/** Einheiten verschiedener Ursprungstage: der Tausch kennt nur Wochentage und könnte sie nicht trennen.
+ *  Echte Doppeltage (Lauf + Rolle, gleicher Ursprungstag) wandern dagegen gemeinsam (T-328). */
+const kollidiert = (t: PlanTag) => new Set(geplantAm(t).map(x => x.session!.original_tag)).size > 1
+
+/** Zurücksetzen nur, solange es keine erledigte Einheit auf einen anderen Tag schiebt. */
+export const darfZuruecksetzen = (tage: PlanTag[]) =>
+  !tage.some(t => geplantAm(t).some(x => x.akt && x.session!.original_tag && x.session!.original_tag !== t.tag))
+
 /** Was beim Verschieben von `e` erlaubt ist; null = nichts zu verschieben (vergangene Woche, keine Einheit). */
 export function verschiebeRegel(woche: Woche, tage: PlanTag[], e: Eintrag, jetzt = new Date()): Verschieberegel | null {
   if (!e.session?.original_tag || istVergangen(woche.montag, jetzt)) return null
-  const geplant = (t: PlanTag) => t.eintraege.filter(x => x.session)
   const quelle = tage[WOCHENTAGE.indexOf(e.tag)]
-  if (geplant(quelle).length > 1) return { sperre: `${ZWEI}: Verschieben ist gesperrt.` }
-  if (e.akt) return { sperre: 'Erledigte Einheiten lassen sich nicht verschieben.' }
-  if (istFest(e.session)) return { sperre: 'Rennen und Einlaufen sind an den Renntag gebunden.' }
+  if (kollidiert(quelle)) return { sperre: `${ZWEI}: Verschieben ist gesperrt.` }
+  if (geplantAm(quelle).some(x => x.akt)) return { sperre: 'Erledigte Einheiten lassen sich nicht verschieben.' }
+  if (geplantAm(quelle).some(x => istFest(x.session!))) return { sperre: 'Rennen und Einlaufen sind an den Renntag gebunden.' }
 
   const heute = localISODate(jetzt)
   const ziele: Record<string, string> = {}
   for (const t of tage) {
     if (t === quelle) continue
-    const dort = geplant(t)
+    const dort = geplantAm(t)
     const grund = localISODate(t.datum) < heute ? 'vorbei'
-      : dort.length > 1 ? 'zwei Einheiten'
+      : kollidiert(t) ? 'zwei Einheiten'
       : dort.some(x => x.akt) ? 'erledigt'
       : dort.some(x => istFest(x.session!)) ? 'Renntag' : null
     if (grund) ziele[t.tag] = grund

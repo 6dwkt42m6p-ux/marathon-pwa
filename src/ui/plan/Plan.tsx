@@ -110,7 +110,7 @@ export default function Plan(props: BereichProps) {
                 {woche.plan && woche.zeit === 'vergangen' && (
                   <div className="mc-m">Vorgaben nach heutigem Rechenstand, sie können vom damals gezeigten Plan abweichen.</div>
                 )}
-                <TauschStatus tausch={tausch} />
+                <TauschStatus tausch={tausch} tage={tage} />
               </section>
               <Wochenansicht tage={tage} mitPlan={!!woche.plan} vergangen={woche.zeit === 'vergangen'} breit={breit}
                 offen={eintrag?.key} onOeffne={oeffne} />
@@ -137,7 +137,7 @@ export default function Plan(props: BereichProps) {
                       tausch.verschiebe(eintrag.session!.original_tag!, ziel)
                       gehe({ bereich: 'plan', detail: `${isoWoche(woche.montag)}.${ziel}-0` }, true)
                     }} />
-                    <TauschStatus tausch={tausch} />
+                    <TauschStatus tausch={tausch} tage={tage} />
                   </>
                 )} />
             </div>

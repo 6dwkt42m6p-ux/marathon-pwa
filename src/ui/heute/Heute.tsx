@@ -145,7 +145,7 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
             <Icon name="rechts" />
           </button>
         ))}
-        {plan && <TauschStatus tausch={tausch} />}
+        {plan && <TauschStatus tausch={tausch} tage={tage} />}
 
         {check && check.badge !== 'frei' && acts[0] && localISODate(acts[0].date) !== heuteIso && (
           <Karte titel="Letzte Einheit">
