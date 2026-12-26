@@ -23,7 +23,7 @@ export interface AppDaten {
 
 export interface BereichProps extends AppDaten {
   route: Route
-  gehe: (r: Route) => void
+  gehe: (r: Route, ersetzen?: boolean) => void
   schliesse: (bereich: Route['bereich']) => void
   darstellung: Darstellung
   waehleDarstellung: (d: Darstellung) => void

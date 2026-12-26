@@ -28,7 +28,7 @@ export const inTagen = (tage: number) => tage === 0 ? 'heute' : tage === 1 ? 'mo
 export function unterzeile(bereich: Bereich, s: AppSettings, jetzt = new Date()): string {
   const rennen = naechstesRennen(s, jetzt)
   if (bereich === 'heute') {
-    const heute = jetzt.toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'long' })
+    const heute = jetzt.toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'short' })
     return rennen ? `${heute} · ${rennen.name} ${inTagen(rennen.tage)}` : heute
   }
   if (bereich === 'plan') {

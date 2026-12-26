@@ -4,7 +4,7 @@
 //   Pending-Marker setzen/löschen erst nach Erfolg (Rückgabe true).
 // Einstieg: pushNoteMutations (RunDetail), pushInjuryMutation (Settings), saveWeekSwap +
 //   weekSaveStatus (TodayWorkout, über pushWeekOverride), pushSettings (Settings),
-//   pushPlanRecomputeRequest + buildSettingsPushPayload (TodayWorkout); flushPendingSync
+//   pushPlanRecomputeRequest + buildSettingsPushPayload (TodayWorkout); undoWeekSwap (neue Ansicht); flushPendingSync
 //   (App-Start/-Rückkehr + Settings-Sync, Notizen + Wochen-Tausche in EINEM Push, D-070).
 // Reihenfolge (T-334): alle Schreibaktionen laufen nacheinander durch `enqueue`; innerhalb eines Jobs
 //   nur doFetchAndPush aufrufen (fetchAndPush/enqueue dort würde sich selbst blockieren).
@@ -147,6 +147,41 @@ export async function saveWeekSwap(weekKey: string, map: Record<string, string>)
   } catch (e) {
     finish('failed', e instanceof SyncAccessError ? e.message : null)
   }
+}
+
+export type UndoErgebnis = 'ok' | 'ueberholt' | 'ungeprueft'
+
+class Ueberholt extends Error {}
+
+/**
+ * T-347: Rückgängig nur, wenn die Woche noch `eigen` trägt (auch beim 409-Rebuild geprüft). Solange der eigene
+ * Tausch ungepusht ist, darf der Server noch `davor` haben. 'ueberholt'/'ungeprueft' schreiben nichts.
+ */
+export async function undoWeekSwap(
+  weekKey: string, eigen: Record<string, string>, davor: Record<string, string>,
+): Promise<UndoErgebnis> {
+  const ergebnis = await enqueue(async (): Promise<UndoErgebnis | 'lokal'> => {
+    const offen = isWeekOverridePending(weekKey)
+    try {
+      const r = await doFetchAndPush(base => {
+        const dort = base.weekOverrides?.[weekKey] ?? {}
+        if (!sameMap(dort, eigen) && !(offen && sameMap(dort, davor))) throw new Ueberholt()
+        return { ...base, weekOverrides: { ...(base.weekOverrides ?? {}), [weekKey]: davor } }
+      }, {})
+      if (!r.sent) return 'lokal'  // ohne Token gibt es nur den lokalen Stand
+    } catch (e) {
+      if (e instanceof Ueberholt) return 'ueberholt'
+      return offen ? 'lokal' : 'ungeprueft'
+    }
+    const stored = saveWeekMap(weekKey, davor)
+    clearWeekOverridePending(weekKey)
+    _weekSaves.set(weekKey, { state: 'saved', map: davor, stored, error: null, access: false })
+    notifyWeekState()
+    return 'ok'
+  })
+  if (ergebnis !== 'lokal') return ergebnis
+  void saveWeekSwap(weekKey, davor)
+  return 'ok'
 }
 
 // T-182 Phase B: settings are merged (mergeSettingsForPush), never replaced.

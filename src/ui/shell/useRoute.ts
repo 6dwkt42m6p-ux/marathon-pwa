@@ -21,8 +21,12 @@ export function useRoute(start?: Route) {
     }
   }, [start])
 
-  const gehe = useCallback((r: Route) => {
-    if (window.location.hash !== buildHash(r)) window.history.pushState({ mcIntern: true }, '', url(r))
+  // `ersetzen`: kein neuer Zurück-Schritt (Wochenwechsel, Einheit nach dem Verschieben).
+  const gehe = useCallback((r: Route, ersetzen?: boolean) => {
+    if (window.location.hash !== buildHash(r)) {
+      if (ersetzen) window.history.replaceState(window.history.state, '', url(r))
+      else window.history.pushState({ mcIntern: true }, '', url(r))
+    }
     setRoute(r)
   }, [])
 
