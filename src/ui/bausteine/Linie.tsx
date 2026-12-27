@@ -15,6 +15,8 @@ interface Props {
   format: (wert: number) => string
   /** Kleinere Werte oben (Pace). */
   umgekehrt?: boolean
+  /** Erlaubte Schrittweiten der Achse, siehe skala. */
+  schritte?: readonly number[]
   leer: string
 }
 
@@ -23,10 +25,10 @@ export default function Linie(props: Props) {
   return <Diagramm {...props} />
 }
 
-function Diagramm({ name, punkte, format, umgekehrt }: Props) {
+function Diagramm({ name, punkte, format, umgekehrt, schritte }: Props) {
   const n = punkte.length
   const { index, griff } = useAuswahl(n, 'punkte')
-  const { unten, oben, marken } = skala(Math.min(...punkte.map(p => p.wert)), Math.max(...punkte.map(p => p.wert)))
+  const { unten, oben, marken } = skala(Math.min(...punkte.map(p => p.wert)), Math.max(...punkte.map(p => p.wert)), schritte)
   const x = (i: number) => i / (n - 1) * 100
   const y = (w: number) => { const a = (w - unten) / (oben - unten) * 100; return umgekehrt ? a : 100 - a }
   const achse = [...new Set([0, Math.floor((n - 1) / 2), n - 1])]

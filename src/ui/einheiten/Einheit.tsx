@@ -67,8 +67,9 @@ export default function Einheit({ eintrag, daten, onGespeichert, verschieben, se
           <Vergleich eintrag={eintrag} />
           {s && (
             <>
-              <h3>Ablauf</h3>
-              <ol className="mc-schritte">{schritte(s).map((t, i) => <li key={i}>{t}</li>)}</ol>
+              {schritte(s).length > 0 && (
+                <><h3>Ablauf</h3><ol className="mc-schritte">{schritte(s).map((t, i) => <li key={i}>{t}</li>)}</ol></>
+              )}
               <h3>Vorgaben</h3>
               <dl className="mc-vorgaben">
                 <dt>Tempo und Puls</dt><dd>{klartext(s.vorgabe)}</dd>

@@ -26,6 +26,7 @@ const zonenName = (code: string | null) => code ? `Pulszone ${code[1]}, ${ZONEN[
 const minuten = (sek: number) => `${Math.floor(sek / 60)}:${String(Math.round(sek % 60)).padStart(2, '0')}`
 const abstand = (s: number | null) => s == null ? '–' : s === 0 ? '±0 s' : `${s > 0 ? '+' : '−'}${Math.abs(s)} s`
 const PUNKTE = 80
+const TEMPO_SCHRITTE = [15, 30, 60, 120, 300]
 
 export default function Auswertung({ testRuns, ...eingabe }: Props) {
   const { act } = eingabe
@@ -180,7 +181,7 @@ function Verlauf({ d, match }: { d: ReturnType<typeof useLaufAnalyse>; match: Pl
   return (
     <>
       <h3>Tempo</h3>
-      <Linie name="Tempo über die Strecke" umgekehrt format={formatPace} leer="Keine Tempodaten."
+      <Linie name="Tempo über die Strecke" umgekehrt schritte={TEMPO_SCHRITTE} format={formatPace} leer="Keine Tempodaten."
         punkte={teile.filter(t => t.paceSec).map(t => ({ wert: Math.min(t.paceSec!, langsam), achse: km(t), text: `${km(t)}: ${formatPace(t.paceSec!)} /km${t.hr ? `, Puls ${Math.round(t.hr)}` : ''}` }))} />
       {match && match.segments.length > 0 && (
         <div className="mc-lage" role="img" aria-label={`Lage der Belastungen: ${match.segments.map(s => `Kilometer ${zahl(s.startKm)} bis ${zahl(s.endKm)}`).join(', ')}`}>

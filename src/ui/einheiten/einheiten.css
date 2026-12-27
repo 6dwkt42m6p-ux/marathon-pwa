@@ -3,7 +3,8 @@
 .mc-einheitenliste > section { display: flex; flex-direction: column; gap: 6px; }
 .mc-einheitenliste .mc-zwischen { align-items: baseline; padding: 0 4px; }
 .mc .mc-einheitenliste button.mc-eintrag[aria-expanded='true'] { background: var(--mc-soft); }
-.mc-zwischen > h3 { flex: none; }
+.mc-einheit .mc-zwischen { align-items: baseline; }
+.mc-einheit .mc-zwischen > h3 { flex: none; }
 
 .mc-ergebnis { display: flex; flex-direction: column; gap: 4px; border-left: 4px solid var(--mc-mut); padding-left: 12px; }
 .mc-ergebnis h3 { font-size: 20px; margin: 0; }
