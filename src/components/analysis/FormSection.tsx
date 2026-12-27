@@ -22,7 +22,7 @@ export function FormSection({ tsbData, injury, openHelp, onToggleHelp }: {
   if      (stufe === 'ueberlastet') { tsbColor = '#e53935'; tsbLabel = 'Überbelastung';  tsbIcon = '🔴' }
   else if (stufe === 'aufbau')      { tsbColor = '#FFC107'; tsbLabel = 'Aufbau';         tsbIcon = '🟡' }
   else if (stufe === 'fit')         { tsbColor = '#4CAF50'; tsbLabel = 'Fit';            tsbIcon = '🟢' }
-  else                              { tsbColor = '#3b82f6'; tsbLabel = 'Rennform';       tsbIcon = '🏁' }
+  else                              { tsbColor = '#3b82f6'; tsbLabel = 'Sehr frisch';      tsbIcon = '🏁' }
   return (
     <>
       <div className="section-title">Trainingsform (TSB)</div>

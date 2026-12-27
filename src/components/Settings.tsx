@@ -552,7 +552,7 @@ export default function Settings({ settings, onUpdate }: Props) {
         {injErr && <div className="error-box">{injErr}</div>}
       </div>
 
-      <div className="section-title">Fitness</div>
+      <div className="section-title">Leistung</div>
 
       <div className="settings-group">
         <label className="setting-label">

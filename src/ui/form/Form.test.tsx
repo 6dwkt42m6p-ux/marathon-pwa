@@ -98,7 +98,7 @@ describe('Form', () => {
     const k = karte('Marathon')
     expect(k).toMatch(/\+\d+,\d VDOT/)
     expect(k).not.toMatch(/\d\.\d VDOT/)
-    expect(k).toContain('Weiß markiert den heutigen Stand, Orange das Ziel')
+    expect(k).toContain('Blau zeigt den Bereich, Weiß den heutigen Stand, Orange das Ziel')
   })
 
   it('erklärt VDOT beim ersten Auftreten in Leistung', async () => {
@@ -119,6 +119,60 @@ describe('Form', () => {
     await act(async () => { mehr.click() })
     expect(karte('Marathon')).toContain('VDOT heute 45')
     expect(karte('Marathon')).toContain(uhr(marathonHeute(45)!))
+  })
+
+  describe('Prognose zum Renntag aus dem Plan', () => {
+    const perf = (mehr = {}) => ({
+      anchor: { date: '2030-05-05', source: 'test', vdot: 45, reliable: true }, threshold_sec: 270,
+      marathon_sec: 12661, marathon_range_sec: [12000, 13200], marathon_date: '2030-10-13', marathon_name: 'Musterlauf', trend: 'gehalten', ...mehr,
+    })
+    const mitPlan = async (mehr = {}, detail?: string, props = {}) => {
+      daten.plan = { vdot: 45, weeks: [], paces: {}, performance: perf(mehr) }
+      await zeige(detail, props)
+    }
+
+    it('Leistung nennt Renntag, Rennen und Datum', async () => {
+      await mitPlan()
+      const k = karte('Leistung')
+      for (const t of ['3:31Marathon am Renntag', 'Bereich 3:20 bis 3:40', 'Musterlauf', '13. Oktober 2030']) expect(k).toContain(t)
+      expect(k).not.toMatch(/Marathon heute|unsicher/)
+    })
+    it('Karte zum selben Rennen zeigt dieselbe Prognose und Spanne', async () => {
+      await mitPlan({}, 'prognose')
+      const k = karte('Marathon')
+      for (const t of ['Prognose zum Renntag: 3:31:01', '3:20', '3:40', 'heutiger Stand']) expect(k).toContain(t)
+      expect(k).not.toMatch(/mäßig sicher|noch unsicher|recht sicher/)
+      expect(host.querySelector('.mc-prognose')!.getAttribute('aria-label')).toContain('Bereich 3:20:00 bis 3:40:00')
+    })
+    it('ohne Spanne im Plan: kein Bereich, keine fremde Spanne', async () => {
+      await mitPlan({ marathon_range_sec: null }, 'prognose')
+      expect(karte('Marathon')).toContain('Prognose zum Renntag: 3:31:01')
+      expect(host.querySelector('.mc-prognose')).toBeNull()
+    })
+    it('anderes Datum im Profil: die Karte rechnet selbst', async () => {
+      await mitPlan({}, 'prognose', { raceDate2: '2030-10-20' })
+      expect(karte('Marathon')).toContain('Prognose zum Renntag')
+      expect(karte('Marathon')).not.toContain('3:31:01')
+    })
+    it('Halbmarathon am selben Tag bekommt nicht die Marathonzeit', async () => {
+      await mitPlan({}, 'prognose', { preRaceEnabled: true, raceDate1: '2030-10-13' })
+      expect(karte('Halbmarathon')).not.toContain('3:31:01')
+    })
+    it('nach dem Rennen gilt wieder der eigene heutige Wert', async () => {
+      await mitPlan({ marathon_date: '2030-06-14' })
+      const k = karte('Leistung')
+      expect(k).toContain(`${uhr(marathonHeute(45)!, false)}Marathon heute`)
+      expect(k).not.toMatch(/Renntag|Musterlauf|3:20/)
+    })
+    it('Plan ohne künftigen Marathon: Planwert für heute', async () => {
+      await mitPlan({ marathon_date: null, marathon_name: null })
+      expect(karte('Leistung')).toContain('3:31Marathon heute')
+    })
+    it('kennzeichnet einen unsicheren Test', async () => {
+      await mitPlan({ anchor: { date: '2030-05-05', source: 'test', vdot: 45, reliable: false } })
+      expect(karte('Leistung')).toContain('Test vom 5. Mai (unsicher, Formwert VDOT 45)')
+      expect(karte('Leistung')).toContain('Teststrecke wurde nicht erkannt')
+    })
   })
 
   describe('eine Belastungszahl je Karte', () => {

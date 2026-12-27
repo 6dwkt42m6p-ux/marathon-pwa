@@ -668,7 +668,7 @@ export function racePredictor(
     predictedSec: null, rangeLowSec: null, rangeHighSec: null, baseSec: null,
     bandPct: 0.10, confidence: 'niedrig', effVdot: null, fitnessGainVdot: 0,
     durabilityMult: 1, taperMult: 1,
-    notes: ['Zu wenig Fitness-Daten für eine Prognose.'],
+    notes: ['Zu wenige Daten für eine Prognose.'],
   }
   if (!_isFiniteNum(currentVdot) || currentVdot <= 0 || !goalDistM || goalDistM <= 0) return neutral
 

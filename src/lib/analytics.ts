@@ -671,11 +671,11 @@ const rampStr = (v: number) => (v >= 0 ? '+' : '') + v.toFixed(1)
 // T-177: isolierter Branch aus injuryRisk (faithful port coach_load.py:_ramp_zone, T-167).
 // Getrennt exportiert, damit die Gitterpunkte unabhaengig von der EWMA-Berechnung
 // getestet werden koennen. Prueft Ober- UND Untergrenze: eine stark negative Ramp
-// ist Formverlust/Detraining, kein "Aufbau" (vorher faelschlich gruen).
+// ist sinkende Belastung/Detraining, kein "Aufbau" (vorher faelschlich gruen).
 export function rampZone(rampPerWeek: number | null): { color: string; label: string } {
   if (rampPerWeek === null) return { color: '#888888', label: '' }
   if (rampPerWeek <= RAMP_DETRAIN) {
-    return { color: '#3498DB', label: `CTL ${rampStr(rampPerWeek)}/Woche — Formverlust, CTL fällt (Detraining)` }
+    return { color: '#3498DB', label: `CTL ${rampStr(rampPerWeek)}/Woche — Belastung sinkt deutlich (Detraining)` }
   }
   if (rampPerWeek <= RAMP_SAFE) {
     return { color: '#2ECC71', label: `CTL ${rampStr(rampPerWeek)}/Woche — Aufbau im sicheren Bereich` }

@@ -1,7 +1,7 @@
 // Inhalt: Analyse-Tab — Strava-Daten, CSS-Charts und Coach-Auswertung.
 // Einstieg: default export Analysis (UI-State + Zusammensetzung der Abschnitte).
 // Abschnitte (Render-Reihenfolge): Diese Woche · Trainingsform (TSB) + Verletzungsrisiko
-//   · Fitnesstrend (VDOT/EF/Easy-HF) · Durability · 80/20 · Stagnation · Adherence
+//   · Leistungstrend (VDOT/EF/Easy-HF) · Durability · 80/20 · Stagnation · Adherence
 //   · Stride-Trend · Coach-Auswertung · Woechentliche Km · Langzeit-Statistik
 //   · Trainingsverteilung · Pace/HF-Tabelle · Wandern.
 // Pace-Format: nur vdot.formatPace (T-288).

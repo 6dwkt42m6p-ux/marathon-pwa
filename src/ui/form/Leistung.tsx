@@ -3,10 +3,10 @@
 import Karte from '../bausteine/Karte'
 import Kennzahl from '../bausteine/Kennzahl'
 import { datum } from '../bausteine/format'
-import { istDatum, marathonHeute, tempoZeilen, type Performance, type Trend } from '../../lib/leistung'
+import { istDatum, marathonHeute, renntagsPrognose, tempoZeilen, type Performance, type Trend } from '../../lib/leistung'
 import { formatPace } from '../../lib/vdot'
 import { zahl } from '../../lib/einheitText'
-import { uhr } from './texte'
+import { lang, uhr } from './texte'
 
 const RICHTUNG: Record<Trend, { marke: string; satz: string }> = {
   gehalten: { marke: '→ gehalten', satz: 'Dein Training seitdem spricht für das gleiche Niveau.' },
@@ -32,11 +32,18 @@ interface Props {
 
 export default function Leistung({ performance: p, vdot, vdotSynchron, standardwert, naechsterTest, letzterTest }: Props) {
   const schwelle = p ? formatPace(p.threshold_sec) : tempoZeilen(vdot)[2].wert
-  const marathon = p?.marathon_sec ?? marathonHeute(vdot)
+  const renntag = renntagsPrognose(p)
+  // Ein Renntag in der Vergangenheit macht den Planwert ungültig, dann zählt der eigene heutige.
+  const ausPlan = renntag || !p?.marathon_date ? p : null
+  const marathon = ausPlan?.marathon_sec ?? marathonHeute(vdot)
+  const bereich = ausPlan?.marathon_range_sec
   const test = p?.next_test
     ? (istDatum(p.next_test) ? `ab ${tag(p.next_test, true)}` : p.next_test)
     : naechsterTest ? datum(naechsterTest, { day: 'numeric', month: 'long' }) : null
   const anker = p?.anchor
+  const unsicher = anker?.reliable === false
+  const angaben = [unsicher && 'unsicher', anker?.vdot && `Formwert VDOT ${zahl(anker.vdot)}`].filter(Boolean).join(', ')
+  const klammer = angaben && ` (${angaben})`
   return (
     <Karte>
       <div className="mc-titelzeile">
@@ -46,13 +53,14 @@ export default function Leistung({ performance: p, vdot, vdotSynchron, standardw
       <div className="mc-paar">
         <Kennzahl wert={schwelle} name="Schwelle pro km"
           zusatz={p?.threshold_range_sec ? `Bereich ${formatPace(p.threshold_range_sec[0])} bis ${formatPace(p.threshold_range_sec[1])}` : undefined} />
-        <Kennzahl wert={marathon == null ? '—' : uhr(marathon, false)} name="Marathon heute"
-          zusatz={p?.marathon_range_sec ? `Bereich ${uhr(p.marathon_range_sec[0], false)} bis ${uhr(p.marathon_range_sec[1], false)}` : undefined} />
+        <Kennzahl wert={marathon == null ? '—' : uhr(marathon, false)} name={renntag ? 'Marathon am Renntag' : 'Marathon heute'}
+          zusatz={bereich ? `Bereich ${uhr(bereich[0], false)} bis ${uhr(bereich[1], false)}` : undefined} />
       </div>
       <p>
         {anker?.date
-          ? `Grundlage ist dein ${anker.source === 'test' || anker.source == null ? 'Test' : 'Wert'} vom ${tag(anker.date, true)}${anker.vdot ? ` (Formwert VDOT ${zahl(anker.vdot)})` : ''}. `
+          ? `Grundlage ist dein ${anker.source === 'test' || anker.source == null ? 'Test' : 'Wert'} vom ${tag(anker.date, true)}${klammer}. `
           : `Grundlage ist dein Formwert VDOT ${zahl(vdot)} (${standardwert ? 'Standardwert, bitte im Profil verbinden' : vdotSynchron ? 'vom Mac berechnet' : 'auf diesem Gerät eingestellt'}). `}
+        {unsicher && 'Die Teststrecke wurde nicht erkannt, gerechnet ist mit dem ganzen Lauf. '}
         {p?.trend ? RICHTUNG[p.trend].satz : 'Die Richtung kommt mit dem nächsten Plan-Update.'}
         {p?.test_recommended && ' Ein Test wird empfohlen.'}
       </p>
@@ -66,6 +74,7 @@ export default function Leistung({ performance: p, vdot, vdotSynchron, standardw
         {!p && letzterTest && (
           <div><dt>Letzter Testlauf</dt><dd>{datum(letzterTest.datum)}, VDOT {zahl(letzterTest.vdot)}</dd></div>
         )}
+        {renntag && <div><dt>{renntag.name ?? 'Marathon'}</dt><dd>{lang(new Date(`${renntag.datum}T00:00:00`))}</dd></div>}
         <div><dt>Nächster Test</dt><dd>{test ?? 'keiner im Plan'}</dd></div>
       </dl>
     </Karte>
