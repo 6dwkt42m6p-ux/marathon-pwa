@@ -80,6 +80,7 @@ export interface SyncedPlanWeek {
   planned_km: number
   is_current: boolean
   sessions:   SyncedPlanSession[]
+  roll_off?:  boolean  // T-356: Woche ohne Rollentrainer, Radeinheiten entfallen
   error?:     string   // T-157: set by Desktop when session build fails ("sessions_failed")
 }
 
