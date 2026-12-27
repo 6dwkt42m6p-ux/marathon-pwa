@@ -2125,7 +2125,7 @@
     "acwr_zone": "underload",
     "enough_data": true,
     "ramp_color": "#3498DB",
-    "ramp_label": "CTL -3.2/Woche — Formverlust, CTL fällt (Detraining)",
+    "ramp_label": "CTL -3.2/Woche — Belastung sinkt deutlich (Detraining)",
     "ramp_per_week": -3.2,
     "risk_emoji": "🔵",
     "risk_level": "underload"
@@ -2300,7 +2300,7 @@
     "acwr_zone": "underload",
     "enough_data": true,
     "ramp_color": "#3498DB",
-    "ramp_label": "CTL -3.1/Woche — Formverlust, CTL fällt (Detraining)",
+    "ramp_label": "CTL -3.1/Woche — Belastung sinkt deutlich (Detraining)",
     "ramp_per_week": -3.1,
     "risk_emoji": "🔵",
     "risk_level": "underload"
@@ -2475,7 +2475,7 @@
     "acwr_zone": "underload",
     "enough_data": true,
     "ramp_color": "#3498DB",
-    "ramp_label": "CTL -3.0/Woche — Formverlust, CTL fällt (Detraining)",
+    "ramp_label": "CTL -3.0/Woche — Belastung sinkt deutlich (Detraining)",
     "ramp_per_week": -3.0,
     "risk_emoji": "🔵",
     "risk_level": "underload"
@@ -4221,7 +4221,7 @@
     "eff_vdot": null,
     "fitness_gain_vdot": 0.0,
     "notes": [
-     "Zu wenig Fitness-Daten für eine Prognose."
+     "Zu wenige Daten für eine Prognose."
     ],
     "predicted_sec": null,
     "range_high_sec": null,

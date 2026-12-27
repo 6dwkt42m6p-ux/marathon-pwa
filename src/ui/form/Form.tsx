@@ -13,7 +13,7 @@ import { pruefpunkte } from '../shell/pruefpunkte'
 import { isoWoche } from '../shell/route'
 import type { BereichProps } from '../shell/types'
 import { useAnalysisData } from '../../components/analysis/useAnalysisData'
-import { parseLoad, parsePerformance, rennLage, rennenVorbei } from '../../lib/leistung'
+import { parseLoad, parsePerformance, rennLage, rennenVorbei, renntagsPrognose } from '../../lib/leistung'
 import { ctlVerlauf, verlaufAbgleich } from '../../lib/verlauf'
 import { ctlRising } from '../../lib/strava'
 import { resolvePreRaceEnabled, resolveRaceTargets } from '../../lib/storage'
@@ -78,9 +78,11 @@ export default function Form(props: BereichProps) {
   const intensitaet = d.hasStrava && <Sicher><Intensitaet intDist={d.intDist} /></Sicher>
   const tempi = <Sicher><Tempi vdot={vdot} vdotSynchron={synchron} standardwert={standardwert} /></Sicher>
   const zonen = <Sicher><Pulszonen threshold={syncedThreshold} maxHr={settings.maxHr} restHr={settings.restHr} /></Sicher>
+  const renntag = renntagsPrognose(performance)
   const prognosen = rennen.map((r, i) => (
     <Sicher key={i}>
       <Prognose name={r.ziel.label} zielSec={r.ziel.sec} vdot={vdot} vorbei={rennenVorbei(r.datum)}
+        ausPlan={renntag && r.ziel.distM >= 42000 && r.datum.slice(0, 10) === renntag.datum ? renntag : null}
         lage={rennLage({
           vdot, datum: r.datum, distM: r.ziel.distM, zielSec: r.ziel.sec, tsb: d.tsbData?.tsb ?? 0,
           ctlRising: steigt, paceFade: d.durTrend?.fade?.recentAvg ?? null, lowData: plan.cached.length < 10,

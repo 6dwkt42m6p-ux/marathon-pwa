@@ -23,11 +23,11 @@
   },
   "CTL": {
     "name": "Chronic Training Load (CTL)",
-    "short": "Fitness: 42-Tage-EWMA der täglichen Trainingslast. Höher = mehr aerobe Basis aufgebaut."
+    "short": "Belastung: 42-Tage-EWMA der täglichen Trainingslast. Höher = mehr aerobe Basis aufgebaut."
   },
   "CTL-Ramp": {
     "name": "CTL-Ramp-Rate",
-    "short": "Veränderung der CTL (42-Tage-Fitness) pro Woche. Zu schnelle Steigerung erhöht das Verletzungsrisiko, zu starker Abfall bedeutet Formverlust (Detraining)."
+    "short": "Veränderung der CTL (42-Tage-Belastung) pro Woche. Zu schnelle Steigerung erhöht das Verletzungsrisiko, zu starker Abfall bedeutet Detraining."
   },
   "Durability": {
     "name": "Durability (Spätform-Haltbarkeit)",
@@ -152,8 +152,8 @@
   },
   "TSB": {
     "name": "Training Stress Balance (TSB)",
-    "short": "Form = CTL − ATL. 🔴 < −30 Überbelastung · 🟡 −30…0 Aufbau · 🟢 0…+20 Fit · 🏁 > +20 Rennform.",
-    "long": "TSB misst, wie erholt bzw. wie ermüdet ein Athlet aktuell relativ zur eigenen Fitness ist. Ein stark negatives TSB signalisiert Überbelastungsrisiko, ein stark positives TSB (typisch in der Taper-Woche) signalisiert Rennform."
+    "short": "Frische = CTL − ATL. 🔴 < −30 Überbelastung · 🟡 −30…0 Aufbau · 🟢 0…+20 Fit · 🏁 > +20 Sehr frisch.",
+    "long": "TSB misst, wie erholt bzw. wie ermüdet ein Athlet aktuell relativ zur eigenen Belastung der letzten Wochen ist. Ein stark negatives TSB signalisiert Überbelastungsrisiko, ein stark positives TSB (typisch in der Taper-Woche) bedeutet, dass die Beine sehr frisch sind."
   },
   "TSS": {
     "name": "Training Stress Score (TSS)",
@@ -167,7 +167,7 @@
   "VDOT": {
     "name": "VDOT",
     "short": "Daniels-Laufleistungskennzahl aus einem Referenzlauf; leitet alle Trainings-Paces (E/M/T/I/R) und Zielzeiten ab.",
-    "long": "Von Jack Daniels entwickelter Fitness-Index, der aus Distanz und Zeit eines Wettkampf- oder Testlaufs berechnet wird. Höherer VDOT = bessere Laufform. Alle Trainingspaces (Easy, Marathon, Threshold, Interval, Repetition) werden aus dem VDOT abgeleitet, ebenso Zielzeit-Prognosen."
+    "long": "Von Jack Daniels entwickelter Leistungs-Index, der aus Distanz und Zeit eines Wettkampf- oder Testlaufs berechnet wird. Höherer VDOT = bessere Laufform. Alle Trainingspaces (Easy, Marathon, Threshold, Interval, Repetition) werden aus dem VDOT abgeleitet, ebenso Zielzeit-Prognosen."
   },
   "Z1": {
     "name": "Z1 — Regeneration",
