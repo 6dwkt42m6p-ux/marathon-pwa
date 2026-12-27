@@ -6,6 +6,7 @@ import Knopf from '../bausteine/Knopf'
 import Verschieben from '../bausteine/Verschieben'
 import { istWert, istZusatz, SPORT } from '../bausteine/format'
 import { ablaufSegmente, einheitMass, einheitTitel, klartext, schritte } from '../../lib/einheitText'
+import { istOptional } from '../../lib/plan'
 import type { Eintrag, PlanTag, Verschieberegel } from '../../lib/planAnsicht'
 
 interface Props {
@@ -27,6 +28,7 @@ export default function Heutekarte({ eintrag, tage, onAnsehen, regel, onVerschie
         <div>
           {a && <div className="mc-erledigt">Erledigt</div>}
           <h2>{einheitTitel(s)}</h2>
+          {istOptional(s) && <span className="mc-marker">optional</span>}
           <div className="mc-m">{a ? istZusatz(a) : klartext(s.vorgabe)}</div>
         </div>
         <div>

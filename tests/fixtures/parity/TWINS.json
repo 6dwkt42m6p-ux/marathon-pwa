@@ -57,6 +57,7 @@
     {"python": "coach_load.injury_risk", "ts": "src/lib/analytics.ts#injuryRisk", "guard": "golden", "note": "T-294 twin_goldens.json injury_risk (ACWR/Ramp an Zonengrenzen, Python-round)"},
     {"python": "coach_load._ramp_zone", "ts": "src/lib/analytics.ts#rampZone", "guard": "none", "note": ""},
     {"python": null, "ts": "src/lib/strava/load.ts#ctlRising", "guard": "none", "note": "Python-Seite inline in app_tabs/paces.py (_ctl_rising, kein Symbol)"},
+    {"python": "coach_sessions.mandatory_week_km", "ts": "src/lib/plan.ts#pflichtKm", "guard": "none", "note": "T-354: Wochen-Soll ohne optionale Einheiten; gleiche Fälle in test_t354 und plan.test.ts"},
     {"python": "coach_export.assess_deviation", "ts": "src/lib/plan.ts#assessDeviation", "guard": "none", "note": ""},
     {"python": "glossary.help_text", "ts": "src/lib/glossary.ts#helpText", "guard": "fixture", "note": "glossary.json aus glossary.py generiert (tools gen_glossary_json --check, T-234)"},
     {"python": "glossary.label", "ts": "src/lib/glossary.ts#label", "guard": "fixture", "note": "wie help_text — gleiche generierte Datenbasis"},

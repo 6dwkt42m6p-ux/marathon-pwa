@@ -2,7 +2,7 @@
 // Test-first: rot zuerst (plannedKm<=0 guard), dann grün nach Impl.
 
 import { describe, it, expect } from 'vitest'
-import { assessDeviation, assessDeviationForRestDay, weeklyPlanStatus, isPlanStale } from './plan'
+import { assessDeviation, assessDeviationForRestDay, weeklyPlanStatus, isPlanStale, istOptional, pflichtKm, wochenPhase } from './plan'
 import type { WorkoutSession, SyncedPlan } from './plan'
 import type { ActivitySummary } from './strava'
 
@@ -220,5 +220,22 @@ describe('assessDeviationForRestDay — T-337', () => {
     const d = assessDeviationForRestDay(act, 0)
     expect([d.plannedLabel, d.badge]).toEqual(['Ruhetag', 'ruhetag'])
     expect(d.coachComment).toBe('Training statt Ruhetag — TSB aktuell im grünen Bereich, beobachte die Erholung.')
+  })
+})
+
+describe('optionale Einheiten im Wochen-Soll (T-354)', () => {
+  const w = (planned_km: number, sessions: object[], phase = 'Urlaub 🏝️') => ({ week_nr: 1, week_start: '2027-01-04', phase, planned_km, is_current: false, sessions }) as SyncedPlan['weeks'][number]
+
+  it('ohne optionale Einheit bleibt planned_km, sonst zählen nur die übrigen', () => {
+    expect(pflichtKm(w(61.3, [{ km: 10 }]))).toBe(61.3)
+    expect(pflichtKm(w(15, [{ km: 10.2 }, { km: 5, optional: true }, { km: null }]))).toBe(10.2)
+    expect(pflichtKm(w(8, [{ km: 10 }, { km: 5, optional: true }]))).toBe(8)
+    expect(pflichtKm(w(15, [{ km: 5, optional: true }]))).toBe(0)
+  })
+
+  it('nur das Feld zählt, nicht der Hinweistext', () => {
+    expect(istOptional({ ...w(1, [{ hinweis: 'Optional je nach Befinden' }]).sessions[0] })).toBe(false)
+    expect(wochenPhase(w(10, [{ km: 5, optional: true }], 'Aufbau'))).toBe('Aufbau')
+    expect(wochenPhase(w(10, [{ km: 5, optional: true }]))).toBe('Reise, Laufen optional')
   })
 })
