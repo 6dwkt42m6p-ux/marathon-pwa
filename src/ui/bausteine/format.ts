@@ -4,7 +4,7 @@ import { zahl } from '../../lib/einheitText'
 import type { Eintrag } from '../../lib/planAnsicht'
 import type { ActivitySummary } from '../../lib/strava'
 
-export const datum = (d: Date, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => d.toLocaleDateString('de-AT', o)
+export const datum = (d: Date, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => d.toLocaleDateString('de-DE', o)
 export const vonBis = (montag: string) => {
   const a = new Date(`${montag}T00:00:00`)
   const b = new Date(a)

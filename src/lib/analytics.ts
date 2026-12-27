@@ -519,7 +519,7 @@ export function vdotAdherenceCheck(
     else                           verdict = `${targetZone}-Pace getroffen (+/-${Math.abs(Math.round(delta))} s/km)`
 
     sessions.push({
-      date:          r.date.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: '2-digit' }),
+      date:          r.date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }),
       name:          r.name.slice(0, 30),
       targetZone:    targetZone as 'T' | 'I',
       targetPaceFmt: formatPace(targetPace),

@@ -90,7 +90,7 @@ export default function TrainingPlan({ settings, activitiesVersion = 0 }: Props)
         />
 
         <div style={{ fontSize: '11px', color: 'var(--text-2)', textAlign: 'right', marginTop: '4px' }}>
-          Erstellt {new Date(syncedPlan.generatedAt).toLocaleDateString('de-AT')} · VDOT {syncedPlan.vdot}
+          Erstellt {new Date(syncedPlan.generatedAt).toLocaleDateString('de-DE')} · VDOT {syncedPlan.vdot}
         </div>
       </div>
     )
@@ -138,7 +138,7 @@ interface SyncedPlanRowProps {
 function SyncedPlanRow({ week, actualKm }: SyncedPlanRowProps) {
   const [expanded, setExpanded] = useState(false)
   const color     = phaseColor(week.phase)
-  const dateStr   = new Date(week.week_start).toLocaleDateString('de-AT', { day: '2-digit', month: 'short' })
+  const dateStr   = new Date(week.week_start).toLocaleDateString('de-DE', { day: '2-digit', month: 'short' })
   const kmDiffPct = actualKm !== undefined && week.planned_km > 0
     ? Math.abs(actualKm - week.planned_km) / week.planned_km
     : 0

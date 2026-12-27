@@ -805,7 +805,7 @@ export default function RunDetail({
           )}
           {noteSaved && (
             <span style={{ fontSize: '11px', color: '#4CAF50', marginLeft: '4px' }}>
-              ✓ Gespeichert {new Date(noteSaved.savedAt).toLocaleDateString('de-AT', { day: '2-digit', month: 'short' })}
+              ✓ Gespeichert {new Date(noteSaved.savedAt).toLocaleDateString('de-DE', { day: '2-digit', month: 'short' })}
             </span>
           )}
         </div>

@@ -5,7 +5,7 @@
 import { rolleBadgeLabel } from './plan'
 import type { SyncedPlanSession } from './githubSync'
 
-export const zahl = (x: number) => (Math.round(x * 10) / 10).toLocaleString('de-AT')
+export const zahl = (x: number) => (Math.round(x * 10) / 10).toLocaleString('de-DE')
 
 const ohneZeichen = (t: string) => t.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{2B50}]/gu, '').replace(/\s{2,}/g, ' ').trim()
 

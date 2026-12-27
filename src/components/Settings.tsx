@@ -121,7 +121,7 @@ export default function Settings({ settings, onUpdate }: Props) {
       const result = await fetchSync(true)  // force: bypass TTL cache on explicit refresh
       if (result) {
         setGhSha(result.sha)
-        setGhMsg(`Synced — zuletzt geändert: ${result.data.lastDevice ?? '?'} ${result.data.lastModified ? new Date(result.data.lastModified).toLocaleString('de-AT') : ''}`)
+        setGhMsg(`Synced — zuletzt geändert: ${result.data.lastDevice ?? '?'} ${result.data.lastModified ? new Date(result.data.lastModified).toLocaleString('de-DE') : ''}`)
         // T-152: resolve any pending mutation against fresh sync data so a manual
         // sync clears the overlay without requiring an app restart.
         const pending = loadPendingMutation()
@@ -266,7 +266,7 @@ export default function Settings({ settings, onUpdate }: Props) {
   const tokens     = loadTokens()
   const athleteName = tokens?.athlete ? `${tokens.athlete.firstname} ${tokens.athlete.lastname}` : null
   const tokenExpiry = tokens?.expires_at
-    ? new Date(tokens.expires_at * 1000).toLocaleString('de-AT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    ? new Date(tokens.expires_at * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
     : null
   const cachedCount = getCachedActivities().length
 
@@ -274,10 +274,10 @@ export default function Settings({ settings, onUpdate }: Props) {
     const now   = new Date()
     const today = now.toDateString() === d.toDateString()
     const yesterday = new Date(now.getTime() - 86400 * 1000).toDateString() === d.toDateString()
-    const time = d.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' })
+    const time = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
     if (today)     return `heute ${time}`
     if (yesterday) return `gestern ${time}`
-    return d.toLocaleString('de-AT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    return d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
   }
 
   function update<K extends keyof AppSettings>(key: K, val: AppSettings[K]) {

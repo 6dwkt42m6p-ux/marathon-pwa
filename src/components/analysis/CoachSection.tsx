@@ -38,7 +38,7 @@ function ActivityCard({ act, actIdx, isExpanded, onToggleExpand, syncedPlan, tsb
   const eingabe = { act, syncedPlan, mitAbweichung: actIdx < 7, tsb: tsbNow, effectiveVdot, settings, syncedThreshold }
   const { analysis, zoneBadgeColor, zoneBadgeLabel, deviation } = bewerteAktivitaet(eingabe)
 
-  const dateStr = act.date.toLocaleDateString('de-AT', { day: '2-digit', month: 'short' })
+  const dateStr = act.date.toLocaleDateString('de-DE', { day: '2-digit', month: 'short' })
   const actIcon = act.isTrail ? '🏔️' : act.actType === 'run' ? '🏃' : act.actType === 'ride' ? '🚴' : '🥾'
 
   const BADGE_LABELS: Record<string, string> = {
