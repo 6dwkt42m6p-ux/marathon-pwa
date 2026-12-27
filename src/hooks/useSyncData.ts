@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchSync, fetchSyncFresh, onAppResume, type SyncData } from '../lib/githubSync'
 import { planWithOverrides } from '../lib/plan'
 import { effectiveWeekOverrides } from '../lib/storage'
+import { adoptSettings } from '../lib/appSettings'
 import { adoptRunLabels, useRunLabels } from '../lib/runLabels'
 import { withoutLabelledTests } from '../lib/strava/labels'
 
@@ -21,6 +22,7 @@ export function useSyncData() {
       .then(result => {
         if (!mounted || !result) return
         adoptRunLabels(result.data)  // T-348
+        adoptSettings(result.data)   // T-351
         setData({ ...result.data, weekOverrides: effectiveWeekOverrides(result.data.weekOverrides) })
       })
       .catch(() => { /* offline: bisheriger Stand bzw. Leerzustand bleibt */ })

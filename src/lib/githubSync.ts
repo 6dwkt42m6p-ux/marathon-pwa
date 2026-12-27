@@ -121,6 +121,9 @@ export interface SyncData {
   // T-348: Korrekturen je Aktivität; Stand (Desktop) und PWA→Desktop-Warteschlange.
   runLabels?:             import('./strava/labels').RunLabels
   runLabelMutations?:     import('./strava/labels').RunLabelMutation[]
+  // T-351: Stand der Einstellungen (Mac) und App→Mac-Warteschlange; `profile` ungeprüft, nur über appSettings lesen.
+  profile?:               unknown
+  settingsMutations?:     import('./appSettings').SettingsMutation[]
   lastModified?:          string
   lastDevice?:            'pwa' | 'streamlit'
   // T-184: Desktop-resolved per-activity weather (id-as-string → °C), same rolling 52-week

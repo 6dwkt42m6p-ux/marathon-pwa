@@ -2,7 +2,8 @@
 // Muster (T-297): jede Aktion ist nur ihr Builder; fetchAndPush übernimmt Token-Policy,
 //   fetchSync(force) bzw. übergebene data/sha, pushSync mit Builder als 409-Rebuild (T-151).
 //   Pending-Marker setzen/löschen erst nach Erfolg (Rückgabe true).
-// Einstieg: pushNoteMutations (RunDetail), saveRunLabel (Korrektur einer Einheit, T-348), pushInjuryMutation (Settings), saveWeekSwap +
+// Einstieg: pushNoteMutations (RunDetail), saveRunLabel (Korrektur einer Einheit, T-348),
+//   saveAppSettings (Einstellungen der neuen Ansicht, T-351), pushInjuryMutation (Settings), saveWeekSwap +
 //   weekSaveStatus (TodayWorkout, über pushWeekOverride), pushSettings (Settings),
 //   pushPlanRecomputeRequest + buildSettingsPushPayload (TodayWorkout); undoWeekSwap (neue Ansicht); flushPendingSync
 //   (App-Start/-Rückkehr + Settings-Sync, Notizen + Wochen-Tausche + Korrekturen in EINEM Push, D-070).
@@ -19,6 +20,7 @@ import {
   markNoteMutationsPushed, reconcilePendingNoteMutations, type NoteMutation,
 } from './notesSync'
 import { adoptRunLabels, mergeRunLabelQueue, pendingRunLabels, queueRunLabel } from './runLabels'
+import { adoptSettings, markSettingsSent, mergeSettingsQueue, pendingSettings, queueSettings, type Werte } from './appSettings'
 import type { LabelAngaben, LabelArt, RunLabelMutation } from './strava/labels'
 import { savePendingMutation, type InjuryBreakMutation } from './injury'
 import {
@@ -90,6 +92,23 @@ export async function saveRunLabel(id: number, art: LabelArt | null, angaben: La
     const r = await fetchAndPush(base => ({
       ...base, runLabelMutations: mergeRunLabelQueue(base.runLabelMutations, pendingRunLabels()),
     }))
+    return { stored: true, sent: r.sent }
+  } catch {
+    return { stored: true, sent: false }
+  }
+}
+
+// T-351: Einstellungen einreihen, dann senden; Regeln wie saveRunLabel. Geprüft und übernommen wird am Mac.
+export async function saveAppSettings(changes: Werte): Promise<RunLabelSave> {
+  if (!queueSettings(changes)) return { stored: false, sent: false }
+  let ids: string[] = []
+  try {
+    const r = await fetchAndPush(base => {
+      const offen = pendingSettings()
+      ids = offen.map(m => m.id)
+      return { ...base, settingsMutations: mergeSettingsQueue(base.settingsMutations, offen, base.profile) }
+    })
+    if (r.sent) markSettingsSent(ids)
     return { stored: true, sent: r.sent }
   } catch {
     return { stored: true, sent: false }
@@ -244,6 +263,8 @@ async function doFlush(data: SyncData, sha: string): Promise<void> {
     } catch { /* corrupt queue/remote — notes stay pending */ }
     let labels: RunLabelMutation[] = []
     try { labels = adoptRunLabels(data) } catch { /* unlesbar — bleibt ausstehend */ }
+    let einst: ReturnType<typeof adoptSettings> = []
+    try { einst = adoptSettings(data) } catch { /* unlesbar — bleibt ausstehend */ }
     let weeks: ReturnType<typeof pendingWeekOverrideMaps> = {}
     try { weeks = pendingWeekOverrideMaps() } catch { /* storage unreadable */ }
     const weekKeys: string[] = []
@@ -253,11 +274,12 @@ async function doFlush(data: SyncData, sha: string): Promise<void> {
       if (sameMap(weeks[w].map, raw && typeof raw === 'object' ? raw : {})) clearWeekOverridePending(w, weeks[w].stamp)
       else weekKeys.push(w)
     }
-    if (notes.length === 0 && weekKeys.length === 0 && labels.length === 0) return
+    if (notes.length === 0 && weekKeys.length === 0 && labels.length === 0 && einst.length === 0) return
     const build: Builder = base => {
       const out: SyncData = { ...base }
       if (notes.length) out.noteMutations = mergeNoteMutationQueue(base.noteMutations, notes)
       if (labels.length) out.runLabelMutations = mergeRunLabelQueue(base.runLabelMutations, labels)
+      if (einst.length) out.settingsMutations = mergeSettingsQueue(base.settingsMutations, einst, base.profile)
       if (weekKeys.length) {
         const wo = { ...(base.weekOverrides ?? {}) }
         for (const w of weekKeys) wo[w] = weeks[w].map
@@ -268,6 +290,7 @@ async function doFlush(data: SyncData, sha: string): Promise<void> {
     const r = await doFetchAndPush(build, { base: { data, sha } })
     if (!r.sent) return
     if (notes.length) markNoteMutationsPushed(notes.map(m => m.ts))
+    if (einst.length) markSettingsSent(einst.map(m => m.id))
     for (const w of weekKeys) clearWeekOverridePending(w, weeks[w].stamp)
   } catch { /* best-effort — stays pending */ }
 }
