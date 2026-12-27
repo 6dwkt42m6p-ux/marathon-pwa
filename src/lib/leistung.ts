@@ -97,9 +97,11 @@ export function pulsZeilen(lthr: number | null | undefined, maxHr: number, restH
       bereich: z.bpmHi == null ? `ab ${z.bpmLo}` : i === 0 ? `bis ${z.bpmHi}` : `${z.bpmLo} – ${z.bpmHi}`,
     }))
   }
-  return hrZones(maxHr, restHr).map(z => ({
-    name: name(z.zone), bereich: z.hfRange.replace(' bpm', '').replace('–', ' – '), zusatz: `${z.pctMax} vom Maximalpuls`,
-  }))
+  // hrZones().pctMax enthält Schläge statt Prozent, deshalb hier aus dem Bereich gerechnet.
+  return hrZones(maxHr, restHr).map(z => {
+    const [von, bis] = (z.hfRange.match(/\d+/g) ?? []).map(n => Math.round(Number(n) / maxHr * 100))
+    return { name: name(z.zone), bereich: z.hfRange.replace(' bpm', '').replace('–', ' – '), zusatz: `${von}–${bis} % vom Maximalpuls` }
+  })
 }
 
 /** Marathonzeit zum heutigen VDOT, ohne Projektion auf den Renntag. */

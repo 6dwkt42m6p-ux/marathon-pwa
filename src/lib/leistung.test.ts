@@ -134,3 +134,12 @@ describe('verlaufAbgleich', () => {
     expect(verlaufAbgleich([], 50, heute, jetzt)).toMatchObject({ abweichend: false, punkte: [] })
   })
 })
+
+describe('pulsZeilen ohne Schwellenpuls', () => {
+  it('gibt den Anteil am Maximalpuls in Prozent an', () => {
+    const zeilen = pulsZeilen(null, 200, 50)
+    const [von, bis] = zeilen[4].bereich.split(' – ').map(Number)
+    expect(bis).toBe(200)
+    expect(zeilen[4].zusatz).toBe(`${Math.round(von / 2)}–100 % vom Maximalpuls`)
+  })
+})
