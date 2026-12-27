@@ -51,6 +51,20 @@ describe('matchBlocksToPlan: Kontrast', () => {
       expect(match(parts, INT3).ergebnisStatus).toBe('gefunden')
     })
 
+  it.each([0.89, 0.9, 0.91, 0.92])('flotte Trabpause (%f des Wiederholungstempos) bleibt gefunden (T-353)', frac => {
+    const parts: Part[] = [[600, 310]]
+    for (let n = 0; n < 3; n++) parts.push([241, 241], [90, 241 / frac])
+    parts[parts.length - 1] = [480, 315]
+    const res = match(parts, INT3)
+    expect([res.foundReps, res.ergebnisStatus]).toEqual([3, 'gefunden'])
+    expect(res.reps.every(r => Math.abs(r.paceSec - 241) <= 4)).toBe(true)
+  })
+
+  it('zwei lange Bloecke mit flotter Pause sind keine Tausender (T-353)', () => {
+    const res = match([[600, 310], [600, 250], [180, 278], [600, 250], [300, 320]], INT3)
+    expect(res.ergebnisStatus).not.toBe('gefunden')
+  })
+
   it.each([
     [[[600, 310], [1500, 257], [480, 315]]],
     [[[600, 310], [1200, 272], [480, 315]]],

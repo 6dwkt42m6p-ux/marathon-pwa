@@ -38,7 +38,7 @@ export const PLAN_MATCHED_MIN_FRAC = 0.5
 export const PLAN_SPIKE_FACTOR = 1.5
 export const PLAN_SPIKE_REF_PCTL = 0.95
 export const PLAN_STRIDES_WU_MIN_FRAC = 0.5
-export const PLAN_MATCH_VERSION = 3   // T-344: Stride-Suche + ergebnisStatus
+export const PLAN_MATCH_VERSION = 4   // T-353: Serie mit flotter Trabpause
 export const PLAN_OTHER_DUR_RATIO = 2.0     // Belastungen < 1/2 bzw. > 2 x Rep-Dauer = andere Einheit
 export const PLAN_SHORT_WINDOW_FRAC = 0.25  // Zieltempo schon ueber 1/4 Rep erreicht = Grenzfall
 export const DQ_GAP_S = 30                // T-344: laengere Luecke im Zeit-Stream ...
@@ -51,6 +51,8 @@ export const PLAN_RECOVERY_MIN_S = 4 * PLAN_SMOOTH_HALF_S  // ... so lange am St
 export const PLAN_BLOCK_MAX_RATIO = 1.75     // schnelles Stueck >= 1,75 x Fenster = Teil eines Blocks
 export const PLAN_REST_RUN_MIN_FRAC = 0.25   // Einzelblock: Restlauf-Vergleich erst ab Rest >= 1/4 Blockdauer
 export const PLAN_CONTINUOUS_EXTRA_FRAC = 0.25  // durchgelaufene Serie: hoechstens Arbeit + Pausen + 1/4 der Arbeit (D-040)
+export const PLAN_SERIES_REST_FRAC = 0.95  // Serie mit flotter Trabpause: Pause im Mittel < 95 % des Fenstertempos (T-353)
+export const PLAN_SERIES_REST_MAX = 2.0  // ... und hoechstens doppelt so lang wie geplant
 const SUPPORTED_KINDS = ['intervals', 'tempo', 'longrun_ff', 'test', 'strides']
 const M_PER_KM = 1000
 const SEC_PER_MIN = 60
@@ -392,6 +394,26 @@ function standsOut(prep: Prep, i: number, j: number): boolean {
   return inside[Math.floor(inside.length / 2)] >= MP_FASTER_THAN_REST * restM / restS
 }
 
+/** Python `_series_with_fast_rest`: schnellste Fenster mit messbaren Pausen dazwischen, davor und danach, sonst []. */
+function seriesWithFastRest(prep: Prep, cands: Cand[], reps: number, restS: number | null, thr: number): Cand[] {
+  const { t, d, mt, n } = prep
+  if (!restS) return []
+  const picks = select(prep, cands, reps, PLAN_REST_FRAC * restS)
+  if (picks.length < reps || picks.some(c => c[0] > thr)) return []
+  const dist = picks.reduce((s, [, i, j]) => s + (d[j] - d[i]), 0)
+  const mov = picks.reduce((s, [, i, j]) => s + (mt[j] - mt[i]), 0)
+  const slow = PLAN_SERIES_REST_FRAC * dist / mov
+  const rests = (a: number, b: number) => t[b] <= t[a] || (d[b] - d[a]) / (t[b] - t[a]) < slow
+  for (let k = 1; k < picks.length; k++) {
+    const a = picks[k - 1][2], b = picks[k][1]
+    if (t[b] - t[a] > PLAN_SERIES_REST_MAX * restS || !rests(a, b)) return []
+  }
+  const first = picks[0][1], last = picks[picks.length - 1][2]
+  const before = bisectLeft(t, t[first] - restS)
+  const after = Math.min(bisectLeft(t, t[last] + restS), n - 1)
+  return rests(before, first) && rests(last, after) ? picks : []
+}
+
 /** Python `_continuous_series`: Teile einer ohne Pause durchgelaufenen Serie (reps gleiche Stuecke), sonst []. */
 function continuousSeries(prep: Prep, reps: number, rep: number, byDistance: boolean, restS: number | null,
   target: number, thr: number): Cand[] {
@@ -580,9 +602,12 @@ export function findPlannedSegments(
     const nAlt = alt.filter(s => s.found).length   // eine einzelne Spitze ist kein Satz
     if (nAlt >= STRIDE_SERIES_MIN && nAlt > segments.filter(s => s.found).length) segments = alt
   } else if ((kind === 'intervals' || kind === 'tempo') && reps > 1 && segments.filter(s => s.found).length < reps) {
-    const through = continuousSeries(prep, Math.trunc(reps), (repM ?? repSec) as number, !!repM,
-      finitePos(p.rest_sec), target, thr)
-    if (through.length === reps) {   // Abschnitt als Ganzes im Zieltempo: alle Teile zaehlen
+    const rest = finitePos(p.rest_sec)
+    let through = seriesWithFastRest(prep, cands, Math.trunc(reps), rest, thr)
+    if (!through.length) {
+      through = continuousSeries(prep, Math.trunc(reps), (repM ?? repSec) as number, !!repM, rest, target, thr)
+    }
+    if (through.length === reps) {   // Serie als Ganzes erkannt: alle Teile zaehlen
       const teile = keep(through).map(([, i, j]) => ({ ...segment(prep, i, j, target, thr), found: true }))
       if (teile.length > segments.filter(s => s.found).length) segments = teile
     }
