@@ -13,7 +13,7 @@ import { useLaufAnalyse } from '../../components/useLaufAnalyse'
 import { executionSlot, planCheck, type TestRunResult } from '../../components/RunDetail'
 import { bewerteAktivitaet, type BewertungEingabe } from '../../components/analysis/bewertung'
 import { dataQualityScore, executionBadgeParts } from '../../lib/analytics'
-import { abschnitte, belege, einfach, ergebnis, erkanntText, zonenZeit } from '../../lib/einheitAuswertung'
+import { abschnitte, belege, bloecke, einfach, ergebnis, erkanntText, runden, zonenZeit } from '../../lib/einheitAuswertung'
 import { zahl } from '../../lib/einheitText'
 import { isOpenOutcome, type PlanMatchResult } from '../../lib/strava/planMatch'
 import type { WorkoutClassification } from '../../lib/strava'
@@ -76,6 +76,9 @@ function Lauf({ testRuns, bewertung, a, ...eingabe }: Props & { bewertung: Retur
   const guete = planMatch ? executionBadgeParts(planMatch.execution) : null
   const slot = planMatch ? null : executionSlot(classification, testRuns, act, d.runVdot, streams)
   const erkannt = erkanntText(classification)
+  // Ob die Belastungen zum Plan passen, sagt das Ergebnis oben; „plangemäß“ meint nur Art und Strecke.
+  const kommentar = !deviation || deviation.badge === 'frei' || (deviation.badge === 'plangemäß' && (d.plannedStruktur || korrektur))
+    ? null : deviation.coachComment
   const mittelt = planMatch?.status === 'found' || planMatch?.status === 'partial'
 
   return (
@@ -90,10 +93,9 @@ function Lauf({ testRuns, bewertung, a, ...eingabe }: Props & { bewertung: Retur
         <Knopf zweit disabled={d.loadingStream} onClick={d.loadStreams}>{d.loadingStream ? 'Lädt…' : 'Verlauf laden und auswerten'}</Knopf>
       )}
       {d.streamErr && <div role="alert" className="mc-hinweis">{verstaendlich(d.streamErr)}</div>}
-      {!testRun && (
-        <Korrektur key={act.id} id={act.id} korrektur={korrektur} unsicher={planMatch?.ergebnisStatus === 'unsicher'}
-          vorschlag={planMatch?.foundReps || planMatch?.plannedReps || classification?.intervalBlocks.length || null} />
-      )}
+      <Korrektur key={act.id} id={act.id} korrektur={korrektur} unsicher={planMatch?.ergebnisStatus === 'unsicher'}
+        bloecke={bloecke(planMatch, classification, korrektur?.ohne)}
+        vorschlag={planMatch?.foundReps || planMatch?.plannedReps || classification?.intervalBlocks.length || null} />
 
       {streams && <Verlauf d={d} match={planMatch} />}
 
@@ -124,10 +126,10 @@ function Lauf({ testRuns, bewertung, a, ...eingabe }: Props & { bewertung: Retur
       {a.tempNote && <p className="mc-m">{einfach(a.tempNote)}</p>}
       {a.hrNote && !a.strideDetected && !mittelt && <p className="mc-m">{einfach(a.hrNote)}</p>}
 
-      {(checks.length > 0 || (deviation && deviation.badge !== 'frei')) && (
+      {(checks.length > 0 || kommentar) && (
         <>
           <h3>Vergleich mit dem Plan</h3>
-          {deviation && deviation.badge !== 'frei' && <p>{einfach(deviation.coachComment)}</p>}
+          {kommentar && <p>{einfach(kommentar)}</p>}
           <ul className="mc-liste">{checks.map(c => <li key={c.text}>{einfach(c.text)}</li>)}</ul>
         </>
       )}
@@ -137,7 +139,7 @@ function Lauf({ testRuns, bewertung, a, ...eingabe }: Props & { bewertung: Retur
           <h3>Runden der Uhr</h3>
           {!d.lapData && <Knopf zweit disabled={d.loadingLaps} onClick={() => d.loadLaps(d.runVdot)}>{d.loadingLaps ? 'Lädt…' : 'Runden laden'}</Knopf>}
           {d.lapErr && <div role="alert" className="mc-hinweis">{verstaendlich(d.lapErr)}</div>}
-          {d.lapData && <Runden r={d.lapData} />}
+          {d.lapData && <Runden r={d.lapData} match={planMatch} />}
         </>
       )}
 
@@ -280,24 +282,24 @@ function Einteilung({ streams, lthr, maxHr, restHr }: { streams: NonNullable<Ret
   )
 }
 
-const ROLLE: Record<string, string> = { warmup: 'Einlaufen', interval: 'Belastung', recovery: 'Pause', cooldown: 'Auslaufen', easy: 'Locker' }
-
-function Runden({ r }: { r: WorkoutLapAnalysis }) {
+function Runden({ r, match }: { r: WorkoutLapAnalysis; match: PlanMatchResult | null }) {
   if (r.isAutoSplit) return <p className="mc-m">Die Uhr hat nur automatische Kilometer-Runden gespeichert. Für eigene Runden drück beim Laufen die Rundentaste.</p>
-  let nr = 0
+  const rollen = runden(r.laps, match)
+  const mitAbstand = rollen.some(x => x.abstand != null)
+  const summe = (rolle: string) => r.laps.reduce((km, l, i) => rollen[i].rolle === rolle ? km + l.distKm : km, 0)
+  const rahmen = ['Einlaufen', 'Auslaufen'].flatMap(x => summe(x) > 0 ? [`${x} ${zahl(summe(x))} km`] : [])
   return (
     <>
-      <ul className="mc-liste">{[r.wuNote, r.cdNote, r.rvNote].map(t => <li key={t}>{einfach(t)}</li>)}</ul>
-      {r.nIntervals > 0 && <p className="mc-m">{r.nIntervals} Belastungen, Intervalltempo laut Plan {r.iPaceTarget} /km.</p>}
+      {rahmen.length > 0 && <p className="mc-m">{rahmen.join(', ')}.{mitAbstand && ' Abstand zur Vorgabe in Sekunden je km.'}</p>}
       <table className="mc-vergleich mc-belastungen">
-        <thead><tr><th scope="col">Nr.</th><th scope="col">Runde</th><th scope="col">Tempo</th><th scope="col">Abstand</th><th scope="col">Puls</th></tr></thead>
+        <thead><tr><th scope="col">Nr.</th><th scope="col">Runde</th><th scope="col">Tempo</th>{mitAbstand && <th scope="col">Abstand</th>}<th scope="col">Puls</th></tr></thead>
         <tbody>
           {r.laps.map((l, i) => (
             <tr key={i}>
               <th scope="row">{l.idx}</th>
-              <td>{ROLLE[l.role] ?? 'Runde'}<small>{l.distKm.toLocaleString('de-DE')} km</small></td>
+              <td>{rollen[i].rolle}<small>{l.distKm.toLocaleString('de-DE')} km</small></td>
               <td className="mc-n">{l.paceFmt}</td>
-              <td className="mc-n">{l.role === 'interval' ? abstand(Math.round(r.intervals[nr++]?.dev ?? 0)) : '–'}</td>
+              {mitAbstand && <td className="mc-n">{abstand(rollen[i].abstand)}</td>}
               <td className="mc-n">{l.avgHr ? Math.round(l.avgHr) : '–'}</td>
             </tr>
           ))}

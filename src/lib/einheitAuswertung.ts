@@ -1,10 +1,10 @@
 // Inhalt: Auswertung einer Einheit für die neue Ansicht (T-348) — Verlauf in Abschnitten, Zeit je Pulszone, Ergebnis in Klartext.
-// Einstieg: abschnitte, zonenZeit, ergebnis, belege, einfach.
+// Einstieg: abschnitte, zonenZeit, ergebnis, belege, runden, bloecke, einfach.
 // Regeln: reine Anzeige-Ableitungen; Erkennung und Plan-Abgleich kommen aus lib/strava, Bewertungen aus lib/vdot.
 
 import { klartext } from './einheitText'
-import { formatPace, hrrZoneCode, hrZoneCodeLthr } from './vdot'
-import { labelText, type Korrektur } from './strava/labels'
+import { formatPace, hrrZoneCode, hrZoneCodeLthr, type LapResult } from './vdot'
+import { labelText, type Korrektur, type OhneBlock } from './strava/labels'
 import { planMatchResultText, type ErgebnisStatus, type PlanMatchResult } from './strava/planMatch'
 import type { ActivityStreams, WorkoutClassification } from './strava'
 
@@ -152,4 +152,38 @@ export function belege(match: PlanMatchResult | null): string[] {
     `Im Schnitt ${formatPace(schnitt)} /km${gegen}.`,
     ...(paces.length > 1 ? [`Zwischen der schnellsten und der langsamsten Belastung liegen ${spanne} s.`] : []),
   ]
+}
+
+export type Rolle = 'Einlaufen' | 'Belastung' | 'Pause' | 'Auslaufen' | 'Runde'
+
+/**
+ * Runden der Uhr passend zum Ergebnis: Belastung ist, was zur Hälfte in einer gefundenen Belastung liegt; ohne
+ * gefundene Belastung heißt jede „Runde“. Abstand in s/km zur Vorgabe des Plans.
+ */
+export function runden(laps: LapResult[], match: PlanMatchResult | null): { rolle: Rolle; abstand: number | null }[] {
+  const segmente = (match?.segments ?? []).filter(s => s.found)
+  let bis = 0
+  const arbeit = laps.map(l => {
+    const von = bis
+    bis += l.distKm
+    const drin = segmente.reduce((x, s) => x + Math.max(0, Math.min(bis, s.endKm) - Math.max(von, s.startKm)), 0)
+    return l.distKm > 0 && drin >= l.distKm / 2
+  })
+  const erste = arbeit.indexOf(true), letzte = arbeit.lastIndexOf(true)
+  const kuerzeste = Math.min(...laps.filter((_, i) => arbeit[i]).map(l => l.distKm))
+  return laps.map((l, i) => {
+    const rolle: Rolle = erste < 0 ? 'Runde' : arbeit[i] ? 'Belastung' : i < erste ? 'Einlaufen' : i < letzte ? 'Pause'
+      : i === letzte + 1 && i < laps.length - 1 && l.distKm < kuerzeste ? 'Pause' : 'Auslaufen'   // Pause nach der letzten
+    return { rolle, abstand: arbeit[i] && match!.targetPaceSec > 0 ? Math.round(l.paceSec - match!.targetPaceSec) : null }
+  })
+}
+
+/** Zählende und schon entfernte Blöcke in ganzen Sekunden, zeitlich sortiert (Auswahl zum Entfernen). */
+export function bloecke(match: PlanMatchResult | null, c: WorkoutClassification | null, ohne: OhneBlock[] | undefined): OhneBlock[] {
+  const gefunden = (match?.segments ?? []).filter(s => s.found).map(s => ({ start: s.startSec, dauer: s.endSec - s.startSec }))
+  const da = gefunden.length || !c ? gefunden
+    : [...c.strides, ...c.intervalBlocks, ...c.tempoBlocks].map(b => ({ start: b.startSec, dauer: b.durationSec }))
+  return [...(ohne ?? []), ...da.map(b => ({ start: Math.round(b.start), dauer: Math.max(1, Math.round(b.dauer)) }))]
+    .filter((b, i, alle) => alle.findIndex(x => x.start === b.start && x.dauer === b.dauer) === i)
+    .sort((a, b) => a.start - b.start || a.dauer - b.dauer)
 }

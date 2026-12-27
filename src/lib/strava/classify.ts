@@ -8,7 +8,7 @@
 //   tests/fixtures/parity/ via parity.test.ts — Python ist Referenz; Schwellen/Branch-Reihenfolge nur
 //   zusammen mit Python aendern.
 // Regeln: importiert ../vdot, ../pyRound, ./strides, ./types.
-import type { LabelArt } from './labels'
+import type { Korrektur } from './labels'
 import { trainingPaces } from '../vdot'
 import { pyRound, pyRoundHalfEven } from '../pyRound'
 import { findStrides, secondGrid, strideGroups, STRIDE_MAX_S, STRIDE_SERIES_MIN, type StrideSpan } from './strides'
@@ -299,7 +299,7 @@ export interface WorkoutClassification {
   strides:        WorkoutStrideSegment[]
   intervalBlocks: IntervalBlock[]
   tempoBlocks:    TempoBlock[]
-  korrektur?:     { art: LabelArt; anzahl?: number }   // T-348: gesetzt durch applyLabelToCls
+  korrektur?:     Korrektur   // T-348: gesetzt durch applyLabelToCls
 }
 
 export function classifyWorkoutStructure(

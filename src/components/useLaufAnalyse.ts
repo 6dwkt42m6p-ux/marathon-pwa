@@ -13,7 +13,7 @@ import { analyzeWorkoutLaps, type WorkoutLapAnalysis } from '../lib/vdot'
 import type { WorkoutStrukturDaten } from '../lib/plan'
 import { activeLabel, applyLabelToCls } from '../lib/strava/labels'
 import { useRunLabels } from '../lib/runLabels'
-import { matchWithLabel, matchBlocksToPlan, type PlanMatchResult } from '../lib/strava/planMatch'
+import { findLabelledBlocks, matchWithLabel, matchBlocksToPlan, type PlanMatchResult } from '../lib/strava/planMatch'
 import type { TestRunResult } from './RunDetail'
 
 interface Args {
@@ -39,7 +39,8 @@ export function useLaufAnalyse({ act, vdot, testRuns, struktur, ausCache }: Args
     ? classifyWorkoutStructure(streams.time, streams.velocity_smooth, streams.heartrate, runVdot, streams.distance)
     : null, [streams, runVdot])
   const korrektur = activeLabel(useRunLabels(), act.id)   // T-348
-  const classification = useMemo(() => applyLabelToCls(erkannt, korrektur), [erkannt, korrektur])
+  const classification = useMemo(
+    () => applyLabelToCls(erkannt, korrektur, findLabelledBlocks(streams, erkannt, korrektur, runVdot)), [erkannt, korrektur, streams, runVdot])
 
   async function loadLaps(vdotVal: number) {
     setLoadingLaps(true); setLapErr(null)
@@ -81,9 +82,9 @@ export function useLaufAnalyse({ act, vdot, testRuns, struktur, ausCache }: Args
   // auch bei partial/missed; generischer Block-Abgleich nur noch als Fallback (matched).
   const planMatch: PlanMatchResult | null =
     !testRun && classification && plannedStruktur
-      ? matchWithLabel(matchBlocksToPlan(erkannt, plannedStruktur, streams, runVdot), plannedStruktur, korrektur)
+      ? matchWithLabel(matchBlocksToPlan(erkannt, plannedStruktur, streams, runVdot), plannedStruktur, korrektur, streams, runVdot)
       : null
   const streamKm = streams?.distance?.length ? (streams.distance[streams.distance.length - 1] ?? 0) / 1000 : 0
 
-  return { streams, loadingStream, streamErr, loadStreams, lapData, loadingLaps, lapErr, loadLaps, runVdot, korrektur, classification, planMatch, plannedStruktur, testRun, streamKm }
+  return { streams, loadingStream, streamErr, loadStreams, lapData, loadingLaps, lapErr, loadLaps, runVdot, korrektur, erkannt, classification, planMatch, plannedStruktur, testRun, streamKm }
 }

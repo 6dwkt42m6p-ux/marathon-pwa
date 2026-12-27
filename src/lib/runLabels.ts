@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from 'react'
 import { safeSetItem } from './storage'
 import {
-  labelMs, labelsFromMutations, mergeLabels, normalizeLabel, type LabelArt, type RunLabelMutation, type RunLabels,
+  labelMs, labelsFromMutations, mergeLabels, normalizeLabel, type LabelAngaben, type LabelArt, type RunLabelMutation, type RunLabels,
 } from './strava/labels'
 
 const STATE_KEY = 'run_labels'                      // zuletzt bekannter gemeinsamer Stand (auch offline)
@@ -53,6 +53,11 @@ export function useRunLabelPending(id: number): boolean {
   return useSyncExternalStore(subscribe, () => isRunLabelPending(id))
 }
 
+/** true, solange der Desktop mindestens eine Korrektur dieses Geräts noch nicht übernommen hat. */
+export function useRunLabelsPending(): boolean {
+  return useSyncExternalStore(subscribe, () => pendingRunLabels().length > 0)
+}
+
 function write(key: string, value: unknown): boolean {
   const ok = safeSetItem(key, JSON.stringify(value))
   listeners.forEach(l => l())
@@ -60,13 +65,14 @@ function write(key: string, value: unknown): boolean {
 }
 
 /**
- * Korrektur (art null = „Automatik verwenden“) einreihen; false, wenn der Gerätespeicher voll ist. Der Zeitstempel
+ * Korrektur (art null = „Automatik verwenden“) einreihen; false, wenn der Gerätespeicher voll ist oder eine Angabe
+ * ungültig ist (labels.normalizeLabel). Der Zeitstempel
  * ist immer neuer als der bekannte, sonst gewänne ein Gerät mit vorgehender Uhr dauerhaft.
  */
-export function queueRunLabel(id: number, art: LabelArt | null, anzahl?: number): boolean {
+export function queueRunLabel(id: number, art: LabelArt | null, angaben: LabelAngaben = {}): boolean {
   const alt = labelMs(currentRunLabels()[String(id)]?.ts)
   const ts = new Date(Math.max(Date.now(), alt === null ? 0 : alt + 1)).toISOString()
-  const label = normalizeLabel({ art, anzahl, ts })
+  const label = normalizeLabel({ ...angaben, art, ts })
   if (!label) return false
   return write(QUEUE_KEY, [...pendingRunLabels().filter(m => m.activity_id !== id),
     { type: 'set', activity_id: id, ...label }])

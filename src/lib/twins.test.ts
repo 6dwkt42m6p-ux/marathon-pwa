@@ -5,7 +5,7 @@
 // (Desktop: tests/parity_generate_twins.py, geprueft in tests/test_t283_twins.py). Beide
 // Dateien gehoeren dem Desktop-Repo und sind per MANIFEST.json gekoppelt (parity.test.ts).
 import { applyLabelToCls, mergeLabels, normalizeLabel, type RunLabel } from './strava/labels'
-import { matchWithLabel, planMatchResultText } from './strava/planMatch'
+import { findLabelledBlocks, matchBlocksToPlan, matchWithLabel, planMatchResultText } from './strava/planMatch'
 import { testVdotAnchors, vdotAt } from './vdotAt'
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
@@ -13,7 +13,7 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { computeAtlCtl, runRtss, runHrtss, bikeTss, parseRuns, efficiencyFactorTrend, localISODate } from './strava'
-import type { StravaActivity } from './strava'
+import type { ActivityStreams, StravaActivity } from './strava'
 import { racePredictor, formatPace } from './vdot'
 import { injuryRisk } from './analytics'
 import { syncedSessionForTag } from './plan'
@@ -188,7 +188,7 @@ describe('T-348 Golden-Paritaet: Korrektur einer Einheit', () => {
   // Python-Felder (snake_case) -> TS-Felder; planned bleibt snake_case wie in sync.json.
   const camel = (x: unknown): unknown => Array.isArray(x) ? x.map(camel)
     : x !== null && typeof x === 'object'
-      ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()), camel(v)]))
+      ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()), k === 'korrektur' ? v : camel(v)]))
       : x
   const g = gold.run_labels
   it('normalizeLabel', () => {
@@ -199,7 +199,7 @@ describe('T-348 Golden-Paritaet: Korrektur einer Einheit', () => {
   it('applyLabelToCls', () => {
     for (const c of g.cls) {
       const cls = camel(g.classifications[c.input.cls]) as Parameters<typeof applyLabelToCls>[0]
-      expect(applyLabelToCls(cls, c.input.label as RunLabel), JSON.stringify(c.input)).toEqual(camel(c.expected))
+      expect(applyLabelToCls(cls, c.input.label as RunLabel, camel(c.input.found ?? null) as Parameters<typeof applyLabelToCls>[2]), JSON.stringify(c.input)).toEqual(camel(c.expected))
     }
   })
   it('matchWithLabel', () => {
@@ -207,6 +207,19 @@ describe('T-348 Golden-Paritaet: Korrektur einer Einheit', () => {
       const res = matchWithLabel(camel(c.input.match) as Parameters<typeof matchWithLabel>[0], c.input.planned, c.input.label)
       expect(res, JSON.stringify(c.input.label) + c.input.planned.kind).toEqual(camel(c.expected.result))
       expect(planMatchResultText(res)).toBe(c.expected.text)
+    }
+  })
+  it('Suche mit den Angaben des Nutzers', () => {
+    expect(g.search.length).toBeGreaterThan(10)
+    const leer = camel(g.classifications.leer) as Parameters<typeof findLabelledBlocks>[1]
+    for (const { input: { verlauf, planned, label }, expected } of g.search) {
+      const v = (verlauf as [number, number][]).flatMap(([sek, ms]) => Array<number>(sek).fill(ms))
+      let m = 0
+      const s = { time: v.map((_, i) => i), velocity_smooth: v, distance: v.map((_, i) => i ? (m += v[i - 1]) : 0) } as unknown as ActivityStreams
+      const res = matchWithLabel(matchBlocksToPlan(leer, planned, s, 50), planned, label, s, 50)
+      expect(findLabelledBlocks(s, leer, label, 50), JSON.stringify(label)).toEqual(camel(expected.blocks))
+      expect(res, JSON.stringify(label)).toEqual(camel(expected.result))
+      expect(planMatchResultText(res)).toBe(expected.text)
     }
   })
 })

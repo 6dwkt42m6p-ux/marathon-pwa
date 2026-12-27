@@ -19,7 +19,7 @@ import {
   markNoteMutationsPushed, reconcilePendingNoteMutations, type NoteMutation,
 } from './notesSync'
 import { adoptRunLabels, mergeRunLabelQueue, pendingRunLabels, queueRunLabel } from './runLabels'
-import type { LabelArt, RunLabelMutation } from './strava/labels'
+import type { LabelAngaben, LabelArt, RunLabelMutation } from './strava/labels'
 import { savePendingMutation, type InjuryBreakMutation } from './injury'
 import {
   mergeSettingsForPush, pendingWeekOverrideMaps, clearWeekOverridePending, sameMap,
@@ -84,8 +84,8 @@ export interface RunLabelSave { stored: boolean; sent: boolean }
 
 // T-348: Korrektur (art null = Automatik) sofort lokal, dann senden. Wirft nie: Nicht Gesendetes bleibt in der
 // Warteschlange und geht beim nächsten Flush mit; stored=false heißt Gerätespeicher voll, dann gilt nichts.
-export async function saveRunLabel(id: number, art: LabelArt | null, anzahl?: number): Promise<RunLabelSave> {
-  if (!queueRunLabel(id, art, anzahl)) return { stored: false, sent: false }
+export async function saveRunLabel(id: number, art: LabelArt | null, angaben: LabelAngaben = {}): Promise<RunLabelSave> {
+  if (!queueRunLabel(id, art, angaben)) return { stored: false, sent: false }
   try {
     const r = await fetchAndPush(base => ({
       ...base, runLabelMutations: mergeRunLabelQueue(base.runLabelMutations, pendingRunLabels()),

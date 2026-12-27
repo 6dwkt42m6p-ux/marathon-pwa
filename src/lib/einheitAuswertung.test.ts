@@ -1,6 +1,6 @@
 // T-348: Verlauf, Hälften, Pulszonen und Ergebnis-Texte der neuen Einheiten-Ansicht (erfundene Werte).
 import { describe, it, expect } from 'vitest'
-import { abschnitte, einfach, ergebnis, zonenZeit, belege } from './einheitAuswertung'
+import { abschnitte, bloecke, einfach, runden, ergebnis, zonenZeit, belege } from './einheitAuswertung'
 import type { ActivityStreams } from './strava'
 import type { PlanMatchResult } from './strava/planMatch'
 
@@ -93,5 +93,24 @@ describe('belege', () => {
   it('ohne Belastungen das schnellste Stück', () => {
     expect(belege(match({ reps: [], foundReps: 0, fastestPaceSec: 270 }))).toEqual(['Schnellstes passendes Stück: 4:30 /km, Vorgabe 4:00 /km.'])
     expect(belege(null)).toEqual([])
+  })
+})
+
+describe('runden', () => {
+  const l = (distKm: number, paceSec: number) => ({ idx: 1, paceSec, paceFmt: '', distKm, durationSec: distKm * paceSec, role: 'easy' as const })
+  const seg = (startKm: number, endKm: number, found = true) => ({ startKm, endKm, found, startSec: 0, endSec: 0, distanceM: 1000, durationSec: 240, elapsedSec: 240, paceSec: 240, deltaSec: 0, avgHr: null })
+  const LAPS = [l(2, 340), l(1, 242), l(0.3, 450), l(1, 238), l(0.3, 450), l(1, 340)]
+  it('Rolle aus den gefundenen Belastungen, Abstand zur Vorgabe des Plans', () => {
+    const r = runden(LAPS, match({ segments: [seg(2, 3), seg(3.3, 4.3)] }))
+    expect(r.map(x => x.rolle)).toEqual(['Einlaufen', 'Belastung', 'Pause', 'Belastung', 'Pause', 'Auslaufen'])
+    expect(r.map(x => x.abstand)).toEqual([null, 2, null, -2, null, null])
+  })
+  it('ohne gefundene Belastung neutral', () => {
+    for (const m of [null, match({ segments: [seg(2, 3, false)] })]) expect(new Set(runden(LAPS, m).map(x => x.rolle))).toEqual(new Set(['Runde']))
+  })
+  it('bloecke: zählende und entfernte Blöcke, zeitlich sortiert', () => {
+    const m = match({ segments: [{ ...seg(2, 3), startSec: 700.4, endSec: 941 }, { ...seg(3, 4, false), startSec: 1100, endSec: 1300 }] })
+    expect(bloecke(m, null, [{ start: 90, dauer: 60 }])).toEqual([{ start: 90, dauer: 60 }, { start: 700, dauer: 241 }])
+    expect(bloecke(null, null, undefined)).toEqual([])
   })
 })

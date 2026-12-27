@@ -12,6 +12,7 @@ const ohneZeichen = (t: string) => t.replace(/[\p{Extended_Pictographic}\u{FE0F}
 export function klartext(text: string = ''): string {
   return ohneZeichen(text)
     .replace(/(\d:\d{2})\+ \/km/g, '$1 /km oder langsamer')
+    .replace(/^\s*@\s*/, '')
     .replace(/\s*@\s*/g, ' in ')
     .replace(/Z(\d)\s?[–-]\s?Z(\d)/g, 'Pulszone $1–$2')
     .replace(/\bZ([1-5])\b/g, 'Pulszone $1')

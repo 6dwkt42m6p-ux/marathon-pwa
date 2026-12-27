@@ -53,3 +53,16 @@
 @media (min-width: 900px) {
   .mc .mc-umschalter-vier { width: 340px; }
 }
+
+.mc-laenge, .mc-blockwahl { display: flex; flex-direction: column; gap: 6px; }
+.mc-laenge > span:first-child { display: flex; flex-direction: column; }
+.mc-laengenfeld { display: flex; gap: 12px; }
+.mc-laengenfeld label { display: flex; align-items: center; gap: 6px; }
+.mc .mc-laengenfeld input {
+  width: 90px; min-height: 46px; box-sizing: border-box; padding: 0 10px; font-size: 18px; border-radius: 10px;
+  border: 1px solid var(--mc-mut); background: var(--mc-card); color: var(--mc-ink);
+}
+.mc-blockwahl ul { margin: 0; padding: 0; list-style: none; }
+.mc-blockwahl li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+.mc .mc-blockwahl button { min-height: 44px; min-width: 44px; padding: 0 4px; font-weight: 600; text-decoration: underline; }
+.mc-weg { text-decoration: line-through; color: var(--mc-mut); }

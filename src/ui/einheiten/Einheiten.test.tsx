@@ -56,6 +56,11 @@ function Rahmen({ start }: { start: string }) {
 const zeige = (start = '#/einheiten') => act(async () => root.render(<Rahmen start={start} />))
 const knopf = (name: string) => [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === name || b.getAttribute('aria-label') === name)!
 const klick = (name: string) => act(async () => { knopf(name).click() })
+const tippe = (name: string, wert: string) => act(async () => {
+  const feld = document.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(feld, wert)
+  feld.dispatchEvent(new Event('input', { bubbles: true }))
+})
 const titel = () => [...c.querySelectorAll('.mc-eintrag-titel')].map(x => x.textContent)
 const auswertung = async (id: number) => { await zeige(`#/einheiten/${id}`); await klick('Auswertung') }
 const ergebnis = () => c.querySelector('.mc-ergebnis')!.textContent
@@ -127,6 +132,70 @@ describe('Einheiten: Auswertung', () => {
     expect(pendingRunLabels()).toHaveLength(1)
     expect(currentRunLabels()['12'].art).toBeNull()
     expect(ergebnis()).toContain('Gefunden5 von 5')
+  })
+  it('Block entfernen: Anzahl folgt, Ergebnis ohne ihn, wieder aufnehmen stellt alles her', async () => {
+    _cacheStream(12, verlauf(5))
+    await auswertung(12)
+    const vorher = ergebnis()
+    await klick('Stimmt nicht? Korrigieren')
+    await klick('Intervalle')
+    const entfernen = [...document.querySelectorAll('button')].filter(b => b.textContent === 'Entfernen')
+    expect(entfernen).toHaveLength(5)
+    await act(async () => entfernen[1].click())
+    await klick('Speichern')
+    const l = currentRunLabels()['12']
+    expect(l).toMatchObject({ art: 'intervalle', anzahl: 4 })
+    expect(l.ohne).toHaveLength(1)
+    expect(Math.abs(l.ohne![0].start - 1275)).toBeLessThan(20)
+    expect(ergebnis()).toContain('4 von 5 geplanten Belastungen')
+    await klick('Korrektur ändern')
+    await klick('Wieder aufnehmen')
+    await klick('Speichern')
+    expect(currentRunLabels()['12'].ohne).toBeUndefined()
+    expect(ergebnis()).toContain('5 von 5 geplanten Belastungen')
+    await klick('Automatik verwenden')
+    expect(ergebnis()).toBe(vorher)
+  })
+  it('Länge: Meter oder Zeit, unplausible Werte werden erklärt, Artwechsel setzt zurück', async () => {
+    _cacheStream(12, verlauf(5))
+    await auswertung(12)
+    await klick('Stimmt nicht? Korrigieren')
+    await klick('Intervalle')
+    await tippe('Länge in Metern', '20')
+    await klick('Speichern')
+    expect(c.querySelector('[role=alert]')!.textContent).toContain('zwischen 100 und 10.000 m')
+    expect(currentRunLabels()['12']).toBeUndefined()
+    await klick('Zeit')
+    await tippe('Minuten', '4'); await tippe('Sekunden', '15')
+    await klick('Speichern')
+    expect(currentRunLabels()['12']).toMatchObject({ art: 'intervalle', laenge_s: 255 })
+    expect(ergebnis()).toContain('5 von 5 geplanten Belastungen')
+    await klick('Korrektur ändern')
+    await klick('Testlauf')
+    expect(knopf('Zeit')).toBeUndefined()
+    expect(c.textContent).toContain('nur, wenn der Desktop den Lauf als Test bestätigt')
+    await klick('Speichern')
+    expect(currentRunLabels()['12']).toEqual({ art: 'test', ts: expect.any(String) })
+  })
+  it('auch ein Testlauf lässt sich korrigieren', async () => {
+    sync.data = { testRuns: { 12: { vdot: 45, reliable: true, text: 'Test 10 km' } } }
+    await auswertung(12)
+    expect(knopf('Stimmt nicht? Korrigieren')).toBeTruthy()
+  })
+  it('Runden widersprechen dem Ergebnis nicht', async () => {
+    localStorage.setItem('strava_activities', JSON.stringify(ACTS.map(a => a.id === 12 ? { ...a, workout_type: 3 } : a)))
+    _cacheStream(12, verlauf(5))
+    const runden = [[2.61, 2.9], ...Array.from({ length: 5 }, () => [[1, 1000 / 255], [0.264, 2.2]]).flat(), [1.68, 2.8]]
+    localStorage.setItem('_strava_laps_12', JSON.stringify(runden.map(([km, v], i) => ({
+      lap_index: i + 1, average_speed: v, distance: km * 1000, moving_time: km * 1000 / v, average_heartrate: 150 }))))
+    await auswertung(12)
+    await klick('Runden laden')
+    const zeilen = [...c.querySelectorAll('table')].at(-1)!.querySelectorAll('tbody tr')
+    expect([...zeilen].map(z => z.querySelector('td')!.firstChild!.textContent)).toEqual(
+      ['Einlaufen', ...Array.from({ length: 5 }, () => ['Belastung', 'Pause']).flat(), 'Auslaufen'])
+    expect(c.textContent).not.toContain('Intervalltempo laut Plan')
+    expect(c.textContent!.match(/Vorgabe 4:15/g)).toHaveLength(1)
+    expect(c.textContent).not.toContain('Plangemäß trainiert')
   })
   it('unsicher bietet die Korrektur gleich an', async () => {
     const v = verlauf(5)

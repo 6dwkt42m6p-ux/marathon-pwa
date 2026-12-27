@@ -28,8 +28,8 @@ beforeEach(() => {
 
 describe('Warteschlange', () => {
   it('gilt sofort, ersetzt ältere Einträge und ist rücknehmbar', () => {
-    expect(queueRunLabel(1, 'strides', 6)).toBe(true)
-    queueRunLabel(1, 'intervalle', 5)
+    expect(queueRunLabel(1, 'strides', { anzahl: 6 })).toBe(true)
+    queueRunLabel(1, 'intervalle', { anzahl: 5 })
     expect(pendingRunLabels()).toHaveLength(1)
     expect(labelText(activeLabel(currentRunLabels(), 1)!)).toBe('Intervalle, 5 Belastungen')
     queueRunLabel(1, null)
@@ -43,9 +43,27 @@ describe('Warteschlange', () => {
     expect(currentRunLabels()['1'].art).toBe('locker')
   })
   it('meldet vollen Speicher und lehnt ungültige Anzahl ab', () => {
-    expect(queueRunLabel(1, 'strides', 0)).toBe(false)
+    expect(queueRunLabel(1, 'strides', { anzahl: 0 })).toBe(false)
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('voll', 'QuotaExceededError') })
     expect(queueRunLabel(1, 'locker')).toBe(false)
+  })
+  it('nimmt Länge und entfernte Blöcke auf, lehnt Unplausibles ab', () => {
+    const ohne = [{ start: 1220, dauer: 200 }]
+    expect(queueRunLabel(1, 'intervalle', { anzahl: 5, laenge_m: 800, ohne })).toBe(true)
+    expect(pendingRunLabels()[0]).toMatchObject({ type: 'set', activity_id: 1, art: 'intervalle', anzahl: 5, laenge_m: 800, ohne })
+    expect(labelText(activeLabel(currentRunLabels(), 1)!)).toBe('Intervalle, 5 Belastungen à 800 m, 1 Block entfernt')
+    expect(queueRunLabel(1, 'intervalle', { laenge_m: 8 })).toBe(false)
+    expect(queueRunLabel(1, 'intervalle', { laenge_m: 800, laenge_s: 180 })).toBe(false)
+    expect(currentRunLabels()['1'].laenge_m).toBe(800)
+    expect(queueRunLabel(1, 'schwelle', { laenge_s: 1230 })).toBe(true)
+    expect(labelText(activeLabel(currentRunLabels(), 1)!)).toBe('Schwelle, je 20:30 min')
+  })
+  it('Testeintrag aus einer Markierung gilt nur mit der Markierung', () => {
+    const tests = { 1: { korrektur: true }, 2: { vdot: 45 } }
+    const mit = { 1: { art: 'test' as const, ts: T0 } }
+    expect(withoutLabelledTests(tests, mit)).toBe(tests)
+    expect(Object.keys(withoutLabelledTests(tests, {})!)).toEqual(['2'])
+    expect(Object.keys(withoutLabelledTests(tests, { 1: { art: null, ts: T1 } })!)).toEqual(['2'])
   })
   it('mischt fremde Einträge ohne Verlust', () => {
     const r = [mut(1, 'test', T1), mut(2, 'locker', T0)]
@@ -58,7 +76,7 @@ describe('Warteschlange', () => {
 
 describe('Senden und Übernehmen', () => {
   it('bleibt ausstehend, bis der Desktop übernimmt', async () => {
-    expect(await saveRunLabel(1, 'strides', 4)).toEqual({ stored: true, sent: true })
+    expect(await saveRunLabel(1, 'strides', { anzahl: 4 })).toEqual({ stored: true, sent: true })
     expect(remote.runLabelMutations).toHaveLength(1)
     expect(remote.settings).toEqual({ a: 1 })
     expect(isRunLabelPending(1)).toBe(true)
@@ -84,7 +102,7 @@ describe('Senden und Übernehmen', () => {
     expect(remote.runLabelMutations!.map(m => m.activity_id)).toEqual([8, 1])
   })
   it('ein neuerer Desktop-Stand erledigt die eigene ältere Änderung', () => {
-    queueRunLabel(1, 'strides', 4)
+    queueRunLabel(1, 'strides', { anzahl: 4 })
     adoptRunLabels({ runLabels: { 1: { art: null, ts: '2099-01-01T00:00:00.000Z' } } })
     expect(pendingRunLabels()).toEqual([])
     expect(activeLabel(currentRunLabels(), 1)).toBeNull()
