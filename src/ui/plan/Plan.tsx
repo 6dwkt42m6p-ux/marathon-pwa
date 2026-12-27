@@ -8,6 +8,7 @@ import Icon from '../bausteine/Icon'
 import Detailfeld from '../bausteine/Detailfeld'
 import Verschieben from '../bausteine/Verschieben'
 import TauschStatus from '../bausteine/TauschStatus'
+import TestHinweise from '../bausteine/TestHinweise'
 import { datum, vonBis, STATUS_TEXT } from '../bausteine/format'
 import { usePlanDaten } from '../shell/usePlanDaten'
 import { useTausch } from '../shell/useTausch'
@@ -110,6 +111,7 @@ export default function Plan(props: BereichProps) {
                 {woche.plan && woche.zeit === 'vergangen' && (
                   <div className="mc-m">Vorgaben nach heutigem Rechenstand, sie können vom damals gezeigten Plan abweichen.</div>
                 )}
+                <TestHinweise wochen={wochen} montag={woche.montag} />
                 <TauschStatus tausch={tausch} tage={tage} />
               </section>
               <Wochenansicht tage={tage} mitPlan={!!woche.plan} vergangen={woche.zeit === 'vergangen'} breit={breit}

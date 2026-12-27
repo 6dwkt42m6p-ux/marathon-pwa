@@ -17,6 +17,7 @@ import type { ActivityStreams, StravaActivity } from './strava'
 import { racePredictor, formatPace } from './vdot'
 import { injuryRisk } from './analytics'
 import { syncedSessionForTag } from './plan'
+import { testVortagHinweise } from './planAnsicht'
 import type { SyncedPlanWeek, SyncedPlanSession } from './plan'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -181,6 +182,15 @@ describe('T-331 Golden-Paritaet: planned_day_type (syncedSessionForTag)', () => 
       const got = syncedSessionForTag(week, 'Do', c.act_type ?? undefined)
       return got === null ? null : c.sessions.indexOf(got)
     }, c.expected_index)
+  }
+})
+
+describe('T-355 Golden-Paritaet: pretest_conflicts (testVortagHinweise)', () => {
+  type Fall = { name: string; today: string; week: string; weeks: SyncedPlanWeek[]; expected: string[] }
+  const cases = gold.pretest_conflicts as Fall[]
+  it('liefert alle 7 Faelle', () => expect(cases).toHaveLength(7))
+  for (const c of cases) {
+    goldenIt(`pretest_conflicts/${c.name}`, () => testVortagHinweise(c.weeks, c.week, new Date(`${c.today}T10:00:00`)), c.expected)
   }
 })
 
