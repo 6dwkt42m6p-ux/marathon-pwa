@@ -4,6 +4,8 @@
 // Absicherung; twin_goldens.json traegt Eingaben + Erwartungswerte aus der Python-Referenz
 // (Desktop: tests/parity_generate_twins.py, geprueft in tests/test_t283_twins.py). Beide
 // Dateien gehoeren dem Desktop-Repo und sind per MANIFEST.json gekoppelt (parity.test.ts).
+import { applyLabelToCls, mergeLabels, normalizeLabel, type RunLabel } from './strava/labels'
+import { matchWithLabel, planMatchResultText } from './strava/planMatch'
 import { testVdotAnchors, vdotAt } from './vdotAt'
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
@@ -180,4 +182,31 @@ describe('T-331 Golden-Paritaet: planned_day_type (syncedSessionForTag)', () => 
       return got === null ? null : c.sessions.indexOf(got)
     }, c.expected_index)
   }
+})
+
+describe('T-348 Golden-Paritaet: Korrektur einer Einheit', () => {
+  // Python-Felder (snake_case) -> TS-Felder; planned bleibt snake_case wie in sync.json.
+  const camel = (x: unknown): unknown => Array.isArray(x) ? x.map(camel)
+    : x !== null && typeof x === 'object'
+      ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()), camel(v)]))
+      : x
+  const g = gold.run_labels
+  it('normalizeLabel', () => {
+    expect(g.normalize.length).toBeGreaterThan(10)
+    for (const c of g.normalize) expect(normalizeLabel(c.input), JSON.stringify(c.input)).toEqual(c.expected)
+  })
+  it('mergeLabels', () => { for (const c of g.merge) expect(mergeLabels(...c.input)).toEqual(c.expected) })
+  it('applyLabelToCls', () => {
+    for (const c of g.cls) {
+      const cls = camel(g.classifications[c.input.cls]) as Parameters<typeof applyLabelToCls>[0]
+      expect(applyLabelToCls(cls, c.input.label as RunLabel), JSON.stringify(c.input)).toEqual(camel(c.expected))
+    }
+  })
+  it('matchWithLabel', () => {
+    for (const c of g.match) {
+      const res = matchWithLabel(camel(c.input.match) as Parameters<typeof matchWithLabel>[0], c.input.planned, c.input.label)
+      expect(res, JSON.stringify(c.input.label) + c.input.planned.kind).toEqual(camel(c.expected.result))
+      expect(planMatchResultText(res)).toBe(c.expected.text)
+    }
+  })
 })

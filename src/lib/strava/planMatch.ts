@@ -21,6 +21,7 @@ import {
   classifyWorkoutStructure, validSpeeds, bisectLeft, slowRunS, MP_FASTER_THAN_REST, type WorkoutClassification,
 } from './classify'
 import { findStrides, STRIDE_SERIES_MIN } from './strides'
+import { LABEL_NAMES, korrekturVon, type Korrektur, type LabelArt, type RunLabel } from './labels'
 import type { ActivityStreams } from './types'
 import type { WorkoutStrukturDaten } from '../plan'
 
@@ -84,6 +85,7 @@ export interface PlanMatchResult extends MatchBlocksToPlanResult {
   segments:        PlanSegment[]
   fastestPaceSec?: number | null
   source:          'plan' | 'generic'
+  korrektur?:      Korrektur // Korrektur des Nutzers (T-348)
   rejected?:       boolean   // mangels Kontrast verworfen (T-344)
 }
 
@@ -693,6 +695,11 @@ export function planMatchResultText(match: PlanMatchResult | null): string | nul
   const found = match?.foundReps, planned = match?.plannedReps
   const target = finitePos(match?.targetPaceSec)
   const pace = target ? ` ${formatPace(target)}/km` : ''
+  if (match?.korrektur) {   // T-348
+    const passt = match.ergebnisStatus === 'gefunden' || match.ergebnisStatus === 'teilweise'
+    return `Von dir korrigiert: ${passt ? `${found} von ${planned} geplanten Belastungen`
+      : `${LABEL_NAMES[match.korrektur.art]} statt der geplanten Einheit`}.`
+  }
   switch (match?.ergebnisStatus) {
     case 'gefunden':       return `Gefunden: ${found} von ${planned} geplanten Belastungen.`
     case 'teilweise':      return `Teilweise: ${found} von ${planned} geplanten Belastungen.`
@@ -701,6 +708,59 @@ export function planMatchResultText(match: PlanMatchResult | null): string | nul
     case 'unsicher':       return 'Unsicher: Die geplante Einheit lässt sich nicht eindeutig erkennen.'
     default:               return null
   }
+}
+
+// ── Korrektur durch den Nutzer (T-348) ───────────────────────────────────────
+
+/** Python `label_fits_plan`: gehoert die korrigierte Art zur geplanten Einheit? */
+export function labelFitsPlan(planned: WorkoutStrukturDaten, art: LabelArt): boolean {
+  const byZone = planned.zone === 'M' ? 'marathontempo' : 'schwelle'
+  switch (planned.kind) {
+    case 'intervals':  return art === 'intervalle' || ((planned.zone === 'T' || planned.zone === 'M') && art === byZone)
+    case 'tempo':      return art === byZone || (art === 'intervalle' && (planned.reps || 1) > 1)
+    case 'longrun_ff': return art === 'marathontempo'
+    case 'test':       return art === 'test'
+    case 'strides':    return art === 'strides'
+    default:           return false
+  }
+}
+
+/**
+ * Python `match_with_label`: andere Art als geplant -> andere_einheit (locker -> nicht_gelaufen); passende Art ->
+ * Anzahl des Nutzers, ohne Angabe die gefundene, sonst die geplante. Gemessene Wiederholungen bleiben Messwerte.
+ */
+export function matchWithLabel(
+  match: PlanMatchResult | null, planned: WorkoutStrukturDaten, korrektur: RunLabel | null | undefined,
+): PlanMatchResult | null {
+  if (!match || !korrektur?.art) return match
+  const art = korrektur.art, plannedN = match.plannedReps
+  const fits = labelFitsPlan(planned, art)
+  const n = fits ? (korrektur.anzahl || match.foundReps || plannedN) : 0
+  const order = match.reps.map((_, i) => i)
+  if (n < order.length) order.sort((a, b) => Math.abs(match.reps[a].deltaSec ?? 0) - Math.abs(match.reps[b].deltaSec ?? 0))
+  const kept = new Set(order.slice(0, n))
+  let k = 0
+  const segments = match.segments.map(s => ({ ...s, found: s.found && kept.has(k++) }))
+  const reps = match.reps.filter((_, i) => kept.has(i))
+  const st = status(n, plannedN)
+  const out: PlanMatchResult = {
+    ...match, reps, segments, foundReps: n, matched: n / plannedN >= PLAN_MATCHED_MIN_FRAC, status: st,
+    korrektur: korrekturVon({ art, anzahl: korrektur.anzahl }),
+    ergebnisStatus: fits ? (st === 'found' ? 'gefunden' : 'teilweise') : art === 'locker' ? 'nicht_gelaufen' : 'andere_einheit',
+  }
+  const paces = reps.map(r => r.paceSec)
+  if (reps.length < match.reps.length) {
+    const zone = planned.zone as string
+    const tol = (EXEC_TOL_BY_ZONE as Record<string, number>)[zone]
+      ?? (EXEC_TOL_FALLBACK_BY_ZONE as Record<string, number | undefined>)[zone]
+    const soll = finitePos(match.targetPaceSec)
+    out.execution = paces.length && soll && tol ? executionQuality(paces, soll, tol) : null
+  }
+  const target = finitePos(planned.target_pace_sec)
+  if (target && (finitePos(planned.rep_m) || finitePos(planned.rep_sec))) {
+    out.label = label(n, planned as Planned, paces, match.fastestPaceSec ?? null, target)
+  }
+  return out
 }
 
 // ── Fassade ──────────────────────────────────────────────────────────────────
@@ -755,11 +815,12 @@ export function repUnit(planned: WorkoutStrukturDaten): string {
 const OPEN_OUTCOMES: Partial<Record<ErgebnisStatus, string>> = { unsicher: 'unsicher', andere_einheit: 'andere Einheit' }
 
 export function isOpenOutcome(match: PlanMatchResult): boolean {
-  return !!match.ergebnisStatus && match.ergebnisStatus in OPEN_OUTCOMES
+  return !!match.korrektur || !!match.ergebnisStatus && match.ergebnisStatus in OPEN_OUTCOMES
 }
 
 /** Klartext fuer partial/missed (null bei found bzw. ohne Status). Desktop `_plan_match_status_text`. */
 export function planMatchStatusText(match: PlanMatchResult, planned: WorkoutStrukturDaten): string | null {
+  if (match.korrektur) return planMatchResultText(match)
   if (match.status !== 'partial' && match.status !== 'missed') return null
   if (isOpenOutcome(match)) return planMatchResultText(match)   // T-344: nie „nicht gefunden“ behaupten
   const unit = repUnit(planned)
@@ -784,6 +845,10 @@ export function planMatchStatusText(match: PlanMatchResult, planned: WorkoutStru
 
 /** Klammer-Text im Header: found -> Label-Kopf, partial „3/4 gefunden“, missed „nicht gefunden“. */
 export function planMatchHeaderSuffix(match: PlanMatchResult): string {
+  if (match.korrektur) {
+    const was = match.foundReps > 0 ? `${match.foundReps}/${match.plannedReps}` : LABEL_NAMES[match.korrektur.art]
+    return `${was}, von dir korrigiert`
+  }
   if (isOpenOutcome(match)) return OPEN_OUTCOMES[match.ergebnisStatus!]!
   if (match.status === 'missed') return match.ergebnisStatus === 'nicht_gelaufen' ? 'nicht gelaufen' : 'nicht gefunden'
   if (match.status === 'partial') return `${match.foundReps ?? 0}/${match.plannedReps ?? 0} gefunden`

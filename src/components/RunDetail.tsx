@@ -21,7 +21,10 @@ import { loadNote, saveNote, deleteNote, type ActivityNote, type FuelLog } from 
 import { canLogFuel, gelSize } from '../lib/fuelLog'
 import type { WorkoutSession, PlanDeviation, WorkoutStrukturDaten } from '../lib/plan'
 import { sessionExecutionQuality, executionBadgeParts, dataQualityScore } from '../lib/analytics'
+import { activeLabel, applyLabelToCls, labelText } from '../lib/strava/labels'
+import { useRunLabels } from '../lib/runLabels'
 import {
+  matchWithLabel,
   matchBlocksToPlan, planMatchStatusText, planMatchHeaderSuffix, PLAN_KIND_HEADER_LABELS, planMatchResultText, isOpenOutcome,
   type PlanMatchResult,
 } from '../lib/strava/planMatch'
@@ -455,9 +458,11 @@ export default function RunDetail({
 
   // T-344: Klassifikation, Plan-Abgleich und Auswertung mit dem VDOT des Lauftags (Python vdot_at).
   const runVdot = vdotAt(localISODate(act.date), testVdotAnchors(testRuns), vdot)
-  const classification: WorkoutClassification | null = useMemo(() => streams
+  const erkannt: WorkoutClassification | null = useMemo(() => streams
     ? classifyWorkoutStructure(streams.time, streams.velocity_smooth, streams.heartrate, runVdot, streams.distance)
     : null, [streams, runVdot])
+  const korrektur = activeLabel(useRunLabels(), act.id)   // T-348
+  const classification = useMemo(() => applyLabelToCls(erkannt, korrektur), [erkannt, korrektur])
 
   async function loadLaps(vdotVal: number) {
     setLoadingLaps(true); setLapErr(null)
@@ -501,7 +506,7 @@ export default function RunDetail({
   // auch bei partial/missed; generischer Block-Abgleich nur noch als Fallback (matched).
   const planMatch: PlanMatchResult | null =
     !testRun && classification && plannedStruktur
-      ? matchBlocksToPlan(classification, plannedStruktur, streams, runVdot)
+      ? matchWithLabel(matchBlocksToPlan(erkannt, plannedStruktur, streams, runVdot), plannedStruktur, korrektur)
       : null
   const usePlanMatch = showPlanMatch(planMatch)
   const planSentence = usePlanMatch && plannedStruktur ? planMatchSentence(planMatch, plannedStruktur, act.paceFmt) : null
@@ -595,6 +600,10 @@ export default function RunDetail({
         </button>
       )}
       {streamErr && <div style={{ color: '#e53935', fontSize: '11px' }}>{streamErr}</div>}
+
+      {korrektur && !(usePlanMatch && planMatch?.korrektur) && (
+        <div style={{ fontSize: '12px', color: 'var(--text-2)' }}>Von dir korrigiert: {labelText(korrektur)}</div>
+      )}
 
       {classification && !usePlanMatch && <WorkoutBadge classification={classification} />}
 

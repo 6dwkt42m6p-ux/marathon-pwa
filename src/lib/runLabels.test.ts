@@ -1,0 +1,98 @@
+// T-348: Korrekturen — Warteschlange, Übernahme des Desktop-Stands, Senden ohne Verlust.
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { adoptRunLabels, currentRunLabels, isRunLabelPending, mergeRunLabelQueue, pendingRunLabels, queueRunLabel } from './runLabels'
+import { activeLabel, labelText, notATestIds, withoutLabelledTests, type RunLabelMutation } from './strava/labels'
+import { flushPendingSync, saveRunLabel } from './syncActions'
+import * as githubSync from './githubSync'
+import type { SyncData } from './githubSync'
+
+const T0 = '2026-03-01T10:00:00.000Z', T1 = '2026-03-01T11:00:00.000Z'
+const mut = (id: number, art: RunLabelMutation['art'], ts: string): RunLabelMutation => ({ type: 'set', activity_id: id, art, ts })
+
+let remote: SyncData
+let pushes: number
+let davor: ((d: SyncData) => SyncData) | null
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.restoreAllMocks()
+  remote = { settings: { a: 1 } }; pushes = 0; davor = null
+  vi.spyOn(githubSync, 'hasToken').mockReturnValue(true)
+  vi.spyOn(githubSync, 'fetchSync').mockImplementation(async () => ({ data: structuredClone(remote), sha: 's' }))
+  vi.spyOn(githubSync, 'refreshIfOutdated').mockImplementation(async (data, sha) => ({ data, sha }))
+  vi.spyOn(githubSync, 'pushSync').mockImplementation(async (data, _sha, rebuild) => {
+    if (davor && rebuild) { remote = davor(remote); davor = null; data = rebuild(structuredClone(remote)) }
+    remote = structuredClone(data); pushes++
+  })
+})
+
+describe('Warteschlange', () => {
+  it('gilt sofort, ersetzt ältere Einträge und ist rücknehmbar', () => {
+    expect(queueRunLabel(1, 'strides', 6)).toBe(true)
+    queueRunLabel(1, 'intervalle', 5)
+    expect(pendingRunLabels()).toHaveLength(1)
+    expect(labelText(activeLabel(currentRunLabels(), 1)!)).toBe('Intervalle, 5 Belastungen')
+    queueRunLabel(1, null)
+    expect(activeLabel(currentRunLabels(), 1)).toBeNull()
+    expect(isRunLabelPending(1)).toBe(true)
+    expect(currentRunLabels()).toBe(currentRunLabels())   // stabiler Snapshot für React
+  })
+  it('schlägt einen Eintrag von einem Gerät mit vorgehender Uhr', () => {
+    adoptRunLabels({ runLabels: { 1: { art: 'test', ts: '2099-01-01T00:00:00.000Z' } } })
+    queueRunLabel(1, 'locker')
+    expect(currentRunLabels()['1'].art).toBe('locker')
+  })
+  it('meldet vollen Speicher und lehnt ungültige Anzahl ab', () => {
+    expect(queueRunLabel(1, 'strides', 0)).toBe(false)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('voll', 'QuotaExceededError') })
+    expect(queueRunLabel(1, 'locker')).toBe(false)
+  })
+  it('mischt fremde Einträge ohne Verlust', () => {
+    const r = [mut(1, 'test', T1), mut(2, 'locker', T0)]
+    expect(mergeRunLabelQueue(r, [mut(1, 'strides', T0)])).toEqual(r)
+    expect(mergeRunLabelQueue(r, [mut(2, 'strides', T1)])).toEqual([r[0], mut(2, 'strides', T1)])
+    expect(mergeRunLabelQueue('kaputt', [mut(2, 'strides', T1)])).toHaveLength(1)
+    expect(mergeRunLabelQueue(r, r)).toEqual(r)
+  })
+})
+
+describe('Senden und Übernehmen', () => {
+  it('bleibt ausstehend, bis der Desktop übernimmt', async () => {
+    expect(await saveRunLabel(1, 'strides', 4)).toEqual({ stored: true, sent: true })
+    expect(remote.runLabelMutations).toHaveLength(1)
+    expect(remote.settings).toEqual({ a: 1 })
+    expect(isRunLabelPending(1)).toBe(true)
+    const { type: _t, activity_id: _id, ...eintrag } = remote.runLabelMutations![0]
+    remote = { ...remote, runLabels: { 1: eintrag }, runLabelMutations: [] }
+    await flushPendingSync(remote, 's')
+    expect(isRunLabelPending(1)).toBe(false)
+    expect(currentRunLabels()['1'].anzahl).toBe(4)
+    expect(pushes).toBe(1)
+  })
+  it('sendet offline Eingegebenes beim nächsten Flush genau einmal', async () => {
+    vi.mocked(githubSync.fetchSync).mockRejectedValueOnce(new Error('offline'))
+    expect(await saveRunLabel(1, 'locker')).toEqual({ stored: true, sent: false })
+    await flushPendingSync(remote, 's')
+    expect(remote.runLabelMutations).toHaveLength(1)
+    await flushPendingSync(remote, 's')
+    expect(pushes).toBe(1)
+  })
+  it('behält beim Konflikt, was der Desktop inzwischen geschrieben hat', async () => {
+    davor = d => ({ ...d, runLabels: { 9: { art: 'test', ts: T0 } }, runLabelMutations: [mut(8, 'locker', T0)] })
+    await saveRunLabel(1, 'locker')
+    expect(remote.runLabels).toHaveProperty('9')
+    expect(remote.runLabelMutations!.map(m => m.activity_id)).toEqual([8, 1])
+  })
+  it('ein neuerer Desktop-Stand erledigt die eigene ältere Änderung', () => {
+    queueRunLabel(1, 'strides', 4)
+    adoptRunLabels({ runLabels: { 1: { art: null, ts: '2099-01-01T00:00:00.000Z' } } })
+    expect(pendingRunLabels()).toEqual([])
+    expect(activeLabel(currentRunLabels(), 1)).toBeNull()
+  })
+})
+
+it('anders gekennzeichnete Läufe sind kein Testlauf', () => {
+  const labels = { 1: { art: 'locker' as const, ts: T0 }, 2: { art: 'test' as const, ts: T0 }, 3: { art: null, ts: T0 } }
+  expect([...notATestIds(labels)]).toEqual(['1'])
+  expect(withoutLabelledTests({ 1: 'a', 2: 'b', 3: 'c' }, labels)).toEqual({ 2: 'b', 3: 'c' })
+})

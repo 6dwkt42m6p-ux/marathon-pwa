@@ -117,6 +117,9 @@ export interface SyncData {
   planRecomputeRequested?: boolean      // T-024: set by PWA when inputs change
   injuryBreakMutations?:  import('./injury').InjuryBreakMutation[]  // T-132: PWA→Desktop queue
   noteMutations?:         import('./notesSync').NoteMutation[]       // T-156: PWA→Desktop queue
+  // T-348: Korrekturen je Aktivität; Stand (Desktop) und PWA→Desktop-Warteschlange.
+  runLabels?:             import('./strava/labels').RunLabels
+  runLabelMutations?:     import('./strava/labels').RunLabelMutation[]
   lastModified?:          string
   lastDevice?:            'pwa' | 'streamlit'
   // T-184: Desktop-resolved per-activity weather (id-as-string → °C), same rolling 52-week
