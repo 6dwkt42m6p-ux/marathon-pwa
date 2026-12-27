@@ -130,3 +130,40 @@ describe('Heute', () => {
     expect(c.textContent).toContain('Noch kein Trainingsplan')
   })
 })
+
+describe('Reisewoche mit optionalen Läufen (T-354)', () => {
+  const opt = (tag: string) => ({ ...s(tag, 5), optional: true })
+  const lauf = { id: 1, name: 'Testlauf', type: 'Run', sport_type: 'Run', start_date: '2026-12-21T08:00:00Z', start_date_local: '2026-12-21T08:00:00Z',
+    distance: 10000, moving_time: 3000, elapsed_time: 3000, total_elevation_gain: 0, average_speed: 3.33 }
+  const reise = (sessions: object[]) => {
+    localStorage.setItem('strava_activities', JSON.stringify([lauf]))
+    sync.plan = { ...PLAN, weeks: [{ week_nr: 3, week_start: '2026-12-21', phase: 'Urlaub 🏝️', planned_km: 25, sessions }] }
+  }
+
+  it('Plan: benannt, gekennzeichnet, Soll ohne optionale km', async () => {
+    reise([s('Mo', 10), opt('Di'), opt('Mi'), opt('So')])
+    await zeige(Plan, '#/plan/2026-W52.Di-0')
+    expect(c.textContent).toContain('Reise, Laufen optional')
+    expect(c.textContent).toContain('von 10 km, dazu bis 15 km optional')
+    expect(document.querySelector('[data-tag="Di"] .mc-marker')!.textContent).toBe('optional')
+    expect(document.body.textContent).toContain('Optional, nicht gelaufen')
+    expect(document.body.textContent).not.toMatch(/ausgefallen/i)
+    await act(async () => root.render(<Rahmen key="u" Bereich={Plan} start="#/plan/uebersicht" />))
+    expect([...c.querySelectorAll('.mc-phase h2')].map(h => h.textContent)).toEqual(['Reise, Laufen optional'])
+  })
+
+  it('Heute: nichts fehlt, freier Tag heißt Reise', async () => {
+    reise([s('Mo', 10), opt('Di'), opt('So')])
+    await zeige(Heute, '#/heute')
+    expect(c.textContent).not.toMatch(/ausgefallen|fehlt|Urlaub/i)
+    expect(c.textContent).toContain('Laufen ist auf dieser Reise optional')
+    expect(c.textContent).toMatch(/Als Nächstes Sonntag: .*optional/)
+  })
+
+  it('Heute: optionale Einheit trägt das Kennzeichen, Soll 0 bleibt ohne Quote', async () => {
+    reise([opt('Sa')])
+    await zeige(Heute, '#/heute')
+    expect(c.querySelector('.mc-heutekarte .mc-marker')!.textContent).toBe('optional')
+    expect(c.textContent).not.toContain('von 0 km')
+  })
+})

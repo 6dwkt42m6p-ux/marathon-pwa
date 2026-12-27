@@ -62,6 +62,42 @@ describe('wochenTage', () => {
   })
 })
 
+describe('optionale Einheiten (T-354)', () => {
+  const opt = (tag: string, km: number | null = 5) => s(tag, { km, optional: true } as Partial<SyncedPlanSession>)
+  const reise = (sessions: SyncedPlanSession[], acts: ActivitySummary[]) => {
+    const w = wochenListe(plan([['2026-12-21', 'Urlaub 🏝️', sessions]]), acts, HEUTE).at(-1)!
+    return { w, tage: wochenTage(w, acts, HEUTE) }
+  }
+
+  it('nicht gelaufen: optional statt ausgefallen; gelaufen: erledigt', () => {
+    const { tage } = reise([s('Mo'), opt('Di'), opt('Mi'), opt('Sa'), opt('So')], [act(1, '2026-12-14'), act(2, '2026-12-23', 'run', 5)])
+    expect(tage.flatMap(t => t.eintraege.map(e => e.status))).toEqual(['ausgefallen', 'optional', 'erledigt', 'heute', 'geplant'])
+  })
+
+  it('zählen nicht zum Wochen-Soll, gelaufene km zählen', () => {
+    const { w } = reise([s('Mo', { km: 30 }), opt('Di'), opt('Mi')], [act(1, '2026-12-21', 'run', 30), act(2, '2026-12-22', 'run', 5)])
+    expect([w.geplant, w.optional, w.gelaufen]).toEqual([30, 10, 35])
+    expect(reise([opt('Di'), opt('Mi', null)], []).w).toMatchObject({ geplant: 0, optional: 40 })
+    expect(reise([s('Mo')], []).w).toMatchObject({ geplant: 40, optional: 0 })
+  })
+
+  it('Reisewoche heißt nicht Urlaub, andere Urlaubswochen schon', () => {
+    const name = (x: SyncedPlanSession[]) => phasenGruppen([reise(x, []).w])[0].name
+    expect(name([s('Mo'), opt('Di')])).toBe('Reise, Laufen optional')
+    expect(name([s('Mo')])).toBe('Urlaub 🏝️')
+  })
+
+  it('Verschieben kündigt für eine optionale Einheit kein „ausgefallen“ an', () => {
+    const hinweis = (x: SyncedPlanSession) => {
+      const { w, tage } = reise([s('Di'), x], [act(1, '2026-12-14')])
+      const r = verschiebeRegel(w, tage, tage[1].eintraege[0], HEUTE)
+      return r && r.sperre === null ? r.hinweis : 'gesperrt'
+    }
+    expect(hinweis(s('So'))).toContain('ausgefallen')
+    expect(hinweis(opt('So'))).toBeNull()
+  })
+})
+
 describe('wochenTage am Renntag', () => {
   const einlaufen = s('So', { typ: 'Pre-Race', km: 2 })
   const rennen = s('So', { typ: 'Wettkampf', km: null, dauer: 'Zielzeit' })

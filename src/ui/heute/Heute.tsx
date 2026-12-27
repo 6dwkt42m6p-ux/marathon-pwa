@@ -17,7 +17,7 @@ import type { BereichProps } from '../shell/types'
 import { usePlanNeuberechnung } from '../../hooks/useWochenTausch'
 import { wochenTage, verschiebeRegel, tsbStufe, WOCHENTAGE, type PlanTag } from '../../lib/planAnsicht'
 import { ablaufSegmente, einheitMass, einheitTitel, zahl } from '../../lib/einheitText'
-import { letzterPlanCheck, syncedSessionForTag, weekHasSessionError } from '../../lib/plan'
+import { istOptional, letzterPlanCheck, optionalText, syncedSessionForTag, weekHasSessionError } from '../../lib/plan'
 import { computeAtlCtl, thisWeekKm, localISODate, DAY_TAGS } from '../../lib/strava'
 import { activeInjuryBreak, effectiveWindow, loadPendingMutation, isPendingMutationApplied } from '../../lib/injury'
 import Heutekarte from './Heutekarte'
@@ -50,6 +50,7 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
       ? activeInjuryBreak([{ ...offen, id: 'ausstehend', end: null, created_at: offen.ts }], jetzt) : null
   )
   const urlaub = !!woche?.plan && /Urlaub/.test(woche.plan.phase)
+  const reise = urlaub && woche!.plan!.sessions.some(istOptional)
   const fehler = !!woche?.plan && weekHasSessionError(woche.plan)
 
   const oeffne = (montag: string, key?: string) =>
@@ -108,10 +109,10 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
               onVerschieben={ziel => tausch.verschiebe(e.session!.original_tag!, ziel)} />
           ))
         ) : !fehler && (
-          <Karte titel={urlaub ? 'Urlaub' : pause ? 'Heute kein Training' : 'Ruhetag'}>
-            <p>{urlaub ? 'Heute ist nichts geplant.' : 'Heute steht keine Einheit im Plan.'}</p>
+          <Karte titel={reise ? 'Reise' : urlaub ? 'Urlaub' : pause ? 'Heute kein Training' : 'Ruhetag'}>
+            <p>{reise ? 'Heute ist nichts geplant. Laufen ist auf dieser Reise optional.' : urlaub ? 'Heute ist nichts geplant.' : 'Heute steht keine Einheit im Plan.'}</p>
             {naechste && naechsteEinheit && (
-              <p className="mc-m">Als Nächstes {langerTag(naechste.datum)}: {einheitTitel(naechsteEinheit)}, {einheitMass(naechsteEinheit)}</p>
+              <p className="mc-m">Als Nächstes {langerTag(naechste.datum)}: {einheitTitel(naechsteEinheit)}, {einheitMass(naechsteEinheit)}{istOptional(naechsteEinheit) && ', optional'}</p>
             )}
           </Karte>
         )}
@@ -137,7 +138,7 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
           <section className="mc-karte">
             <button type="button" className="mc-zeilenkopf" onClick={() => oeffne(woche.montag)}>
               <h2>Diese Woche</h2>
-              <span><span className="mc-n">{zahl(gelaufen)}</span> <span className="mc-m">{woche.geplant ? `von ${zahl(woche.geplant)} km` : 'km'}</span></span>
+              <span><span className="mc-n">{zahl(gelaufen)}</span> <span className="mc-m">{woche.geplant ? `von ${zahl(woche.geplant)} km` : 'km'}{optionalText(woche.optional)}</span></span>
             </button>
             <div className="mc-minitage">
               {tage.map((t, i) => {
@@ -155,6 +156,7 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
                 )
               })}
             </div>
+            {reise && <p className="mc-m">Reisewoche: Laufen ist unterwegs optional.</p>}
             {ausgefallen.length > 0 && (
               <p className="mc-m">Ausgefallen: {ausgefallen.map(e => `${langerTag(e.datum)} ${einheitTitel(e.session!)}`).join(', ')}.</p>
             )}

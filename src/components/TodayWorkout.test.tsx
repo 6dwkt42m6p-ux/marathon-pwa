@@ -447,3 +447,28 @@ describe('buildSettingsPushPayload (T-221)', () => {
     expect(payload.lastDevice).toBe('streamlit')
   })
 })
+
+describe('TodayWorkout — optionale Läufe (T-354)', () => {
+  const s = (tag: string, km: number, optional?: boolean) => ({
+    tag, original_tag: tag, typ: 'Easy', km, vorgabe: 'v', struktur: 's', dauer: '30 min', hinweis: 'h', ...(optional ? { optional } : {}),
+  }) as SyncedPlanSession
+  const zeige = async (sessions: SyncedPlanSession[]) => {
+    const p = buildPlan(sessions)
+    p.weeks[0].phase = 'Urlaub 🏝️'
+    ;(fetchSync as Mock).mockResolvedValue(syncResult(p))
+    await mount()
+  }
+
+  it('kennzeichnet sie und nimmt sie aus dem Wochen-Soll', async () => {
+    await zeige([s('Mo', 10), s('Di', 5, true)])
+    expect(container.textContent).toContain('Reise, Laufen optional')
+    expect(container.querySelector('.planned-km')!.textContent).toBe('10 km geplant diese Woche, dazu bis 30 km optional')
+    expect([...container.querySelectorAll('.session-row')].slice(0, 2).map(r => r.textContent!.includes('optional'))).toEqual([false, true])
+  })
+
+  it('ohne optionale Einheit unverändert', async () => {
+    await zeige([s('Mo', 10)])
+    expect(container.querySelector('.planned-km')!.textContent).toBe('40 km geplant diese Woche')
+    expect(container.textContent).not.toContain('optional')
+  })
+})

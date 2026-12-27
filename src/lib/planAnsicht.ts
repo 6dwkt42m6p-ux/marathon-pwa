@@ -2,7 +2,7 @@
 // Einstieg: wochenListe (alle Wochen, auch ohne Plan), wochenTage (Eintr채ge je Tag), verschiebeRegel, phasenGruppen.
 // Regeln: nur Zuordnung f체r die Anzeige und Sperren beim Verschieben, keine Trainingsrechnung; Wochen ohne Plan bleiben leer (plan = null).
 
-import { isRolleSession, syncedSessionsForTag } from './plan'
+import { isRolleSession, istOptional, optionalKm, pflichtKm, syncedSessionsForTag, wochenPhase } from './plan'
 import { mondayOf, localISODate, type ActivitySummary } from './strava'
 import type { SyncedPlan, SyncedPlanSession, SyncedPlanWeek } from './githubSync'
 
@@ -12,12 +12,13 @@ const MAX_ZURUECK = 104
 export interface Woche {
   montag: string
   plan: SyncedPlanWeek | null
-  geplant: number | null
+  geplant: number | null   // Wochen-Soll ohne optionale Einheiten (T-354)
+  optional: number         // optionale km zus채tzlich zum Soll
   gelaufen: number | null  // Lauf-km; null = Zukunft oder keine Aktivit채tsdaten so weit zur체ck
   zeit: 'vergangen' | 'laufend' | 'kommend'
 }
 
-export type Status = 'erledigt' | 'zusaetzlich' | 'ausgefallen' | 'offen' | 'heute' | 'geplant'
+export type Status = 'erledigt' | 'zusaetzlich' | 'ausgefallen' | 'optional' | 'offen' | 'heute' | 'geplant'
 
 export interface Eintrag {
   key: string  // `<Tag>-<Nr. am Tag>`, Teil der Adresse
@@ -62,7 +63,8 @@ export function wochenListe(plan: SyncedPlan | null, acts: ActivitySummary[], je
     liste.push({
       montag: m,
       plan: w,
-      geplant: w ? w.planned_km : null,
+      geplant: w ? pflichtKm(w) : null,
+      optional: w ? optionalKm(w) : 0,
       gelaufen: m <= heute && abMontag && m >= abMontag ? Math.round((km.get(m) ?? 0) * 10) / 10 : null,
       zeit: m < heute ? 'vergangen' : m === heute ? 'laufend' : 'kommend',
     })
@@ -103,7 +105,7 @@ export function wochenTage(woche: Woche, acts: ActivitySummary[], jetzt = new Da
     }
     const eintraege: Omit<Eintrag, 'key'>[] = sessions.map(session => {
       const akt = zugeordnet.get(session) ?? null
-      const status: Status = akt ? 'erledigt' : iso === heute ? 'heute' : iso > heute ? 'geplant' : ab && iso >= ab ? 'ausgefallen' : 'offen'
+      const status: Status = akt ? 'erledigt' : iso === heute ? 'heute' : iso > heute ? 'geplant' : !ab || iso < ab ? 'offen' : istOptional(session) ? 'optional' : 'ausgefallen'
       return { tag, datum, session, akt, status }
     })
     for (const akt of frei) eintraege.push({ tag, datum, session: null, akt, status: 'zusaetzlich' })
@@ -148,7 +150,9 @@ export function verschiebeRegel(woche: Woche, tage: PlanTag[], e: Eintrag, jetzt
       : dort.some(x => istFest(x.session!)) ? 'Renntag' : null
     if (grund) ziele[t.tag] = grund
   }
-  const hinweis = localISODate(quelle.datum) < heute
+  const verdraengt = tage.filter(t => t !== quelle && !ziele[t.tag]).flatMap(geplantAm)
+  const nurOptional = verdraengt.length > 0 && verdraengt.every(x => istOptional(x.session!))
+  const hinweis = localISODate(quelle.datum) < heute && !nurOptional
     ? `Liegt am Zieltag schon eine Einheit, r체ckt sie auf ${quelle.datum.toLocaleDateString('de-DE', { weekday: 'long' })} und gilt als ausgefallen.`
     : null
   return { sperre: null, ziele, hinweis }
@@ -160,7 +164,7 @@ export const phaseText = (phase: string) => phase.replace(/\s*\(([^)]*)\)/g, ' �
 export function phasenGruppen(wochen: Woche[]): { name: string; wochen: Woche[] }[] {
   const gruppen: { name: string; wochen: Woche[] }[] = []
   for (const w of wochen) {
-    const name = w.plan ? phaseName(w.plan.phase) : 'Ohne gespeicherten Plan'
+    const name = w.plan ? phaseName(wochenPhase(w.plan)) : 'Ohne gespeicherten Plan'
     const letzte = gruppen[gruppen.length - 1]
     if (letzte?.name === name) letzte.wochen.push(w)
     else gruppen.push({ name, wochen: [w] })

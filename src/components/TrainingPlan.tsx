@@ -2,7 +2,7 @@
 // Einstieg: default export TrainingPlan; SyncedPlanTable/SyncedPlanRow (verbatim, T-024).
 
 import { useState, useMemo } from 'react'
-import { weekHasSessionError, isPlanStale, sessionKey } from '../lib/plan'
+import { istOptional, optionalKm, pflichtKm, wochenPhase, weekHasSessionError, isPlanStale, sessionKey } from '../lib/plan'
 import RolleBadge from './RolleBadge'
 import { getCachedActivities, parseRuns, computeWeeklyStats, mondayOf, localISODate } from '../lib/strava'
 import type { SyncedPlan, SyncedPlanWeek } from '../lib/githubSync'
@@ -139,8 +139,10 @@ function SyncedPlanRow({ week, actualKm }: SyncedPlanRowProps) {
   const [expanded, setExpanded] = useState(false)
   const color     = phaseColor(week.phase)
   const dateStr   = new Date(week.week_start).toLocaleDateString('de-DE', { day: '2-digit', month: 'short' })
-  const kmDiffPct = actualKm !== undefined && week.planned_km > 0
-    ? Math.abs(actualKm - week.planned_km) / week.planned_km
+  const soll      = pflichtKm(week)
+  const zusatzKm  = optionalKm(week)
+  const kmDiffPct = actualKm !== undefined && soll > 0
+    ? Math.abs(actualKm - soll) / soll
     : 0
   // Use date-based current-week detection — is_current flag is stale after generation day
   const todayMonday = localISODate(mondayOf(new Date()))
@@ -148,7 +150,7 @@ function SyncedPlanRow({ week, actualKm }: SyncedPlanRowProps) {
   // String comparison is DST-safe: week_start is YYYY-MM-DD (local), todayMonday is local too.
   const isPast    = !isCurrent && week.week_start < todayMonday
   const plannedColor = actualKm !== undefined && isPast && kmDiffPct > 0.2
-    ? (actualKm < week.planned_km ? '#FF9800' : '#4CAF50')
+    ? (actualKm < soll ? '#FF9800' : '#4CAF50')
     : color
 
   // Session summary line (verbatim typ values joined)
@@ -170,13 +172,14 @@ function SyncedPlanRow({ week, actualKm }: SyncedPlanRowProps) {
         </div>
         <div className="plan-row-center">
           <div className="plan-phase-badge" style={{ borderLeftColor: color }}>
-            {week.phase}
+            {wochenPhase(week)}
           </div>
           <div className="plan-workouts">{sessionSummary}</div>
         </div>
         <div className="plan-row-right">
-          <span className="plan-km" style={{ color: plannedColor }}>{week.planned_km}</span>
+          <span className="plan-km" style={{ color: plannedColor }}>{soll}</span>
           <span className="plan-km-unit">km</span>
+          {zusatzKm > 0 && <span style={{ fontSize: '10px', color: 'var(--text-2)' }}>+ {zusatzKm} optional</span>}
           {actualKm !== undefined && (
             <span style={{ fontSize: '10px', color: 'var(--text-2)' }}>
               {actualKm}
@@ -217,7 +220,7 @@ function SyncedPlanRow({ week, actualKm }: SyncedPlanRowProps) {
                 <span style={{ fontWeight: 700, color }}>{s.tag}</span>
                 <span style={{ color: 'var(--text-2)' }}>{s.typ}</span>
                 {s.rolle && <RolleBadge session={s} />}
-                <span style={{ color: 'var(--text-2)' }}>{s.km !== null ? `${s.km} km` : '—'} · {s.dauer}</span>
+                <span style={{ color: 'var(--text-2)' }}>{s.km !== null ? `${s.km} km` : '—'} · {s.dauer}{istOptional(s) && ' · optional'}</span>
               </div>
               <div style={{ fontWeight: 600, marginBottom: '2px' }}>{s.vorgabe}</div>
               <div style={{ color: 'var(--text-2)', lineHeight: 1.5, marginBottom: '2px' }}>{s.struktur}</div>

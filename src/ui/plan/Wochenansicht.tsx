@@ -3,6 +3,7 @@
 import Ablauf from '../bausteine/Ablauf'
 import Icon from '../bausteine/Icon'
 import { ablaufSegmente } from '../../lib/einheitText'
+import { istOptional } from '../../lib/plan'
 import { zeilenTexte } from './texte'
 import type { Eintrag, PlanTag } from '../../lib/planAnsicht'
 
@@ -30,6 +31,7 @@ export default function Wochenansicht({ tage, mitPlan, vergangen, breit, offen, 
         <span className="mc-eintrag-text">
           <span className="mc-eintrag-titel">{x.titel}</span>
           {!breit && <span className="mc-m mc-kurz">{x.unter}</span>}
+          {e.session && istOptional(e.session) && <span className="mc-marker">optional</span>}
           {verschoben && <span className="mc-marker">verschoben</span>}
         </span>
         <Ablauf segmente={segmente} klein />

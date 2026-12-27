@@ -33,7 +33,7 @@ import {
   type InjuryRiskResult,
 } from '../../lib/analytics'
 import { durabilityTrend, loadAllDurability, type DurabilityTrend } from '../../lib/durability'
-import { weeklyPlanStatus } from '../../lib/plan'
+import { pflichtKm, wochenPhase, weeklyPlanStatus } from '../../lib/plan'
 import type { AppSettings } from '../../lib/storage'
 import { useSyncData } from '../../hooks/useSyncData'
 import { useRunLabels } from '../../lib/runLabels'
@@ -205,8 +205,8 @@ export function useAnalysisData({ settings, effectiveVdot, syncedFtp, syncedThre
   const syncedCurrentW = syncedPlan?.weeks.find(w => w.week_start === syncedCurrentMonday)
     ?? syncedPlan?.weeks.find(w => w.is_current)
     ?? null
-  const plannedKmFromSync  = syncedCurrentW?.planned_km ?? null
-  const currentPhase       = syncedCurrentW?.phase ?? ''
+  const plannedKmFromSync  = syncedCurrentW ? pflichtKm(syncedCurrentW) : null
+  const currentPhase       = syncedCurrentW ? wochenPhase(syncedCurrentW) : ''
   const currentWeekNr      = syncedCurrentW?.week_nr ?? 0
   const totalWeeks         = syncedPlan?.weeks.length ?? null
 
@@ -226,7 +226,7 @@ export function useAnalysisData({ settings, effectiveVdot, syncedFtp, syncedThre
   const planWeekMap = useMemo(() => {
     const map = new Map<string, number>()
     if (syncedPlan) {
-      for (const week of syncedPlan.weeks) map.set(week.week_start, week.planned_km)
+      for (const week of syncedPlan.weeks) map.set(week.week_start, pflichtKm(week))
     }
     return map
   }, [syncedPlan])
