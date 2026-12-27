@@ -448,8 +448,8 @@ describe('T-297 AC2: eine Token-Policy — ohne Token kein Netz, kein Marker/Ove
 
   it('Komponenten prüfen den Token nicht mehr selbst vor Push-Aktionen', () => {
     expect(src('components/TodayWorkout.tsx')).not.toMatch(/\bhasToken\b/)
-    const settings = src('components/Settings.tsx')
-    const save = settings.slice(settings.indexOf('async function handleSave'))
+    const settings = src('components/useGeraeteSync.ts')
+    const save = settings.slice(settings.indexOf('async function handleStartInjuryBreak'))
     expect(save.slice(0, save.indexOf('\n  }\n'))).not.toMatch(/hasToken\(\)/)
     // Overlay nur bei tatsächlich gesendeter Mutation
     expect(count(settings, /if \(await pushInjuryMutation\(mutation\)\)/g)).toBe(2)
@@ -524,7 +524,7 @@ describe('T-297 AC3/AC5 (D-070): kombinierter Flush Notizen + Wochen-Tausche', (
   })
 
   it('App-Start UND Settings-Sync nutzen flushPendingSync (je genau ein Aufruf, keine Einzel-Flushes)', () => {
-    for (const f of ['App.tsx', 'components/Settings.tsx']) {
+    for (const f of ['App.tsx', 'components/useGeraeteSync.ts']) {
       const code = src(f)
       expect(count(code, /\bflushPendingSync\(/g)).toBe(1)
       expect(code).not.toMatch(/flushPendingNoteMutations|flushPendingWeekOverrides/)

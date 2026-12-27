@@ -21,6 +21,7 @@ import { zahl } from '../../lib/einheitText'
 import Saison from './Saison'
 import Wochenansicht from './Wochenansicht'
 import { zeilenTexte } from './texte'
+import Rollenwoche from './Rollenwoche'
 import Uebersicht from './Uebersicht'
 import Einheit from '../einheiten/Einheit'
 
@@ -111,7 +112,7 @@ export default function Plan(props: BereichProps) {
                 {woche.plan && woche.zeit === 'vergangen' && (
                   <div className="mc-m">Vorgaben nach heutigem Rechenstand, sie können vom damals gezeigten Plan abweichen.</div>
                 )}
-                {woche.plan?.roll_off && <div className="mc-m">Ohne Rollentrainer geplant, die Radeinheiten entfallen.</div>}
+                {woche.plan && <Rollenwoche montag={woche.montag} plan={woche.plan} vergangen={woche.zeit === 'vergangen'} />}
                 <TestHinweise wochen={wochen} montag={woche.montag} />
                 <TauschStatus tausch={tausch} tage={tage} />
               </section>

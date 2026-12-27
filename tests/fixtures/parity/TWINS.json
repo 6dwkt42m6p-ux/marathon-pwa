@@ -74,6 +74,7 @@
     {"python": "coach_load.classify_hike", "ts": "src/lib/strava/load.ts#classifyHike", "guard": "golden", "note": "T-292 Spaziergang-Filter fuer ATL/CTL; indirekt ueber twin_goldens atl_ctl (walk_recovery)"},
     {"python": "builtins.round", "ts": "src/lib/pyRound.ts#pyRound", "guard": "golden", "note": "Python-round (half-to-even) fuer Anzeige-/Golden-Paritaet; npRound = pandas/numpy .round (T-292)"},
     {"python": "coach_export.select_session_for_activity_type", "ts": "src/lib/plan.ts#syncedSessionForTag", "guard": "golden", "note": "T-330: Typ-Auswahl bei Doppeltag (run -> Lauf, ride -> Rolle, sonst Lauf); twin_goldens.planned_day_type <-> planDoubleDay.test.ts (T-328, handgespiegelt; Konsument in twins.test.ts offen)"},
-    {"python": "coach_export.pretest_conflicts", "ts": "src/lib/planAnsicht.ts#testVortagHinweise", "guard": "golden", "note": "T-355 Hinweise zu den zwei Tagen vor dem Testlauf; twin_goldens.pretest_conflicts"}
+    {"python": "coach_export.pretest_conflicts", "ts": "src/lib/planAnsicht.ts#testVortagHinweise", "guard": "golden", "note": "T-355 Hinweise zu den zwei Tagen vor dem Testlauf; twin_goldens.pretest_conflicts"},
+    {"python": "coach_export.build_export_df", "ts": "src/lib/trainingExport.ts#trainingCsv", "guard": "none", "note": "T-351 CSV der letzten 52 Wochen"}
   ]
 }

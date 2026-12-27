@@ -5,6 +5,7 @@ import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import Plan from './Plan'
 import Heute from '../heute/Heute'
+import { adoptSettings, pendingSettings } from '../../lib/appSettings'
 import { parseHash, type Route } from '../shell/route'
 import type { BereichProps } from '../shell/types'
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
@@ -53,6 +54,36 @@ beforeEach(() => {
   c = document.createElement('div'); document.body.appendChild(c); root = createRoot(c)
 })
 afterEach(async () => { await act(async () => root.unmount()); c.remove(); vi.useRealTimers() })
+
+describe('Rollentrainer je Woche (T-351)', () => {
+  const rolle = { ...s('Fr', 0), typ: 'Rolle', rolle: { dauer_min: 45 } }
+  const mitRolle = (roll_off: string[], off = false) => {
+    sync.plan = { ...PLAN, weeks: PLAN.weeks.map(w => ({ ...w, roll_off: off && w.week === 4, sessions: off && w.week === 4 ? w.sessions : [...w.sessions, rolle] })) }
+    adoptSettings({ profile: { values: { roll_off }, limits: {}, results: [] } })
+  }
+
+  it('schaltet eine kommende Woche ohne Rollentrainer und wieder zurück', async () => {
+    mitRolle([])
+    await zeige(Plan, '#/plan/2026-W53')
+    await klick(knopf('Diese Woche ohne Rollentrainer'))
+    expect(pendingSettings().map(m => m.changes)).toEqual([{ roll_off: { '2026-12-28': true } }])
+    expect(c.textContent).toContain('Noch nicht gesendet')
+    await klick(knopf('Rollentrainer wieder einplanen'))
+    expect(pendingSettings().at(-1)!.changes).toEqual({ roll_off: { '2026-12-28': false } })
+    await klick(knopf('Vorige Woche'))
+    expect(c.textContent).not.toContain('Noch nicht gesendet')
+  })
+
+  it('kennt den Stand vom Mac und bietet vergangene Wochen nicht an', async () => {
+    mitRolle(['2026-12-28'], true)
+    await zeige(Plan, '#/plan/2026-W53')
+    expect(c.textContent).toContain('Ohne Rollentrainer geplant')
+    expect(knopf('Rollentrainer wieder einplanen')).toBeTruthy()
+    await zeige(Plan, '#/plan/2026-W50')
+    while (!knopf('Vorige Woche').disabled) await klick(knopf('Vorige Woche'))
+    expect(knopf('Diese Woche ohne Rollentrainer')).toBeUndefined()
+  })
+})
 
 describe('Plan', () => {
   it('öffnet jede vergangene Woche mit sieben Tagen', async () => {
