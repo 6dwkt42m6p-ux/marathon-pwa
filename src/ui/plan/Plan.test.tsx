@@ -97,6 +97,16 @@ describe('Sperren', () => {
     expect(c.textContent).not.toContain('zu lang')
   })
 
+  it('nennt eine Woche ohne Rollentrainer (T-356)', async () => {
+    const text = 'Ohne Rollentrainer geplant'
+    sync.plan = { ...PLAN, weeks: [woche('2026-12-21', 1), { ...woche('2026-12-28', 2), roll_off: true }] }
+    await zeige(Plan, '#/plan/2026-W53')
+    expect(c.textContent).toContain(text)
+    sync.plan = PLAN
+    await zeige(Plan, '#/plan/2026-W53')
+    expect(c.textContent).not.toContain(text)
+  })
+
   it('vergangene Woche mit Tausch ist nur zum Lesen', async () => {
     sync.data = { weekOverrides: { '2026-12-14': { Di: 'Do' } } }
     await zeige(Plan, '#/plan/2026-W51.Sa-0')

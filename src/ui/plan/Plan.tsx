@@ -111,6 +111,7 @@ export default function Plan(props: BereichProps) {
                 {woche.plan && woche.zeit === 'vergangen' && (
                   <div className="mc-m">Vorgaben nach heutigem Rechenstand, sie können vom damals gezeigten Plan abweichen.</div>
                 )}
+                {woche.plan?.roll_off && <div className="mc-m">Ohne Rollentrainer geplant, die Radeinheiten entfallen.</div>}
                 <TestHinweise wochen={wochen} montag={woche.montag} />
                 <TauschStatus tausch={tausch} tage={tage} />
               </section>
