@@ -149,7 +149,7 @@ export function verschiebeRegel(woche: Woche, tage: PlanTag[], e: Eintrag, jetzt
     if (grund) ziele[t.tag] = grund
   }
   const hinweis = localISODate(quelle.datum) < heute
-    ? `Liegt am Zieltag schon eine Einheit, rückt sie auf ${quelle.datum.toLocaleDateString('de-AT', { weekday: 'long' })} und gilt als ausgefallen.`
+    ? `Liegt am Zieltag schon eine Einheit, rückt sie auf ${quelle.datum.toLocaleDateString('de-DE', { weekday: 'long' })} und gilt als ausgefallen.`
     : null
   return { sperre: null, ziele, hinweis }
 }

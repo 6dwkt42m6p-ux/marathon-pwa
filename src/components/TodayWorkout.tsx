@@ -507,7 +507,7 @@ function RaceCountdownCard({ name, badge, date }: { name: string; badge: string;
   const diffDays = daysUntil(date)
   const isPast   = diffDays < 0
   const isToday  = diffDays === 0
-  const dateStr  = date.toLocaleDateString('de-AT', { day: '2-digit', month: 'short', year: 'numeric' })
+  const dateStr  = date.toLocaleDateString('de-DE', { day: '2-digit', month: 'short', year: 'numeric' })
 
   const accentColor = isToday
     ? 'var(--red)'

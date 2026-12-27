@@ -1,0 +1,78 @@
+/* Bereich Form und Diagramm-Bausteine (T-349), nach Mockup. */
+.mc-titelzeile { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.mc-chip { background: var(--mc-soft); border-radius: 20px; padding: 4px 12px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.mc-paar, .mc-drei { display: grid; gap: 12px; align-items: start; }
+.mc-paar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mc-drei { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mc-paar > .mc-kennzahl > .mc-n { font-size: 40px; }
+.mc-paar > .mc-gross > .mc-n { font-size: 38px; }
+.mc-zwischen { display: flex; justify-content: space-between; gap: 12px; }
+.mc-zwischen > span:last-child { text-align: right; }
+
+.mc-zeilen { margin: 0; }
+.mc-zeilen > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; border-top: 1px solid var(--mc-line); font-size: 15px; }
+.mc-zeilen dt { min-width: 0; overflow-wrap: anywhere; }
+.mc-zeilen dd { margin: 0; color: var(--mc-mut); font-size: 14px; text-align: right; }
+
+.mc-tempi, .mc-zonen, .mc-legendeliste { list-style: none; margin: 0; padding: 0; }
+.mc-tempi li, .mc-zonen li { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--mc-line); padding: 8px 0; min-height: 30px; }
+.mc-tempi i { width: 12px; height: 28px; border-radius: 3px; flex: none; }
+.mc-tempi li > span:nth-child(2), .mc-zonen li > span:nth-child(3) { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.mc-tempi b { font-weight: 600; }
+.mc-tempi .mc-n { font-size: 22px; white-space: nowrap; }
+.mc-zonen li > b { width: 12px; font-size: 19px; }
+.mc-zonen i, .mc-legendeliste i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.mc-zonen .mc-n { font-size: 19px; white-space: nowrap; }
+.mc-legendeliste li { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.mc-legendeliste li > span:nth-child(2) { flex: 1; }
+.mc-legendeliste .mc-n { font-size: 19px; width: 56px; text-align: right; }
+
+.mc-anteil { display: flex; gap: 3px; height: 14px; flex: none; }
+.mc-anteil > span { flex-basis: 0; min-width: 3px; border-radius: 4px; }
+.mc-zrest { background: var(--mc-z1); }
+
+.mc-diagramm { display: flex; flex-direction: column; gap: 4px; }
+.mc-flaeche { cursor: pointer; touch-action: pan-y; padding-top: 18px; border-radius: 4px; }
+.mc-plot { position: relative; height: 110px; }
+.mc-raster { position: absolute; left: 0; right: 0; border-top: 1px solid var(--mc-line); }
+.mc-raster span { position: absolute; left: 0; bottom: 0; font-size: 12px; line-height: 1.3; color: var(--mc-mut); font-variant-numeric: tabular-nums; }
+.mc-zeichnung { position: absolute; top: 0; bottom: 0; left: 40px; right: 6px; }
+.mc-zeichnung svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.mc-zeichnung polyline { fill: none; stroke: var(--mc-z3); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.mc-zeichnung > i { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 5px; background: var(--mc-acc); }
+.mc-saeulen { display: flex; gap: 2px; right: 0; }
+.mc-saeulen > span { flex: 1 1 0; position: relative; min-width: 0; }
+.mc-saeulen :is(i, b) { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; border-radius: 2px; }
+.mc-saeulen i { background: var(--mc-z3); }
+.mc-saeulen b { border: 1px solid var(--mc-mut); }
+.mc-saeulen > .gewaehlt i { background: var(--mc-acc); }
+.mc-saeulen > .gewaehlt b { border-color: var(--mc-acc); }
+.mc-achse { display: flex; justify-content: space-between; padding-left: 40px; font-size: 12px; color: var(--mc-mut); }
+.mc-ablesen { font-size: 14px; font-variant-numeric: tabular-nums; }
+
+.mc-mehr-inhalt { display: flex; flex-direction: column; gap: 10px; }
+.mc-mehr > .mc-mehr-inhalt { padding-top: 4px; }
+
+.mc-prognose { position: relative; height: 28px; }
+.mc-prognose::before, .mc-prognose .bereich { content: ''; position: absolute; top: 10px; height: 8px; border-radius: 4px; }
+.mc-prognose::before { left: 0; right: 0; background: var(--mc-soft); }
+.mc-prognose .bereich { background: var(--mc-z2); }
+.mc-prognose .stand, .mc-prognose .ziel { position: absolute; width: 4px; margin-left: -2px; border-radius: 2px; }
+/* In beiden Darstellungen weiß, der Rand hält den Strich auf hellem Grund sichtbar. */
+.mc-prognose .stand { top: 5px; height: 18px; background: #fff; box-shadow: 0 0 0 1px var(--mc-ink); }
+.mc-prognose .ziel { top: 1px; height: 26px; background: var(--mc-acc); }
+
+.mc-langzeit { display: flex; flex-direction: column; gap: 12px; }
+.mc-langzeit > h2 { font-size: 22px; padding: 8px 4px 0; }
+.mc-langzeit > div { display: flex; flex-direction: column; gap: 12px; }
+.mc .mc-vergleich tbody th { text-align: left; }
+.mc-langzeit .mc-vergleich { font-size: 14px; }
+.mc-langzeit .mc-vergleich :is(td, th) { padding-left: 4px; }
+
+@media (min-width: 900px) {
+  .mc .mc-seite-form { max-width: 1240px; }
+  .mc-formraster { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .mc-formraster > div { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+  .mc-langzeit > div { display: block; columns: 320px 3; column-gap: 18px; }
+  .mc-langzeit > div > * { break-inside: avoid; margin-bottom: 18px; }
+}

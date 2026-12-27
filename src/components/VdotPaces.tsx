@@ -3,7 +3,8 @@
 //   LthrZonesTable, HrZonesTable.
 
 import { useState, useEffect } from 'react'
-import { buildPaceTable, feasibilityCheck, vdotFromRace, hrZones, lthrZones, racePredictor, type RacePredictorResult } from '../lib/vdot'
+import { buildPaceTable, feasibilityCheck, hrZones, lthrZones, type RacePredictorResult } from '../lib/vdot'
+import { rennLage } from '../lib/leistung'
 import { getCachedActivities, computeAtlCtl, ctlRising, type SyncedThreshold } from '../lib/strava'
 import { durabilityTrend, loadAllDurability } from '../lib/durability'
 import type { AppSettings } from '../lib/storage'
@@ -44,27 +45,17 @@ export default function VdotPaces({ settings, effectiveVdot, syncedFtp, syncedTh
   // hardcoded 1:29:59/2:59:59 constants — falls back to those constants for older sync.json
   // snapshots or while syncSettings hasn't loaded yet (both handled inside the resolver).
   const raceTargets = resolveRaceTargets(syncSettings)
-  const vdotHmSub130 = vdotFromRace(raceTargets.event1.distM, raceTargets.event1.sec)
-  const vdotMarSub300 = vdotFromRace(raceTargets.event2.distM, raceTargets.event2.sec)
-
-  const hmDate  = new Date(settings.raceDate1)
-  const marDate = new Date(settings.raceDate2)
-  const now     = new Date()
-  const hmWeeks  = Math.max(0, Math.floor((hmDate.getTime()  - now.getTime()) / (7 * 24 * 3600 * 1000)))
-  const marWeeks = Math.max(0, Math.floor((marDate.getTime() - now.getTime()) / (7 * 24 * 3600 * 1000)))
-
-  const hmFeas  = feasibilityCheck(vdot, vdotHmSub130,  hmWeeks)
-  const marFeas = feasibilityCheck(vdot, vdotMarSub300, marWeeks)
-
   // T-146: Race-Predictor inputs from cached activities + derived signals
   const _acts    = getCachedActivities()
   const _atl     = computeAtlCtl(_acts, syncedFtp ?? undefined, syncedThreshold ?? undefined)
   const _rising  = ctlRising(_acts, syncedFtp ?? undefined, syncedThreshold ?? undefined)
   const _fade    = durabilityTrend(loadAllDurability())?.fade?.recentAvg ?? null
-  const _lowData = _acts.length < 10
-
-  const hmPred  = racePredictor(vdot, raceTargets.event1.distM, { weeksToRace: hmWeeks,  tsb: _atl.tsb, ctlRising: _rising, paceFadeRecent: _fade, lowData: _lowData })
-  const marPred = racePredictor(vdot, raceTargets.event2.distM, { weeksToRace: marWeeks, tsb: _atl.tsb, ctlRising: _rising, paceFadeRecent: _fade, lowData: _lowData })
+  const lage = (datum: string, ziel: { distM: number; sec: number }) => rennLage({
+    vdot, datum, distM: ziel.distM, zielSec: ziel.sec, tsb: _atl.tsb, ctlRising: _rising, paceFade: _fade, lowData: _acts.length < 10,
+  })
+  // T-349: Wochen, Ziel-VDOT, Machbarkeit und Prognose teilt sich diese Ansicht mit ui/form.
+  const hm = lage(settings.raceDate1, raceTargets.event1)
+  const mar = lage(settings.raceDate2, raceTargets.event2)
 
   return (
     <div className="tab-content">
@@ -110,24 +101,24 @@ export default function VdotPaces({ settings, effectiveVdot, syncedFtp, syncedTh
           <>
             <FeasCard
               title={raceTargets.event1.title}
-              date={hmDate}
-              weeks={hmWeeks}
+              date={hm.tag}
+              weeks={hm.wochen}
               currentVdot={vdot}
-              targetVdot={vdotHmSub130}
-              feas={hmFeas}
+              targetVdot={hm.zielVdot}
+              feas={hm.machbar}
             />
-            <PredictorCard title={`Prognose ${raceTargets.event1.label}`} pred={hmPred} />
+            <PredictorCard title={`Prognose ${raceTargets.event1.label}`} pred={hm.pred} />
           </>
         )}
         <FeasCard
           title={raceTargets.event2.title}
-          date={marDate}
-          weeks={marWeeks}
+          date={mar.tag}
+          weeks={mar.wochen}
           currentVdot={vdot}
-          targetVdot={vdotMarSub300}
-          feas={marFeas}
+          targetVdot={mar.zielVdot}
+          feas={mar.machbar}
         />
-        <PredictorCard title={`Prognose ${raceTargets.event2.label}`} pred={marPred} />
+        <PredictorCard title={`Prognose ${raceTargets.event2.label}`} pred={mar.pred} />
       </div>
 
       {syncedThreshold?.lthr ? (
@@ -228,7 +219,7 @@ function PaceRow({ label, val, sub = false }: { label: string; val: string; sub?
 
 function FeasCard({ title, date, weeks, currentVdot, targetVdot, feas }:
   { title: string; date: Date; weeks: number; currentVdot: number; targetVdot: number; feas: ReturnType<typeof feasibilityCheck> }) {
-  const dateStr = date.toLocaleDateString('de-AT', { day: '2-digit', month: 'long', year: 'numeric' })
+  const dateStr = date.toLocaleDateString('de-DE', { day: '2-digit', month: 'long', year: 'numeric' })
   return (
     <div className="feas-card" style={{ borderLeftColor: feas.color }}>
       <div className="feas-header">

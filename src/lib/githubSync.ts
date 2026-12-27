@@ -105,6 +105,9 @@ export interface SyncedPlan {
   threshold?:    import('./strava').SyncedThreshold | null   // T-138: threshold for rTSS/hrTSS
   injury_breaks?: import('./injury').RawInjuryBreak[]        // T-132: read-only, Desktop SSoT
   notes?:        Record<string, import('./notesSync').SyncedNote>  // T-156: Desktop→PWA, read-only
+  // T-349: rechnet der Desktop ab T-345; ungeprüft, nur über parsePerformance/parseLoad (leistung.ts) lesen.
+  performance?:  unknown
+  load?:         unknown
 }
 
 export interface SyncData {
@@ -309,7 +312,7 @@ export async function pushSync(
   const payload: SyncData = { ...data, lastModified: new Date().toISOString(), lastDevice: 'pwa' }
   const content = btoa(unescape(encodeURIComponent(JSON.stringify(payload, null, 2))))
   const body: Record<string, unknown> = {
-    message: `sync: PWA update ${new Date().toLocaleString('de-AT')}`,
+    message: `sync: PWA update ${new Date().toLocaleString('de-DE')}`,
     content,
   }
   if (sha) body.sha = sha

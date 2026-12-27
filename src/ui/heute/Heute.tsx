@@ -6,6 +6,8 @@ import Karte from '../bausteine/Karte'
 import Knopf from '../bausteine/Knopf'
 import Icon from '../bausteine/Icon'
 import TauschStatus from '../bausteine/TauschStatus'
+import Pruefpunkte from '../bausteine/Pruefpunkte'
+import { pruefpunkte } from '../shell/pruefpunkte'
 import { datum, istWert, SPORT } from '../bausteine/format'
 import { usePlanDaten } from '../shell/usePlanDaten'
 import { useTausch } from '../shell/useTausch'
@@ -15,9 +17,8 @@ import type { BereichProps } from '../shell/types'
 import { usePlanNeuberechnung } from '../../hooks/useWochenTausch'
 import { wochenTage, verschiebeRegel, tsbStufe, WOCHENTAGE, type PlanTag } from '../../lib/planAnsicht'
 import { ablaufSegmente, einheitMass, einheitTitel, zahl } from '../../lib/einheitText'
-import { letzterPlanCheck, syncedSessionForTag, weekHasSessionError, daysUntil } from '../../lib/plan'
+import { letzterPlanCheck, syncedSessionForTag, weekHasSessionError } from '../../lib/plan'
 import { computeAtlCtl, thisWeekKm, localISODate, DAY_TAGS } from '../../lib/strava'
-import { resolvePreRaceEnabled } from '../../lib/storage'
 import { activeInjuryBreak, effectiveWindow, loadPendingMutation, isPendingMutationApplied } from '../../lib/injury'
 import Heutekarte from './Heutekarte'
 
@@ -65,32 +66,7 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
   const form = cached.length ? computeAtlCtl(cached, syncedFtp ?? undefined, syncedThreshold ?? undefined) : null
   const ausgefallen = tage.flatMap(t => t.eintraege).filter(e => e.status === 'ausgefallen')
 
-  // Prüfpunkte: Testläufe, höchste Woche, Rennen
-  const punkte: { text: string; wann: string; montag?: string }[] = []
-  for (const w of wochen.filter(x => x.plan && x.zeit !== 'vergangen')) {
-    for (const t of wochenTage(w, acts, jetzt, termine)) {
-      for (const e of t.eintraege) {
-        if (e.session && /Test/.test(e.session.typ) && !e.akt && localISODate(t.datum) >= heuteIso && punkte.length < 2) {
-          punkte.push({ text: einheitTitel(e.session), wann: datum(t.datum), montag: w.montag })
-        }
-      }
-    }
-  }
-  const spitze = wochen.filter(w => w.plan && w.zeit !== 'vergangen' && w.geplant).sort((a, b) => b.geplant! - a.geplant!)[0]
-  if (spitze) punkte.push({ text: `Höchste Woche, ${zahl(spitze.geplant!)} km`, wann: `ab ${datum(new Date(`${spitze.montag}T00:00:00`))}`, montag: spitze.montag })
-  const rennTermine = [
-    ...(resolvePreRaceEnabled(settings.preRaceEnabled, data?.settings ?? null) ? [{ typ: settings.raceType1, tag: settings.raceDate1 }] : []),
-    { typ: settings.raceType2, tag: settings.raceDate2 },
-  ]
-  for (const r of rennTermine) {
-    const tag = new Date(`${r.tag}T00:00:00`)
-    const tageBis = daysUntil(tag, jetzt)
-    if (Number.isNaN(tageBis)) continue
-    punkte.push({
-      text: r.typ === 'hm' ? 'Halbmarathon' : 'Marathon',
-      wann: `${datum(tag, { day: 'numeric', month: 'short', year: 'numeric' })} · ${tageBis < 0 ? 'absolviert' : inTagen(tageBis)}`,
-    })
-  }
+  const punkte = pruefpunkte(wochen, acts, termine, settings, data?.settings ?? null)
 
   return (
     <div className="mc-zwei">
@@ -193,16 +169,7 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
             <Icon name="rechts" />
           </button>
         )}
-        {punkte.length > 0 && (
-          <section className="mc-karte mc-punkte">
-            <h2>Nächste Prüfpunkte</h2>
-            {punkte.map((p, i) => p.montag ? (
-              <button key={i} type="button" onClick={() => oeffne(p.montag!)}><span>{p.text}</span><span className="mc-m">{p.wann}</span></button>
-            ) : (
-              <div key={i}><span>{p.text}</span><span className="mc-m">{p.wann}</span></div>
-            ))}
-          </section>
-        )}
+        <Pruefpunkte punkte={punkte} onWoche={oeffne} />
       </div>
     </div>
   )

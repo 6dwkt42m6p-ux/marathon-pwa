@@ -115,7 +115,7 @@ export default function Plan(props: BereichProps) {
               <Wochenansicht tage={tage} mitPlan={!!woche.plan} vergangen={woche.zeit === 'vergangen'} breit={breit}
                 offen={eintrag?.key} onOeffne={oeffne} />
               {plan && (
-                <div className="mc-m">Plan erstellt am {new Date(plan.generatedAt).toLocaleDateString('de-AT')} · Formwert (VDOT) {zahl(plan.vdot)}</div>
+                <div className="mc-m">Plan erstellt am {new Date(plan.generatedAt).toLocaleDateString('de-DE')} · Formwert (VDOT) {zahl(plan.vdot)}</div>
               )}
             </div>
             <div className="mc-platz" ref={setPlatz} />

@@ -44,7 +44,7 @@ interface Props {
   // T-124: stride data by activity id, for stride trend.
   strideDataById?: Record<string, { strideCount: number; strides: { peakPaceSec: number }[]; avgPeakPaceSec?: number }> | null
   // T-346, neue Ansicht: nur ein Teil (ohne Angabe alles), offene Einheit aus der Adresse, Detail in eigenem Rahmen.
-  teil?: 'einheiten' | 'form'
+  teil?: 'einheiten'
   offenId?: number | null
   onOffen?: (id: number) => void
   detailRahmen?: DetailRahmen
@@ -124,7 +124,7 @@ export default function Analysis({ settings, onGoToSettings, effectiveVdot, sync
       <AnalyticsStatusHint loading={d.analyticsLoading} partial={d.analyticsPartial} fetched={d.analyticsFetched} total={d.analyticsTotal} />
       <AdherenceSection adherence={d.adherence} />
       <StrideSection strideTrend={d.strideTrend} />
-      {!teil && liste}
+      {liste}
       <WeeklyKmSection last8Weeks={d.last8Weeks} planWeekMap={d.planWeekMap} maxChartKm={d.maxChartKm} />
       <LongtermSection weeklyStats={d.weeklyStats} last12Weeks={d.last12Weeks} planWeekMap={d.planWeekMap} maxChart12Km={d.maxChart12Km} />
       <DistributionSection sportWeekly={d.sportWeekly} />

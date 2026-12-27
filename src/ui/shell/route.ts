@@ -1,4 +1,4 @@
-// Inhalt: Hash-Adressen der neuen Ansicht (#/plan/2026-W52[.So-0], #/plan/uebersicht, #/einheiten/<id>, #/form/tempo, #/profil).
+// Inhalt: Hash-Adressen der neuen Ansicht (#/plan/2026-W52[.So-0], #/plan/uebersicht, #/einheiten/<id>, #/form/tempo|prognose, #/profil).
 // Einstieg: parseHash, buildHash, isoWoche.
 
 export type Bereich = 'heute' | 'plan' | 'einheiten' | 'form' | 'profil'
@@ -8,7 +8,7 @@ const DETAIL: Record<Bereich, RegExp | null> = {
   heute: null,
   plan: /^(uebersicht|\d{4}-W\d{2}(\.(Mo|Di|Mi|Do|Fr|Sa|So)-\d)?)$/,
   einheiten: /^\d+$/,
-  form: /^tempo$/,
+  form: /^(tempo|prognose)$/,
   profil: null,
 }
 

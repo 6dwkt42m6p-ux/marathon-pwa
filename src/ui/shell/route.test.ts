@@ -10,6 +10,7 @@ describe('Hash-Adressen', () => {
     ['#/plan/uebersicht', { bereich: 'plan', detail: 'uebersicht' }],
     ['#/einheiten/4711', { bereich: 'einheiten', detail: '4711' }],
     ['#/form/tempo', { bereich: 'form', detail: 'tempo' }],
+    ['#/form/prognose', { bereich: 'form', detail: 'prognose' }],
     ['#/profil', { bereich: 'profil' }],
   ])('%s', (hash, route) => expect(parseHash(hash)).toEqual(route))
 

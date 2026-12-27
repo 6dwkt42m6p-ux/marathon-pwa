@@ -28,11 +28,11 @@ export const inTagen = (tage: number) => tage === 0 ? 'heute' : tage === 1 ? 'mo
 export function unterzeile(bereich: Bereich, s: AppSettings, jetzt = new Date()): string {
   const rennen = naechstesRennen(s, jetzt)
   if (bereich === 'heute') {
-    const heute = jetzt.toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'short' })
+    const heute = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })
     return rennen ? `${heute} · ${rennen.name} ${inTagen(rennen.tage)}` : heute
   }
   if (bereich === 'plan') {
-    return rennen ? `${rennen.name}, ${rennen.datum.toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Trainingsplan'
+    return rennen ? `${rennen.name}, ${rennen.datum.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Trainingsplan'
   }
-  return { einheiten: 'Deine letzten 14 Aktivitäten', form: 'Leistung, Belastung und Tempi', profil: 'Rennen, Training, Verbindungen' }[bereich]
+  return { einheiten: 'Deine letzten 14 Aktivitäten', form: 'Stand heute', profil: 'Rennen, Training, Verbindungen' }[bereich]
 }

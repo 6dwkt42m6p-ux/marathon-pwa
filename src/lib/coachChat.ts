@@ -63,7 +63,7 @@ export function buildSystemPrompt(settings: AppSettings, recentActivities: Strav
       : 0
     const paceStr = pace > 0 ? `${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')}/km` : '—'
     const hr = a.average_heartrate ? ` HF ${Math.round(a.average_heartrate)} bpm` : ''
-    const date = new Date(a.start_date_local).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit' })
+    const date = new Date(a.start_date_local).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })
     return `  - ${date}: ${a.name} | ${km} km @ ${paceStr}${hr}`
   }).join('\n')
 
