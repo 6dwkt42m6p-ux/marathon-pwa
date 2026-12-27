@@ -6,6 +6,7 @@ import Karte from '../bausteine/Karte'
 import Knopf from '../bausteine/Knopf'
 import Icon from '../bausteine/Icon'
 import TauschStatus from '../bausteine/TauschStatus'
+import TestHinweise from '../bausteine/TestHinweise'
 import Pruefpunkte from '../bausteine/Pruefpunkte'
 import { pruefpunkte } from '../shell/pruefpunkte'
 import { datum, istWert, SPORT } from '../bausteine/format'
@@ -122,6 +123,7 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
             <Icon name="rechts" />
           </button>
         ))}
+        {plan && woche && <TestHinweise wochen={wochen} montag={woche.montag} />}
         {plan && <TauschStatus tausch={tausch} tage={tage} />}
 
         {check && check.badge !== 'frei' && acts[0] && localISODate(acts[0].date) !== heuteIso && (

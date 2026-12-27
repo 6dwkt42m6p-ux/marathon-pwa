@@ -158,6 +158,42 @@ export function verschiebeRegel(woche: Woche, tage: PlanTag[], e: Eintrag, jetzt
   return { sperre: null, ziele, hinweis }
 }
 
+const VORTAG_MAX_KM: Record<number, number> = { 1: 8, 2: 12 }
+
+/** Zu lange oder harte Einheiten an den zwei Tagen vor einem Testlauf, z. B. nach eigenem Tausch (T-355).
+ *  Nur Hinweise, deren Testlauf oder Einheit in `montag` liegt; vergangene Tage entfallen.
+ *  Zwilling: coach_export.pretest_conflicts. */
+export function testVortagHinweise(wochen: Pick<SyncedPlanWeek, 'week_start' | 'sessions'>[], montag: string, jetzt = new Date()): string[] {
+  const tage = new Map<string, SyncedPlanSession[]>()
+  for (const w of wochen) for (const s of w.sessions) {
+    const i = WOCHENTAGE.indexOf(s.tag)
+    if (i < 0) continue
+    const iso = localISODate(tagNach(w.week_start, i))
+    tage.set(iso, [...(tage.get(iso) ?? []), s])
+  }
+  const heute = localISODate(jetzt)
+  const name = (iso: string) => {
+    const d = tagNach(iso, 0)
+    return `${WOCHENTAGE[(d.getDay() + 6) % 7]} ${iso.slice(8)}.${iso.slice(5, 7)}.`
+  }
+  const wocheVon = (iso: string) => localISODate(mondayOf(tagNach(iso, 0)))
+  const hinweise: string[] = []
+  for (const test of [...tage.keys()].filter(t => tage.get(t)!.some(s => s.typ === 'Test 🎯')).sort()) {
+    for (const zurueck of [2, 1]) {
+      const tag = localISODate(tagNach(test, -zurueck))
+      if (tag < heute || (wocheVon(tag) !== montag && wocheVon(test) !== montag)) continue
+      const dort = tage.get(tag) ?? []
+      const km = Math.round(dort.reduce((summe, s) => summe + (s.km ?? 0), 0) * 10) / 10
+      if (dort.some(s => s.typ.startsWith('Qualität') || s.rolle?.art === 'sweetspot')) {
+        hinweise.push(`Testlauf ${name(test)}: ${name(tag)} ist eine harte Einheit.`)
+      } else if (km > VORTAG_MAX_KM[zurueck]) {
+        hinweise.push(`Testlauf ${name(test)}: ${name(tag)} ist mit ${String(km).replace('.', ',')} km zu lang (höchstens ${VORTAG_MAX_KM[zurueck]} km locker).`)
+      }
+    }
+  }
+  return hinweise
+}
+
 export const phaseName = (phase: string) => phase.split('(')[0].trim()
 export const phaseText = (phase: string) => phase.replace(/\s*\(([^)]*)\)/g, ' · $1')
 

@@ -83,6 +83,20 @@ describe('Plan', () => {
 describe('Sperren', () => {
   const gesperrt = (name: RegExp) => [...document.querySelectorAll('button')].find(b => name.test(b.getAttribute('aria-label') ?? ''))!.disabled
 
+  it('warnt in Plan und Heute vor langer Einheit am Vortag des Testlaufs', async () => {
+    const mitTest = (vortag: number) => ({ ...PLAN, weeks: [woche('2026-12-21', 1), { ...woche('2026-12-28', 2), sessions: [s('Mi', vortag), { ...s('Do', 13), typ: 'Test 🎯' }] }] })
+    const text = 'Testlauf Do 31.12.: Mi 30.12. ist mit 20 km zu lang (höchstens 8 km locker).'
+    sync.plan = mitTest(20)
+    await zeige(Plan, '#/plan/2026-W53')
+    expect(c.textContent).toContain(text)
+    vi.setSystemTime(new Date('2026-12-28T12:00:00'))
+    await zeige(Heute as unknown as typeof Plan, '#/heute')
+    expect(c.textContent).toContain(text)
+    sync.plan = mitTest(8)
+    await zeige(Plan, '#/plan/2026-W53')
+    expect(c.textContent).not.toContain('zu lang')
+  })
+
   it('vergangene Woche mit Tausch ist nur zum Lesen', async () => {
     sync.data = { weekOverrides: { '2026-12-14': { Di: 'Do' } } }
     await zeige(Plan, '#/plan/2026-W51.Sa-0')

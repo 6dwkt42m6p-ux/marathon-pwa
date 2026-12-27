@@ -4062,6 +4062,218 @@
    "sessions": []
   }
  ],
+ "pretest_conflicts": [
+  {
+   "expected": [],
+   "name": "plan",
+   "today": "2027-01-18",
+   "week": "2027-01-18",
+   "weeks": [
+    {
+     "sessions": [
+      {
+       "km": 12,
+       "tag": "Di",
+       "typ": "Easy"
+      },
+      {
+       "km": 8,
+       "tag": "Mi",
+       "typ": "Speed"
+      },
+      {
+       "km": 13.0,
+       "tag": "Do",
+       "typ": "Test 🎯"
+      }
+     ],
+     "week_start": "2027-01-18"
+    }
+   ]
+  },
+  {
+   "expected": [
+    "Testlauf Do 21.01.: Di 19.01. ist eine harte Einheit.",
+    "Testlauf Do 21.01.: Mi 20.01. ist mit 20 km zu lang (höchstens 8 km locker)."
+   ],
+   "name": "swap_long_and_hard",
+   "today": "2027-01-18",
+   "week": "2027-01-18",
+   "weeks": [
+    {
+     "sessions": [
+      {
+       "km": 9,
+       "tag": "Di",
+       "typ": "Qualität ⭐"
+      },
+      {
+       "km": 20,
+       "tag": "Mi",
+       "typ": "Ausdauer"
+      },
+      {
+       "km": 13.0,
+       "tag": "Do",
+       "typ": "Test 🎯"
+      }
+     ],
+     "week_start": "2027-01-18"
+    }
+   ]
+  },
+  {
+   "expected": [
+    "Testlauf Di 19.01.: So 17.01. ist mit 25 km zu lang (höchstens 12 km locker)."
+   ],
+   "name": "previous_week",
+   "today": "2027-01-11",
+   "week": "2027-01-11",
+   "weeks": [
+    {
+     "sessions": [
+      {
+       "km": 25,
+       "tag": "So",
+       "typ": "Ausdauer"
+      }
+     ],
+     "week_start": "2027-01-11"
+    },
+    {
+     "sessions": [
+      {
+       "km": 13.0,
+       "tag": "Di",
+       "typ": "Test 🎯"
+      }
+     ],
+     "week_start": "2027-01-18"
+    }
+   ]
+  },
+  {
+   "expected": [],
+   "name": "other_week",
+   "today": "2027-01-11",
+   "week": "2027-01-25",
+   "weeks": [
+    {
+     "sessions": [
+      {
+       "km": 25,
+       "tag": "So",
+       "typ": "Ausdauer"
+      }
+     ],
+     "week_start": "2027-01-11"
+    },
+    {
+     "sessions": [
+      {
+       "km": 13.0,
+       "tag": "Di",
+       "typ": "Test 🎯"
+      }
+     ],
+     "week_start": "2027-01-18"
+    }
+   ]
+  },
+  {
+   "expected": [
+    "Testlauf Do 21.01.: Di 19.01. ist eine harte Einheit.",
+    "Testlauf Do 21.01.: Mi 20.01. ist mit 11,5 km zu lang (höchstens 8 km locker)."
+   ],
+   "name": "sweetspot_and_sum",
+   "today": "2027-01-18",
+   "week": "2027-01-18",
+   "weeks": [
+    {
+     "sessions": [
+      {
+       "km": null,
+       "rolle": {
+        "art": "sweetspot"
+       },
+       "tag": "Di",
+       "typ": "Aerob"
+      },
+      {
+       "km": 6.5,
+       "tag": "Mi",
+       "typ": "Easy"
+      },
+      {
+       "km": 5,
+       "tag": "Mi",
+       "typ": "Easy"
+      },
+      {
+       "km": null,
+       "rolle": {
+        "art": "kurz"
+       },
+       "tag": "Mi",
+       "typ": "Aerob"
+      },
+      {
+       "km": 13.0,
+       "tag": "Do",
+       "typ": "Test 🎯"
+      }
+     ],
+     "week_start": "2027-01-18"
+    }
+   ]
+  },
+  {
+   "expected": [],
+   "name": "day_passed",
+   "today": "2027-01-21",
+   "week": "2027-01-18",
+   "weeks": [
+    {
+     "sessions": [
+      {
+       "km": 20,
+       "tag": "Mi",
+       "typ": "Ausdauer"
+      },
+      {
+       "km": 13.0,
+       "tag": "Do",
+       "typ": "Test 🎯"
+      }
+     ],
+     "week_start": "2027-01-18"
+    }
+   ]
+  },
+  {
+   "expected": [],
+   "name": "no_test",
+   "today": "2027-01-18",
+   "week": "2027-01-18",
+   "weeks": [
+    {
+     "sessions": [
+      {
+       "km": 20,
+       "tag": "Mi",
+       "typ": "Ausdauer"
+      },
+      {
+       "km": 13,
+       "tag": "Do",
+       "typ": "Easy"
+      }
+     ],
+     "week_start": "2027-01-18"
+    }
+   ]
+  }
+ ],
  "race_predictor": [
   {
    "dist": 10000,
