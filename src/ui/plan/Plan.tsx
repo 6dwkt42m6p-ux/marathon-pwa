@@ -21,7 +21,7 @@ import Saison from './Saison'
 import Wochenansicht from './Wochenansicht'
 import { zeilenTexte } from './texte'
 import Uebersicht from './Uebersicht'
-import Einheit from './Einheit'
+import Einheit from '../einheiten/Einheit'
 
 export default function Plan(props: BereichProps) {
   const { settings, activitiesVersion, route, gehe, schliesse } = props

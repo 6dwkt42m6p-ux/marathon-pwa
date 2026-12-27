@@ -5,39 +5,24 @@
 // Regeln: nur UI; Streams/Laps via lib/strava, Analyse via lib/vdot + lib/analytics, Plan-Abgleich via
 //   lib/strava/planMatch (nicht im strava-Index, Zyklus-Gate).
 
-import { useMemo, useState } from 'react'
-import {
-  fetchActivityStreams,
-  fetchActivityLaps,
-  classifyWorkoutStructure,
-  localISODate,
-  type ActivitySummary,
-  type WorkoutClassification,
-  type ActivityStreams,
-} from '../lib/strava'
-import { testVdotAnchors, vdotAt } from '../lib/vdotAt'
-import { analyzeRun, analyzeWorkoutLaps, formatPace, type WorkoutLapAnalysis } from '../lib/vdot'
-import { loadNote, saveNote, deleteNote, type ActivityNote, type FuelLog } from '../lib/storage'
+import { useState } from 'react'
+import type { ActivitySummary, WorkoutClassification, ActivityStreams } from '../lib/strava'
+import { analyzeRun, formatPace } from '../lib/vdot'
 import { canLogFuel, gelSize } from '../lib/fuelLog'
 import type { WorkoutSession, PlanDeviation, WorkoutStrukturDaten } from '../lib/plan'
 import { sessionExecutionQuality, executionBadgeParts, dataQualityScore } from '../lib/analytics'
-import { activeLabel, applyLabelToCls, labelText } from '../lib/strava/labels'
-import { useRunLabels } from '../lib/runLabels'
+import { labelText } from '../lib/strava/labels'
 import {
-  matchWithLabel,
-  matchBlocksToPlan, planMatchStatusText, planMatchHeaderSuffix, PLAN_KIND_HEADER_LABELS, planMatchResultText, isOpenOutcome,
+  planMatchStatusText, planMatchHeaderSuffix, PLAN_KIND_HEADER_LABELS, planMatchResultText, isOpenOutcome,
   type PlanMatchResult,
 } from '../lib/strava/planMatch'
 import { pyRound } from '../lib/pyRound'
 import { helpText } from '../lib/glossary'
 import { HelpToggle } from './analysis/HelpToggle'
 import { FuelLogInput } from './FuelLogInput'
-import { pushNoteMutations } from '../lib/syncActions'
-import {
-  buildSaveNoteMutation, buildDeleteNoteMutation,
-  resolveNote,
-  type SyncedNote,
-} from '../lib/notesSync'
+import { useLaufAnalyse } from './useLaufAnalyse'
+import { useNotiz } from './useNotiz'
+import type { SyncedNote } from '../lib/notesSync'
 
 const ZONE_COLORS: Record<string, string> = {
   Z1: '#42A5F5', Z2: '#4CAF50', Z3: '#FFC107', Z4: '#FF9800', Z5: '#e53935',
@@ -370,147 +355,17 @@ export default function RunDetail({
   testRuns,
   gelG,
 }: RunDetailProps) {
-  const [streams,        setStreams]        = useState<ActivityStreams | null>(null)
-  const [loadingStream,  setLoadingStream]  = useState(false)
-  const [streamErr,      setStreamErr]      = useState<string | null>(null)
-  const [lapData,        setLapData]        = useState<WorkoutLapAnalysis | null>(null)
-  const [loadingLaps,    setLoadingLaps]    = useState(false)
-  const [lapErr,         setLapErr]         = useState<string | null>(null)
-
-  // T-156: merge local localStorage note with synced Desktop note via resolveNote.
-  // Local wins when its savedAt >= synced.saved_at (freshest write wins).
-  const syncedNote = syncedNotes?.[String(act.id)] ?? null
-  const effectiveNote                  = resolveNote(loadNote(act.id), syncedNote)
-  const [noteText,   setNoteText]     = useState<string>(effectiveNote?.text ?? '')
-  const [noteRating, setNoteRating]   = useState<number>(effectiveNote?.rating ?? 0)
-  const [noteSaved,  setNoteSaved]    = useState<ActivityNote | null>(effectiveNote)
-  const [fuelCarbs,  setFuelCarbs]    = useState<number | null>(effectiveNote?.fuel?.carbs_g ?? null)
-  const [fuelGut,    setFuelGut]      = useState<number | null>(effectiveNote?.fuel?.gut ?? null)
-  const [deletedHere, setDeletedHere] = useState(false)  // T-339: „Löschen“ in dieser Ansicht getippt
-  // T-170: saveNote() can fail on quota-exhaustion — surfaced instead of a false success.
-  const [noteSaveError, setNoteSaveError] = useState<string | null>(null)
-
-  // T-156: enqueue note mutation in pending list + best-effort push to GitHub.
-  // localStorage write (optimistic) happens first; push errors are silent — mutation
-  // stays in the pending list for the next flush (App.tsx startup or Settings sync).
-  // T-170: appendPendingNoteMutation can fail to persist the queue (quota). If so, the
-  // mutation is added to the in-memory payload directly so this immediate push attempt still
-  // carries it — the queue write failing must not silently drop the mutation from this flush.
-  async function enqueueMutationAndPush(mutation: ReturnType<typeof buildSaveNoteMutation> | ReturnType<typeof buildDeleteNoteMutation>) {
-    try {
-      // T-282: enqueue (synchronous, before any await) → fetch(force) → push all pending with
-      // 409-rebuild (compacted per activity_id, T-260 P-04) → pushed marker on success.
-      await pushNoteMutations(mutation)
-    } catch {
-      // Offline or conflict — mutation stays in pending list for next flush (if it was queued;
-      // if queuing itself failed in pushNoteMutations, it is lost until the user re-saves — the App-level
-      // STORAGE_WARNING_KEY banner already fired via safeSetItem).
-    }
-  }
-
-  // T-339: nur eine echte Änderung wird gesendet (Objekt/null); sonst fehlt der Schlüssel und der
-  // Desktop behält seinen Bestand — auch Grammzahlen, die kein Vielfaches der Gelgröße sind.
-  const savedFuel = noteSaved?.fuel ?? null
-  const fuelHalf  = (fuelCarbs === null) !== (fuelGut === null)
-  const fuelEmpty = fuelCarbs === null && fuelGut === null
-  const fuelDirty = fuelCarbs !== (savedFuel?.carbs_g ?? null) || fuelGut !== (savedFuel?.gut ?? null)
-  const noteEmpty = !noteText.trim() && noteRating === 0 && fuelEmpty
-  const canSaveNote = !fuelHalf && (!noteEmpty || savedFuel !== null)
-
-  function fuelChange(): FuelLog | null | undefined {
-    if (fuelCarbs !== null && fuelGut !== null && fuelDirty) {
-      return { carbs_g: fuelCarbs, gut: fuelGut, dur_min: Math.round(act.durationSec / 60), date: localISODate(act.date) }
-    }
-    // Nach „Löschen“ hält der Desktop seinen Wert noch bis zum nächsten Abgleich → ausdrücklich löschen.
-    // Nur `!noteSaved` genügt nicht: So sieht es auch aus, wenn der Desktop-Stand erst nach dem Öffnen eintrifft.
-    if (fuelEmpty && (fuelDirty || (deletedHere && !noteSaved && syncedNote?.fuel))) return null
-    return undefined
-  }
-
-  async function handleSaveNote() {
-    if (!canSaveNote) return
-    if (noteEmpty) return handleDeleteNote()  // einziger Inhalt war die entfernte Verpflegung
-    const fuel = fuelChange()
-    const ok = saveNote(act.id, noteText.trim(), noteRating, fuel === undefined ? noteSaved?.fuel : fuel)
-    if (!ok) {
-      // T-170: Kern des Tickets — Rückgabewert auswerten statt Erfolg vortäuschen.
-      setNoteSaveError('Notiz konnte nicht gespeichert werden — Speicher voll.')
-      return
-    }
-    setNoteSaveError(null)
-    const saved = loadNote(act.id)!
-    setNoteSaved(saved)
-    onNoteSaved()
-    await enqueueMutationAndPush(buildSaveNoteMutation(act.id, noteText.trim(), noteRating, fuel))
-  }
-
-  async function handleDeleteNote() {
-    deleteNote(act.id)
-    setNoteText('')
-    setNoteRating(0)
-    setFuelCarbs(null)
-    setFuelGut(null)
-    setNoteSaved(null)
-    setDeletedHere(true)
-    onNoteSaved()
-    await enqueueMutationAndPush(buildDeleteNoteMutation(act.id))
-  }
-
-  // T-344: Klassifikation, Plan-Abgleich und Auswertung mit dem VDOT des Lauftags (Python vdot_at).
-  const runVdot = vdotAt(localISODate(act.date), testVdotAnchors(testRuns), vdot)
-  const erkannt: WorkoutClassification | null = useMemo(() => streams
-    ? classifyWorkoutStructure(streams.time, streams.velocity_smooth, streams.heartrate, runVdot, streams.distance)
-    : null, [streams, runVdot])
-  const korrektur = activeLabel(useRunLabels(), act.id)   // T-348
-  const classification = useMemo(() => applyLabelToCls(erkannt, korrektur), [erkannt, korrektur])
-
-  async function loadLaps(vdotVal: number) {
-    setLoadingLaps(true); setLapErr(null)
-    try {
-      const laps = await fetchActivityLaps(act.id)
-      if (laps === 'rate_limited') { setLapErr('Strava-Rate-Limit erreicht — bitte in ein paar Minuten erneut versuchen.'); return }
-      if (!laps || laps.length === 0) { setLapErr('Keine Lap-Daten verfügbar — bitte Lap-Taste auf der Uhr nutzen.'); return }
-      const result = analyzeWorkoutLaps(laps, vdotVal)
-      if (!result) setLapErr('Zu wenige Laps für Intervallauswertung.')
-      else         setLapData(result)
-    } catch { setLapErr('Fehler beim Laden der Lap-Daten.') }
-    finally   { setLoadingLaps(false) }
-  }
-
-  async function loadStreams() {
-    setLoadingStream(true); setStreamErr(null)
-    try {
-      const fetchedStreams = await fetchActivityStreams(act.id)
-      if (fetchedStreams === 'rate_limited') {
-        setStreamErr('Strava-Rate-Limit erreicht — bitte in ein paar Minuten erneut versuchen.')
-      } else if (!fetchedStreams || fetchedStreams.velocity_smooth.length === 0) {
-        setStreamErr('Keine Stream-Daten verfügbar.')
-      } else {
-        setStreams(fetchedStreams)
-      }
-    } catch { setStreamErr('Fehler beim Laden der Stream-Daten.') }
-    finally { setLoadingStream(false) }
-  }
+  const { streams, loadingStream, streamErr, loadStreams, lapData, loadingLaps, lapErr, loadLaps, runVdot, korrektur, classification, planMatch, plannedStruktur, streamKm } =
+    useLaufAnalyse({ act, vdot, testRuns, struktur: plannedSession?.struktur_daten ?? null })
+  const {
+    noteText, setNoteText, noteRating, setNoteRating, noteSaved, noteSaveError, canSaveNote, handleSaveNote, handleDeleteNote,
+    fuelCarbs, setFuelCarbs, fuelGut, setFuelGut,
+  } = useNotiz({ act, syncedNotes, onNoteSaved })
 
   const durationMin = act.durationSec > 0 ? Math.round(act.durationSec / 60) : null
 
-  // T-247: Plan-first Auswertung (AC2/AC3-Reihenfolge): (a) geplante Session des Tages
-  // (plannedSession, gesyncte Desktop-Session inkl. struktur_daten), (b) bei struktur_daten
-  // vorhanden Match-Versuch, (c) bei fehlendem Match Fallback auf den unveraenderten
-  // generischen Pfad (WorkoutBadge + executionSlot). T-196/D-047 Testlauf-Vorrang bleibt
-  // erhalten: ein Zeitfahren bekommt nie ein plan-basiertes Ausfuehrungs-Verdikt, der
-  // Plan-Match wird fuer Testlauf-Tage erst gar nicht versucht.
-  const testRun = testRuns?.[String(act.id)]
-  const plannedStruktur = plannedSession?.struktur_daten ?? null
-  // T-307: plan-gefuehrte Segmentsuche (strava/planMatch, Zwilling streams_plan_match) — primaer
-  // auch bei partial/missed; generischer Block-Abgleich nur noch als Fallback (matched).
-  const planMatch: PlanMatchResult | null =
-    !testRun && classification && plannedStruktur
-      ? matchWithLabel(matchBlocksToPlan(erkannt, plannedStruktur, streams, runVdot), plannedStruktur, korrektur)
-      : null
   const usePlanMatch = showPlanMatch(planMatch)
   const planSentence = usePlanMatch && plannedStruktur ? planMatchSentence(planMatch, plannedStruktur, act.paceFmt) : null
-  const streamKm = streams?.distance?.length ? (streams.distance[streams.distance.length - 1] ?? 0) / 1000 : 0
 
   return (
     <>

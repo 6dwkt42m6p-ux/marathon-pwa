@@ -1,10 +1,12 @@
-// Inhalt: Inhalt einer Einheit — „Überblick“ und, wenn gelaufen, „Auswertung“ (bis T-348 das bisherige Lauf-Detail).
+// Inhalt: Inhalt einer Einheit — „Überblick“ (Vergleich, Ablauf, Notiz) und, wenn gelaufen, „Auswertung“.
+// Genutzt von den Bereichen Plan und Einheiten.
 
 import { useState, type ReactNode } from 'react'
 import Ablauf from '../bausteine/Ablauf'
 import Segment from '../bausteine/Segment'
-import { dauer, istWert } from '../bausteine/format'
-import AktivitaetDetail from '../../components/analysis/AktivitaetDetail'
+import { dauer } from '../bausteine/format'
+import Auswertung from './Auswertung'
+import Notiz from './Notiz'
 import { ablaufSegmente, klartext, schritte, zahl } from '../../lib/einheitText'
 import { rolleVorgabeText } from '../../lib/plan'
 import { computeAtlCtl } from '../../lib/strava'
@@ -19,6 +21,8 @@ interface Props extends Pick<BereichProps, 'settings' | 'effectiveVdot' | 'synce
   verschieben?: ReactNode
 }
 
+const GEMACHT = { run: 'Gelaufen', ride: 'Gefahren', hike: 'Gewandert' }
+
 function Vergleich({ eintrag }: { eintrag: Eintrag }) {
   const { session: s, akt: a } = eintrag
   if (!a) return null
@@ -27,11 +31,12 @@ function Vergleich({ eintrag }: { eintrag: Eintrag }) {
     ['Dauer', s?.dauer || '–', dauer(a.durationSec)],
     ...(a.actType === 'run' && a.paceSec > 0 ? [['Ø Tempo', '–', `${a.paceFmt} /km`]] : []),
     ...(a.avgHr ? [['Ø Puls', '–', `${Math.round(a.avgHr)}`]] : []),
+    ...(a.maxHr ? [['Höchster Puls', '–', `${Math.round(a.maxHr)}`]] : []),
     ['Höhenmeter', '–', `${a.elevationM} m`],
   ]
   return (
     <table className="mc-vergleich">
-      <thead><tr><th scope="col">Vergleich</th><th scope="col">Geplant</th><th scope="col">{a.actType === 'run' ? 'Gelaufen' : istWert(a)}</th></tr></thead>
+      <thead><tr><th scope="col">Vergleich</th><th scope="col">Geplant</th><th scope="col">{GEMACHT[a.actType]}</th></tr></thead>
       <tbody>
         {zeilen.map(([name, plan, ist]) => (
           <tr key={name}><th scope="row">{name}</th><td>{plan}</td><td className="mc-n">{ist}</td></tr>
@@ -51,12 +56,11 @@ export default function Einheit({ eintrag, daten, onGespeichert, verschieben, se
           optionen={[{ wert: 'ueberblick', text: 'Überblick' }, { wert: 'auswertung', text: 'Auswertung' }]} />
       )}
       {akt && teil === 'auswertung' ? (
-        <div className="mc-alt">
-          <AktivitaetDetail act={akt} syncedPlan={daten.plan} mitAbweichung
-            tsb={computeAtlCtl(daten.cached, syncedFtp ?? undefined, syncedThreshold ?? undefined).tsb}
-            effectiveVdot={effectiveVdot} settings={settings} syncedThreshold={syncedThreshold}
-            syncedTestRuns={daten.data?.testRuns} onNoteSaved={onGespeichert} />
-        </div>
+        <Auswertung key={akt.id} act={akt} syncedPlan={daten.plan} testRuns={daten.data?.testRuns}
+          // Der Kommentar nennt die heutige Frische und passt deshalb nur zu den jüngsten Einheiten.
+          mitAbweichung={daten.acts.slice(0, 7).some(a => a.id === akt.id)}
+          tsb={computeAtlCtl(daten.cached, syncedFtp ?? undefined, syncedThreshold ?? undefined).tsb}
+          effectiveVdot={effectiveVdot} settings={settings} syncedThreshold={syncedThreshold} />
       ) : (
         <>
           {s && <Ablauf segmente={ablaufSegmente(s)} />}
@@ -76,9 +80,10 @@ export default function Einheit({ eintrag, daten, onGespeichert, verschieben, se
                 <div className="mc-verpflegung"><strong>Verpflegung</strong><div>{s.verpflegung.text}</div></div>
               )}
               {verschieben}
-              {s.hinweis && <><h3>Warum diese Einheit</h3><p className="mc-m">{klartext(s.hinweis)}</p></>}
             </>
           )}
+          {akt && <Notiz key={akt.id} akt={akt} plan={daten.plan} onGespeichert={onGespeichert} />}
+          {s?.hinweis && <><h3>Warum diese Einheit</h3><p className="mc-m">{klartext(s.hinweis)}</p></>}
         </>
       )}
     </div>

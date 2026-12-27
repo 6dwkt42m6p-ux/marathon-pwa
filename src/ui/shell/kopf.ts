@@ -34,5 +34,5 @@ export function unterzeile(bereich: Bereich, s: AppSettings, jetzt = new Date())
   if (bereich === 'plan') {
     return rennen ? `${rennen.name}, ${rennen.datum.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Trainingsplan'
   }
-  return { einheiten: 'Deine letzten 14 Aktivitäten', form: 'Stand heute', profil: 'Rennen, Training, Verbindungen' }[bereich]
+  return { einheiten: 'Alles, was du trainiert hast', form: 'Stand heute', profil: 'Rennen, Training, Verbindungen' }[bereich]
 }
