@@ -130,7 +130,10 @@ export interface SyncData {
   // `text` is display-ready (rendered by coach.test_run_badge_text on the Desktop) — the PWA
   // renders it verbatim and formats nothing itself (D-040: a test run has no target pace, so
   // an execution verdict there is meaningless — exactly one formatter, no twin).
-  testRuns?:              Record<string, { vdot: number; reliable: boolean; text: string }>
+  testRuns?:              Record<string, {
+    vdot: number; reliable: boolean; text: string
+    date?: string; applied?: boolean; appliedVdot?: number | null   // T-344: Anker fuer vdotAt
+  }>
 }
 
 const TOKEN_KEY = 'github_sync_token'

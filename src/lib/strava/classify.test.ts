@@ -135,9 +135,11 @@ describe('Stride-Gate Zone I (T-308)', () => {
     expect(c.strides).toHaveLength(0)
     expect(c.workoutType).toBe('easy')
   })
-  it('Antritt in Zone I zaehlt', () => {
-    const c = synth([...wavy(), [E_HIGH * 1.21, 35], ...wavy()])
-    expect(c.strides).toHaveLength(1)
+  it('ohne Plan zaehlt erst eine Serie ab 3 (T-344)', () => {
+    expect(synth([...wavy(), [E_HIGH * 1.21, 35], ...wavy()]).strides).toHaveLength(0)
+    const c = synth([...wavy(), [E_HIGH * 1.21, 30], [EASY, 60], [E_HIGH * 1.21, 30], [EASY, 60],
+      [E_HIGH * 1.21, 30], [EASY, 60], ...wavy()])
+    expect(c.strides).toHaveLength(3)
     expect(c.workoutType).toBe('strides')
   })
   it.each([12, 15, 20])('6 x %i s @R -> 6 Strides (Rohspitze als Serie)', dur => {
@@ -152,14 +154,14 @@ describe('Stride-Gate Zone I (T-308)', () => {
     expect(synth([...wavy(), [v(P['R']), 12], ...wavy()], 2).strides).toHaveLength(0)
     expect(synth([...wavy(), [v(P['R']), 12], [EASY, 40], [v(P['R']), 12], ...wavy()], 2).strides).toHaveLength(0)
   })
-  it('6 x 12 s nur Zone T -> kein Stride', () => {
+  it('6 x 12 s nur knapp ueber dem Umfeld -> kein Stride (T-344: 1,17 x Median)', () => {
     const segs: [number, number][] = [...wavy(5)]
-    for (let i = 0; i < 6; i++) segs.push([E_HIGH * 1.16, 12], [EASY, 60])
+    for (let i = 0; i < 6; i++) segs.push([EASY * 1.14, 12], [EASY, 60])
     expect(synth([...segs, ...wavy(5)], 2).strides).toHaveLength(0)
   })
-  it('1-s-GPS-Spitzen in Zone-T-Wellen sind keine Strides (Fenster MIN_STRIDE_S)', () => {
+  it('1-s-GPS-Spitzen ohne tragendes Tempo sind keine Strides', () => {
     const segs: [number, number][] = [...wavy(5)]
-    for (let i = 0; i < 6; i++) segs.push([E_HIGH * 1.16, 10], [E_HIGH * 1.4, 1], [E_HIGH * 1.16, 10], [EASY, 60])
+    for (let i = 0; i < 6; i++) segs.push([EASY, 10], [E_HIGH * 1.4, 1], [EASY, 70])
     expect(synth([...segs, ...wavy(5)]).strides).toHaveLength(0)
   })
   it('echte Strides (R) bleiben 6', () => {

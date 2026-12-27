@@ -1018,12 +1018,17 @@ export function matchBlocksGeneric(
   }
 }
 
+/** Score ohne HF (max. 75) darunter = Pace-Daten zu schlecht fuer ein Urteil (T-344). */
+export const DQ_PACE_MIN_SCORE = 70
+
 export function dataQualityScore(streams: ActivityStreams | null): DataQualityResult {
   const flags: string[] = []
   let score = 100
   const s = streams || ({} as ActivityStreams)
   const time = s.time || []
-  const hr = s.heartrate, vel = s.velocity_smooth
+  const hr = s.heartrate
+  // T-344: null/NaN = fehlender Messwert (0 = Stillstand, zaehlt nicht als eingefroren)
+  const vel = s.velocity_smooth?.map(v => (v != null && !Number.isNaN(v) ? v : 0))
   const hasHr = !!(hr && hr.length), hasVelocity = !!(vel && vel.length)
   if (!hasHr) { score -= 25; flags.push('Keine HF-Daten') }
   if (!hasVelocity) { score -= 25; flags.push('Keine Pace-Daten') }

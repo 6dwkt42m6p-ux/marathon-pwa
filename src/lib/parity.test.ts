@@ -37,24 +37,8 @@ const FLOAT_TOL = 1e-6
 // an dieser Stelle NICHT gleich sind, samt Grund. Die Liste darf nur schrumpfen. Ein
 // neuer Eintrag gehört in ein Ticket, nicht stillschweigend hierher.
 // ---------------------------------------------------------------------------
-// Alle Eintraege sind reine SCHEMA-Unterschiede: ein Zusatzfeld auf einer Seite, das die
-// andere gar nicht kennt. Kein einziger davon ist ein WERT-Unterschied auf einem
-// gemeinsamen Feld — solche wurden beim ersten Lauf dieses Gates gefunden und sofort
-// behoben (pace_deviation-Rundung, 0-statt-null bei leeren Strides).
-const KNOWN_DIVERGENCES: Record<string, string> = {
-  'classify_workout_structure.strides[].avg_speed_ms':
-    'Nur Python: Durchschnittsgeschwindigkeit je Stride. Die PWA fuehrt am ' +
-    'Workout-Stride nur peak_speed_ms (im Ticket T-171 explizit als bekannte Divergenz ' +
-    'benannt).',
-  'detect_strides.strides[].n':
-    'Nur Python: 1-basierter Laufindex. In TS ergibt er sich aus der Array-Position.',
-  'detect_strides.strides[].end_sec':
-    'Nur PWA: Endzeitpunkt. Python fuehrt start_sec + duration_sec, end_sec ist daraus ' +
-    'ableitbar — kein Informationsunterschied.',
-  'detect_strides.threshold_ms':
-    'Nur PWA: die verwendete Erkennungsschwelle. Python gibt sie nicht heraus. ' +
-    'Diagnosewert, fliesst in keine Kennzahl ein.',
-}
+// Stand T-344: keine offene Divergenz.
+const KNOWN_DIVERGENCES: Record<string, string> = {}
 
 function isKnown(path: string): boolean {
   const generic = path.replace(/\[\d+\]/g, '[]')

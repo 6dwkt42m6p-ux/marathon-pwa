@@ -1,15 +1,16 @@
-// Inhalt: Workout-Struktur-Klassifikation (v5) und Stride-Erkennung aus Streams.
+// Inhalt: Workout-Struktur-Klassifikation (v6) und Stride-Auswertung aus Streams.
 // Zweck: Geschwindigkeits-Stream -> easy/strides/intervals/tempo/mixed + Bloecke mit Zone;
-//   Strides mit Peak-Pace/Erholung. VDOT-Anker fuer die Easy-Baseline.
-// Einstieg: classifyWorkoutStructure, detectStrides, WorkoutClassification,
-//   IntervalBlock, TempoBlock, StrideAnalysis; T-308: intervalSeries, strideSeries, windowPeak, slowRunS (+ bisect*,
-//   auch von planMatch genutzt), MERGE_SLOW_FRAC / INTERVAL_* (Merge echte Pause, Intervall-Serie).
-// Paritaet (T-171): handgepflegter Zwilling von streams.py (classify_workout_structure,
-//   detect_strides). Golden-Fixtures tests/fixtures/parity/ via parity.test.ts — Python ist
-//   Referenz; Schwellen/Branch-Reihenfolge nur zusammen mit streams.py aendern.
-// Regeln: importiert ../vdot, ../pyRound, ./types.
+//   Strides aus ./strides (eigene Suche, T-344), Marathontempo ohne Plan. VDOT-Anker fuer die Easy-Baseline.
+// Einstieg: classifyWorkoutStructure, detectStrides, CLS_VERSION, WorkoutClassification,
+//   IntervalBlock, TempoBlock, StrideAnalysis; T-308: intervalSeries, slowRunS (+ bisect*, auch von
+//   planMatch genutzt), MERGE_SLOW_FRAC / INTERVAL_* (Merge echte Pause, Intervall-Serie).
+// Paritaet (T-171): handgepflegter Zwilling von streams_classify.py. Golden-Fixtures
+//   tests/fixtures/parity/ via parity.test.ts — Python ist Referenz; Schwellen/Branch-Reihenfolge nur
+//   zusammen mit Python aendern.
+// Regeln: importiert ../vdot, ../pyRound, ./strides, ./types.
 import { trainingPaces } from '../vdot'
-import { pyRoundHalfEven } from '../pyRound'
+import { pyRound, pyRoundHalfEven } from '../pyRound'
+import { findStrides, secondGrid, strideGroups, STRIDE_MAX_S, STRIDE_SERIES_MIN, type StrideSpan } from './strides'
 import type { ActivityStreams } from './types'
 
 // T-308 (Zwilling streams_classify): Block-Merge misst die echte Pause wie T-263
@@ -24,6 +25,20 @@ export const INTERVAL_DUR_SPREAD = 1.5
 export const INTERVAL_I_REL = (1.10 + 1.20) / 2
 // streams_classify._TEST_SEGMENT_SPIKE_TOL_S: schnelle Ausreisser <= 5 s unterbrechen eine Pause nicht.
 export const TEST_SEGMENT_SPIKE_TOL_S = 5
+// Algorithmus-Stand wie streams_classify.CLS_VERSION (die PWA cached keine Klassifikation).
+export const CLS_VERSION = 3
+// T-344: Serie mit mittlerer Dauer ab hier = Intervalle statt Strides.
+const SERIES_INTERVAL_MIN_S = 35
+// T-344: Intervallbloecke unter 3 min zaehlen nur ab T-Pace + Toleranz der Intervallzone.
+const SHORT_BLOCK_TOL_S = 12
+const SAME_PACE_FRAC = 0.95          // Block ab diesem Anteil des Spitzen-Tempos = dieselbe Belastung
+// T-344: Marathontempo ohne Plan.
+const MP_MIN_S = 900                 // ohne Plan erst ab 15 min
+export const MP_FASTER_THAN_REST = 1.04
+const MP_SMOOTH_S = 30               // halbes Fenster (60 s)
+const MP_BRIDGE_S = 25               // kurze Einbrueche unterbrechen nicht
+const MP_REST_MIN_S = 120
+const TEMPO_MOVING_MS = 1.8          // darunter Gehen/Stehen, zaehlt nicht zum "Rest"
 
 export function bisectLeft(a: number[], x: number): number {
   let lo = 0, hi = a.length
@@ -84,41 +99,131 @@ export function intervalSeries(tempoBlocks: { durationSec: number }[], pauses: n
   return out
 }
 
-/** Python `_stride_series`: Laeufe >= INTERVAL_SERIES_MIN Kandidaten mit Abstand (Ende -> Start) < maxGapS. */
-export function strideSeries(strides: { startSec: number; durationSec: number }[], maxGapS: number): number[][] {
-  const out: number[][] = []
-  let run: number[] = strides.length > 0 ? [0] : []
-  for (let i = 1; i < strides.length; i++) {
-    const a = strides[i - 1], b = strides[i]
-    if (b.startSec - (a.startSec + a.durationSec) < maxGapS) { run.push(i); continue }
-    if (run.length >= INTERVAL_SERIES_MIN) out.push(run)
-    run = [i]
+// ── Strides / Marathontempo (T-344) ──────────────────────────────────────────
+
+/** Python `_without_strides`: Geschwindigkeit ohne die Stride-Serien (Spanne = Tempo der Raender). */
+function withoutStrides(t: number[], vel: number[], found: StrideSpan[]): number[] {
+  const out = [...vel]
+  for (const group of strideGroups(found)) {
+    if (group.reduce((a, c) => a + c.durS, 0) / group.length >= SERIES_INTERVAL_MIN_S) continue
+    for (const c of group) {
+      const i = bisectLeft(t, c.startS)
+      const j = Math.min(bisectLeft(t, c.endS), t.length)
+      const edge = Math.min(vel[Math.max(i - 1, 0)], vel[Math.min(j, t.length - 1)])
+      for (let k = i; k < j; k++) out[k] = Math.min(vel[k], edge)
+    }
   }
-  if (run.length >= INTERVAL_SERIES_MIN) out.push(run)
   return out
 }
 
-/** Python `_window_peak`: hoechstes Mittel der Rohgeschwindigkeit ueber ein Fenster >= winS in [i0, i1]. */
-export function windowPeak(time: number[], vel: number[], i0: number, i1: number, winS: number): number {
-  let best = 0
-  let j = i0
-  for (let i = i0; i <= i1; i++) {
-    j = Math.max(j, i)
-    while (j <= i1 && time[j] - time[i] < winS) j++
-    if (j > i1) break
-    let sum = 0
-    for (let k = i; k <= j; k++) sum += vel[k]
-    best = Math.max(best, sum / (j - i + 1))
-  }
-  if (best === 0 && i1 >= i0) {
-    let sum = 0
-    for (let k = i0; k <= i1; k++) sum += vel[k]
-    best = sum / (i1 - i0 + 1)
-  }
-  return best
+/** Python `_span_values`: [distanceM, avgHr] zwischen zwei Zeitpunkten; null ohne passenden Stream. */
+function spanValues(t: number[], dist: number[] | null, hr: number[] | null, startS: number, endS: number):
+  [number | null, number | null] {
+  const i = bisectLeft(t, startS)
+  const j = Math.max(i, Math.min(bisectLeft(t, endS), t.length - 1))
+  const meters = dist ? pyRoundHalfEven(dist[j] - dist[i]) : null
+  const beats = hr ? hr.slice(i, j + 1).filter(h => h > 0) : []
+  return [meters, beats.length ? pyRound(beats.reduce((a, b) => a + b, 0) / beats.length, 1) : null]
 }
 
-// ── Workout Classification v5 ───────────────────────────────────────────────
+interface Span { startSec: number; durationSec: number }
+
+/** Python `_valid_speeds`: fehlende Messwerte (null, NaN, negativ) zaehlen als 0. */
+export function validSpeeds(values: (number | null)[]): number[] {
+  return values.map(v => (v != null && v >= 0 ? v : 0))
+}
+
+function overlaps(a: Span, b: Span): boolean {
+  return a.startSec < b.startSec + b.durationSec && b.startSec < a.startSec + a.durationSec
+}
+
+/** Python `_stride_blocks`: Funde der Stride-Suche -> [strides, intervalBlocks]. */
+function strideBlocks(
+  found: StrideSpan[], t: number[], dist: number[] | null, hr: number[] | null, baseSpeed: number,
+  shortMinMs: number, blocks: (Span & { avgPaceSec: number })[],
+): [WorkoutStrideSegment[], IntervalBlock[]] {
+  const inside = (c: StrideSpan) => {
+    const mid = (c.startS + c.endS) / 2
+    return blocks.some(b => b.startSec <= mid && mid <= b.startSec + b.durationSec
+      && b.durationSec > Math.max(STRIDE_MAX_S, 2 * c.durS)
+      && 1000 / b.avgPaceSec >= SAME_PACE_FRAC * c.avgV)
+  }
+  const strides: WorkoutStrideSegment[] = []
+  const reps: IntervalBlock[] = []
+  for (const group of strideGroups(found.filter(c => !inside(c)))) {
+    if (group.length < STRIDE_SERIES_MIN) continue
+    const isInterval = group.reduce((a, c) => a + c.durS, 0) / group.length >= SERIES_INTERVAL_MIN_S
+    for (const c of group) {
+      const [meters, avgHr] = spanValues(t, dist, hr, c.startS, c.endS)
+      if (!isInterval) {
+        strides.push({ startSec: c.startS, durationSec: c.durS, peakSpeedMs: pyRound(c.peakV, 3),
+          avgSpeedMs: pyRound(c.avgV, 3), distanceM: meters })
+      } else if (c.avgV >= shortMinMs) {
+        reps.push({ startSec: c.startS, durationSec: c.durS, avgPaceSec: pyRoundHalfEven(1000 / c.avgV), avgHr,
+          zone: _paceZone(c.avgV, baseSpeed), distanceM: meters })
+      }
+    }
+  }
+  return [strides, reps]
+}
+
+/** Python `_cut_out`: Teilstuecke von [a, b) (Sekunden ab t0), die in keinem Block liegen. */
+function cutOut(a: number, b: number, t0: number, blocks: Span[]): [number, number][] {
+  let pieces: [number, number][] = [[a, b]]
+  for (const x of blocks) {
+    const lo = Math.floor(x.startSec - t0)
+    const hi = Math.ceil(x.startSec + x.durationSec - t0)
+    pieces = pieces.flatMap(([p, q]) =>
+      ([[p, Math.min(q, lo)], [Math.max(p, hi), q]] as [number, number][]).filter(([u, v]) => u < v))
+  }
+  return pieces
+}
+
+/** Python `_marathon_block`: Bloecke >= 15 min in der M-Zone, >= 4 % schneller als der Rest, ohne vorhandene Bloecke. */
+function marathonBlocks(
+  t: number[], vel: number[], dist: number[] | null, hr: number[] | null,
+  paces: Record<string, number>, blocks: Span[],
+): TempoBlock[] {
+  const grid = secondGrid(t, vel)
+  if (grid.length < MP_MIN_S + MP_REST_MIN_S) return []
+  const pre = [0]
+  for (const v of grid) pre.push(pre[pre.length - 1] + v)
+  const n = grid.length
+  const slowMs = 2000 / (paces['M'] + paces['E_high'])
+  const fastMs = 2000 / (paces['M'] + paces['T'])
+  const runs: [number, number][] = []
+  for (let i = 0; i < n; i++) {
+    const lo = Math.max(0, i - MP_SMOOTH_S), hi = Math.min(n, i + MP_SMOOTH_S)
+    if ((pre[hi] - pre[lo]) / (hi - lo) < slowMs) continue
+    const last = runs[runs.length - 1]
+    if (last && i - last[1] <= MP_BRIDGE_S) last[1] = i + 1
+    else runs.push([i, i + 1])
+  }
+  const sum = (xs: number[]) => xs.reduce((s, v) => s + v, 0)
+  for (const [a, b] of runs.sort((x, y) => (x[0] - x[1]) - (y[0] - y[1]))) {
+    if (b - a < MP_MIN_S) break
+    const rest = [...grid.slice(0, a), ...grid.slice(b)].filter(v => v > TEMPO_MOVING_MS)
+    if (rest.length < MP_REST_MIN_S) continue
+    const found: TempoBlock[] = []
+    for (const [p, q] of cutOut(a, b, t[0], blocks)) {
+      const inner = grid.slice(p, q).filter(v => v > 0)
+      if (q - p < MP_MIN_S || !inner.length) continue
+      const mean = sum(inner) / inner.length
+      if (mean < slowMs || mean < MP_FASTER_THAN_REST * sum(rest) / rest.length) continue
+      const half = inner.length >> 1
+      const first = sum(inner.slice(0, half)) / half
+      const second = sum(inner.slice(half)) / (inner.length - half)
+      const [meters, avgHr] = spanValues(t, dist, hr, t[0] + p, t[0] + q)
+      found.push({ startSec: t[0] + p, durationSec: q - p, avgPaceSec: pyRoundHalfEven(1000 / mean),
+        paceDeviation: pyRound((first / second - 1) * 100, 1), zone: mean <= fastMs ? 'M' : 'T', avgHr,
+        distanceM: meters })
+    }
+    if (found.length) return found
+  }
+  return []
+}
+
+// ── Workout Classification v6 ───────────────────────────────────────────────
 
 /**
  * Derive stable easy-baseline speed (m/s) from VDOT anchor.
@@ -147,6 +252,7 @@ export interface WorkoutStrideSegment {
   startSec:    number
   durationSec: number
   peakSpeedMs: number  // m/s
+  avgSpeedMs:  number  // m/s
   // T-248: nur gesetzt, wenn ein Distanz-Stream mit passender Laenge uebergeben wurde
   // (sonst null) — spiegelt streams.py distance_m 1:1, deshalb kein optionales Feld.
   distanceM:   number | null
@@ -156,7 +262,7 @@ export interface IntervalBlock {
   startSec:   number
   durationSec: number
   avgPaceSec: number   // sec/km
-  avgHr?:     number
+  avgHr?:     number | null
   // T-248: dito WorkoutStrideSegment.distanceM
   distanceM:  number | null
   // T-193: aus _paceZone(avgMs, baseSpeed), fasst tatsaechliche Blockintensitaet. Optional
@@ -172,7 +278,7 @@ export interface TempoBlock {
   paceDeviation: number  // drift %, end vs start
   // T-248: wie interval_blocks — Docstring in streams.py versprach avg_hr fuer Tempo-Bloecke
   // schon vorher, das Feld fehlte. Gleiches Optional-Muster wie IntervalBlock.avgHr.
-  avgHr?:       number
+  avgHr?:       number | null
   distanceM:    number | null
   zone?:        'I' | 'T' | 'M'   // T-193: dito
 }
@@ -196,7 +302,7 @@ export interface WorkoutClassification {
 
 export function classifyWorkoutStructure(
   timeStream: number[],
-  velocityStream: number[],
+  rawVelocity: number[],
   heartrateStream?: number[],
   vdot?: number | null,
   // T-248: letzte Position, Default undefined → bit-identisches Verhalten fuer alle
@@ -204,6 +310,7 @@ export function classifyWorkoutStructure(
   distanceStream?: number[] | null,
 ): WorkoutClassification {
   const empty: WorkoutClassification = { workoutType: 'easy', strides: [], intervalBlocks: [], tempoBlocks: [] }
+  const velocityStream = validSpeeds(rawVelocity)
   const n = velocityStream.length
   if (n < 10 || n !== timeStream.length) return empty
   const distOk = distanceStream != null && distanceStream.length === n
@@ -221,23 +328,25 @@ export function classifyWorkoutStructure(
   // half-window ≈ 12 s on each side → total ~25 s
   const hw = Math.max(1, Math.round(12.0 / dtMedian))
 
+  const stridesFound = findStrides(timeStream, velocityStream)
+  const blockVel = withoutStrides(timeStream, velocityStream, stridesFound)  // Strides loesen keinen Block aus
+
   const smoothed: number[] = new Array(n)
   for (let i = 0; i < n; i++) {
     const lo = Math.max(0, i - hw)
     const hi = Math.min(n, i + hw + 1)
     let sum = 0; let cnt = 0
-    for (let j = lo; j < hi; j++) { sum += velocityStream[j]; cnt++ }
+    for (let j = lo; j < hi; j++) { sum += blockVel[j]; cnt++ }
     smoothed[i] = cnt > 0 ? sum / cnt : 0
   }
 
-  // ── Step 2: Varianz-Gate — uniformly paced run needs no structure analysis ──
+  // ── Step 2: Varianz-Gate — unterdrueckt nur die Block-Suche, nicht Strides/Marathontempo ──
   const posS = smoothed.filter(s => s > 0)
   if (posS.length === 0) return empty
   const meanS = posS.reduce((a, b) => a + b, 0) / posS.length
   if (meanS <= 0) return empty
   const varS = posS.reduce((a, b) => a + (b - meanS) ** 2, 0) / posS.length
-  const cv   = Math.sqrt(varS) / meanS
-  if (cv < 0.05) return empty
+  const uniform = Math.sqrt(varS) / meanS < 0.05
 
   // ── Step 3: Easy-Baseline ────────────────────────────────────────────────────
   // Priority 1 (VDOT anchor): VDOT-derived E_high speed when plausible.
@@ -257,6 +366,9 @@ export function classifyWorkoutStructure(
   }
   if (baseSpeed <= 0) return empty
 
+  const paces: Record<string, number> | null = anchoredBase !== null ? trainingPaces(vdot as number) : null
+  const shortMinMs = paces ? 1000 / (paces['T'] + SHORT_BLOCK_TOL_S) : baseSpeed * 1.10
+
   // Hysteresis: enter at +10%, exit at +5%
   const enterThr = baseSpeed * 1.10
   const exitThr  = baseSpeed * 1.05
@@ -265,7 +377,7 @@ export function classifyWorkoutStructure(
   const rawBlocks: [number, number][] = []   // [startIdx, endIdx]
   let inBlock = false
   let blkStart = 0
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < (uniform ? 0 : n); i++) {
     const s = smoothed[i]
     if (!inBlock) {
       if (s >= enterThr) { inBlock = true; blkStart = i }
@@ -274,7 +386,6 @@ export function classifyWorkoutStructure(
     }
   }
   if (inBlock) rawBlocks.push([blkStart, n - 1])
-  if (rawBlocks.length === 0) return empty
 
   // ── Step 5: Merge ueber die echte Langsam-Phase (<= 25 s, T-308) + Merge-Guard (≥45s) ────
   // T-308: max. echte Langsam-Phase = Glaettungsfenster (2 x 12 s + 1 Sample ~ 25 s): eine kuerzere Pause
@@ -288,7 +399,7 @@ export function classifyWorkoutStructure(
     return cnt > 0 ? sum / cnt : 0
   }
 
-  const mergedBlocks: [number, number][] = [rawBlocks[0]]
+  const mergedBlocks: [number, number][] = rawBlocks.slice(0, 1)
   for (let k = 1; k < rawBlocks.length; k++) {
     const [s2, e2] = rawBlocks[k]
     const [s1, e1] = mergedBlocks[mergedBlocks.length - 1]
@@ -314,7 +425,6 @@ export function classifyWorkoutStructure(
   // ── Step 6: Classify each merged block by duration ──────────────────────────
   const MIN_TEMPO_S    = 180   // ≥ 3 min → tempo
   const MIN_INTERVAL_S = 45   // ≥ 45 s  → interval
-  const MIN_STRIDE_S   = 8    // ≥ 8 s   → stride candidate; shorter = GPS spike
 
   const hrUsable = (() => {
     if (!heartrateStream || heartrateStream.length !== n) return false
@@ -322,11 +432,9 @@ export function classifyWorkoutStructure(
     return nValid / n >= 0.40
   })()
 
-  let strides:          WorkoutStrideSegment[] = []
-  const intervalBlocks: IntervalBlock[]        = []
-  const tempoBlocks:    TempoBlock[]           = []
-  const strideCands:    [WorkoutStrideSegment, boolean, boolean][] = []   // (Stride, geglaettet Zone I, Rohspitze Zone I)
-  const tempoIdx:       [number, number, number][] = []                   // (startI, endI, avgMs) je Tempo-Block
+  let intervalBlocks: IntervalBlock[] = []
+  let tempoBlocks:    TempoBlock[]    = []
+  const tempoIdx:     [number, number, number][] = []                   // (startI, endI, avgMs) je Tempo-Block
 
   for (const [blkS, blkE] of mergedBlocks) {
     const segT  = timeStream[blkE] - timeStream[blkS]
@@ -334,7 +442,7 @@ export function classifyWorkoutStructure(
     const avgMs = segV.length > 0 ? segV.reduce((a, b) => a + b, 0) / segV.length : 0
     const paceSec = avgMs > 0 ? Math.round(1000 / avgMs) : 0
 
-    let avgHr: number | undefined
+    let avgHr: number | null = null
     if (hrUsable && heartrateStream) {
       const hrSeg = heartrateStream.slice(blkS, blkE + 1).filter(h => h > 0)
       // T-248: 1 Nachkommastelle wie Python round(seg_hr, 1) — bisher rundete Math.round()
@@ -349,21 +457,11 @@ export function classifyWorkoutStructure(
     // T-307: half-to-even wie Python round() — 0,1-m-Distanzen ergeben echte .5-Gleichstaende (18.10.: 294.5 -> 294).
     const segDistanceM = distOk ? pyRoundHalfEven(distanceStream![blkE] - distanceStream![blkS]) : null
 
-    if (segT < MIN_STRIDE_S) continue  // GPS spike — skip
+    if (segT < MIN_INTERVAL_S) continue  // kurze Spitzen sind Sache der Stride-Suche
 
-    if (segT < MIN_INTERVAL_S) {
-      // Short peak → stride candidate; T-308: Zone-I-Pruefung nach der Schleife
-      const peakMs = Math.max(...segV)
-      const rawPeak = windowPeak(timeStream, velocityStream, blkS, blkE, MIN_STRIDE_S)
-      strideCands.push([{
-        startSec:    timeStream[blkS],
-        durationSec: Math.round(segT),
-        peakSpeedMs: Math.round(peakMs * 1000) / 1000,
-        distanceM:   segDistanceM,
-      }, _paceZone(peakMs, baseSpeed) === 'I', _paceZone(rawPeak, baseSpeed) === 'I'])
-    } else if (segT < MIN_TEMPO_S) {
+    if (segT < MIN_TEMPO_S) {
       // 45s–179s → interval block
-      if (paceSec > 0) {
+      if (paceSec > 0 && avgMs >= shortMinMs) {
         intervalBlocks.push({ startSec: timeStream[blkS], durationSec: Math.round(segT), avgPaceSec: paceSec, avgHr, zone: _paceZone(avgMs, baseSpeed), distanceM: segDistanceM })
       }
     } else {
@@ -397,12 +495,6 @@ export function classifyWorkoutStructure(
     }
   }
 
-  // ── T-308: Stride mit geglaetteter Zone-I-Spitze; kurze (Rohspitze Zone I) nur als Serie ────
-  const rawFast = strideCands.filter(c => c[2]).map(c => c[0])
-  const inSeries = new Set<WorkoutStrideSegment>()
-  for (const run of strideSeries(rawFast, MIN_TEMPO_S)) for (const i of run) inSeries.add(rawFast[i])
-  strides = strideCands.filter(([c, sm]) => sm || inSeries.has(c)).map(c => c[0])
-
   // ── T-308: Tempo-lange Reps mit echter Trabpause und I-Tempo = Intervalle ────
   const pauses: number[] = [0]
   for (let i = 1; i < tempoIdx.length; i++) {
@@ -410,9 +502,8 @@ export function classifyWorkoutStructure(
       Math.min(tempoIdx[i - 1][2], tempoIdx[i][2]) * MERGE_SLOW_FRAC))
   }
   let iThr: number
-  if (anchoredBase !== null) {
-    const pz = trainingPaces(vdot as number)
-    iThr = (1000 / pz['T'] + 1000 / pz['I']) / 2
+  if (paces) {
+    iThr = (1000 / paces['T'] + 1000 / paces['I']) / 2
   } else {
     iThr = baseSpeed * INTERVAL_I_REL
   }
@@ -426,11 +517,31 @@ export function classifyWorkoutStructure(
       if (!series.has(i)) return
       intervalBlocks.push({ startSec: b.startSec, durationSec: b.durationSec, avgPaceSec: b.avgPaceSec, avgHr: b.avgHr, zone: b.zone, distanceM: b.distanceM })
     })
-    const keep = tempoBlocks.filter((_, i) => !series.has(i))
-    tempoBlocks.length = 0
-    tempoBlocks.push(...keep)
+    tempoBlocks = tempoBlocks.filter((_, i) => !series.has(i))
     intervalBlocks.sort((a, b) => a.startSec - b.startSec)
   }
+
+  const hrOk = hrUsable && heartrateStream ? heartrateStream : null
+  const distArr = distOk ? distanceStream! : null
+  const [foundStrides, foundReps] = strideBlocks(
+    stridesFound, timeStream, distArr, hrOk, baseSpeed, shortMinMs, [...tempoBlocks, ...intervalBlocks])
+  // T-344: keine Zeit zaehlt doppelt — Tempobloecke haben Vorrang vor Wiederholungen der Stride-Suche
+  const seriesIntervals = foundReps.filter(r => !tempoBlocks.some(b => overlaps(r, b)))
+  if (foundStrides.length || seriesIntervals.length) {
+    const explained: Span[] = [...foundStrides, ...seriesIntervals]
+    intervalBlocks = [...intervalBlocks.filter(b => !explained.some(c => overlaps(b, c))), ...seriesIntervals]
+      .sort((a, b) => a.startSec - b.startSec)
+  }
+
+  if (paces) {
+    const mp = marathonBlocks(timeStream, blockVel, distArr, hrOk, paces, [...tempoBlocks, ...intervalBlocks])
+    tempoBlocks = [...tempoBlocks, ...mp].sort((a, b) => a.startSec - b.startSec)
+  }
+  // Spitzen innerhalb eines Tempoblocks gehoeren zu diesem (Intervallbloecke sind oben schon ersetzt)
+  const strides = foundStrides.filter(s => !tempoBlocks.some(b => {
+    const mid = s.startSec + s.durationSec / 2
+    return b.startSec <= mid && mid <= b.startSec + b.durationSec
+  }))
 
   // ── Determine workoutType from what was found ────────────────────────────────
   const hasStrides   = strides.length > 0
@@ -448,16 +559,16 @@ export function classifyWorkoutStructure(
   return { workoutType, strides, intervalBlocks, tempoBlocks }
 }
 
-// ── Stride detection from velocity stream ────────────────────────────────────
+// ── Stride-Auswertung (dieselbe Suche wie die Erkennung, T-344) ──────────────
 
 export interface StrideSegment {
-  startSec:   number
-  endSec:     number
+  n:           number
+  startSec:    number
   durationSec: number
-  distanceM:  number
+  distanceM:   number | null
   peakPaceSec: number   // fastest point, sec/km
   avgPaceSec:  number   // average over segment
-  peakHr?:    number
+  peakHr:      number | null
 }
 
 export interface StrideAnalysis {
@@ -465,132 +576,41 @@ export interface StrideAnalysis {
   strideCount:       number
   avgPeakPaceSec:    number | null   // T-171: null = keine Strides (wie streams.py)
   fastestPaceSec:    number | null   // T-171: dito
-  thresholdMs:       number
   avgRecoverySec:    number | null   // avg recovery gap between strides
 }
 
+/** Zwilling von streams_classify.detect_strides; _avgPaceSec bleibt fuer Aufrufer, wird nicht genutzt. */
 export function detectStrides(
   streams: ActivityStreams,
-  avgPaceSec: number,
+  _avgPaceSec: number,
   vdot?: number | null,
 ): StrideAnalysis {
-  const { time, velocity_smooth, heartrate } = streams
-  const n = velocity_smooth.length
-  if (n < 10) {
-    return { strides: [], strideCount: 0, avgPeakPaceSec: null, fastestPaceSec: null, thresholdMs: 0, avgRecoverySec: null }
-  }
-
-  const avgSpeedMs = avgPaceSec > 0 ? 1000 / avgPaceSec : 0
-
-  // Compute activity median for VDOT plausibility gate
-  const posVel = velocity_smooth.filter(v => v > 0)
-  const sortedVel = [...posVel].sort((a, b) => a - b)
-  const actMedianMs = sortedVel.length > 0 ? sortedVel[Math.floor(sortedVel.length / 2)] : avgSpeedMs
-
-  // VDOT anchor: use VDOT-derived E_high as reference when plausible.
-  // This makes thresholds athlete-specific (absolute) instead of relative to
-  // session average, which is elevated in work-dominant runs.
-  const anchoredEasyMs = _vdotAnchor(vdot, actMedianMs)
-  const refSpeedMs     = anchoredEasyMs ?? avgSpeedMs
-
-  // Raised thresholds (v3): 1.25× ref for peak (was 1.15), 1.12× for trace boundary (was 1.08).
-  // At typical Easy 5:30/km, 1.25× ≈ 4:24/km — clearly sprint territory, not GPS drift.
-  const peakThreshold = refSpeedMs * 1.25
-  const baselineMs    = refSpeedMs * 1.12
-
-  const DWELL_MIN_S    = 3.0   // smoothed speed must stay ≥ peakThreshold for ≥3s contiguously
-  const MIN_STRIDE_DUR = 10    // seconds (raised from 8)
-
-  // 5-point moving average to reduce GPS noise
-  const smoothed: number[] = new Array(n)
-  for (let i = 0; i < n; i++) {
-    const slice = velocity_smooth.slice(Math.max(0, i - 2), Math.min(n, i + 3))
-    smoothed[i] = slice.reduce((s, x) => s + x, 0) / slice.length
-  }
-
-  // Step 1: Find strict local peaks ≥ peakThreshold (5-point local max)
-  let peakIdxs: number[] = []
-  for (let i = 2; i < n - 2; i++) {
-    if (
-      smoothed[i] >= peakThreshold &&
-      smoothed[i] >= smoothed[i - 1] && smoothed[i] >= smoothed[i - 2] &&
-      smoothed[i] >= smoothed[i + 1] && smoothed[i] >= smoothed[i + 2]
-    ) {
-      peakIdxs.push(i)
+  const t = streams.time ?? []
+  const hr = streams.heartrate
+  const found = classifyWorkoutStructure(
+    t, streams.velocity_smooth ?? [], hr, vdot, streams.distance as number[] | undefined,
+  ).strides
+  const strides: StrideSegment[] = found.map((s, i) => {
+    const end = s.startSec + s.durationSec
+    const beats = (hr ?? []).filter((h, k) => h && t[k] >= s.startSec && t[k] <= end)
+    return {
+      n: i + 1,
+      startSec: s.startSec,
+      durationSec: s.durationSec,
+      distanceM: s.distanceM,
+      peakPaceSec: pyRoundHalfEven(1000 / s.peakSpeedMs),
+      avgPaceSec: pyRoundHalfEven(1000 / s.avgSpeedMs),
+      peakHr: beats.length ? pyRoundHalfEven(Math.max(...beats)) : null,
     }
-  }
-
-  // Step 1b: Dwell-Gate — smoothed speed must stay ≥ peakThreshold for ≥ DWELL_MIN_S seconds
-  // contiguously around the peak. Eliminates single-sample GPS spikes.
-  peakIdxs = peakIdxs.filter(peakI => {
-    let lo = peakI; let hi = peakI
-    while (lo > 0     && smoothed[lo - 1] >= peakThreshold) lo--
-    while (hi < n - 1 && smoothed[hi + 1] >= peakThreshold) hi++
-    const dwellS = hi > lo ? time[hi] - time[lo] : 0
-    return dwellS >= DWELL_MIN_S
   })
-
-  // Step 2: For each peak, trace back/forward to baseline crossing
-  const strides: StrideSegment[] = []
-
-  for (const peakIdx of peakIdxs) {
-    // Enforce ≥15s recovery gap from previous stride
-    if (strides.length > 0) {
-      const recoverySec = time[peakIdx] - strides[strides.length - 1].endSec
-      if (recoverySec < 15) continue
-    }
-
-    // Trace back to baseline
-    let startIdx = peakIdx
-    while (startIdx > 0 && smoothed[startIdx - 1] > baselineMs) startIdx--
-    // Trace forward to baseline
-    let endIdx = peakIdx
-    while (endIdx < n - 1 && smoothed[endIdx + 1] > baselineMs) endIdx++
-
-    const tStart = time[startIdx]
-    const tEnd   = time[endIdx]
-    const dur    = tEnd - tStart
-
-    if (dur < MIN_STRIDE_DUR || dur > 60) continue
-
-    const seg    = smoothed.slice(startIdx, endIdx + 1)
-    // Parity (T-171): Python nimmt die geglaettete Geschwindigkeit AM erkannten Peak-Index
-    // (streams.py `peak_ms = smoothed[peak]`), nicht das Maximum ueber das gesamte getracete
-    // Fenster. Das Fenster laeuft bis zur Baseline-Kreuzung und kann ein spaeteres, hoeheres
-    // lokales Maximum enthalten -- `Math.max(...seg)` lieferte dadurch systematisch eine zu
-    // schnelle Peak-Pace (4-15 s/km) gegenueber der Referenz.
-    const peakMs = smoothed[peakIdx]
-    const avgMs  = seg.reduce((s, v) => s + v, 0) / seg.length
-    const distM  = Math.round(avgMs * dur)
-    if (distM < 30 || distM > 250) continue
-
-    const hrSeg  = heartrate?.slice(startIdx, endIdx + 1)
-    const peakHr = hrSeg && hrSeg.length > 0 ? Math.max(...hrSeg) : undefined
-
-    strides.push({
-      startSec:    tStart,
-      endSec:      tEnd,
-      durationSec: Math.round(dur),
-      distanceM:   distM,
-      peakPaceSec: peakMs > 0 ? Math.round(1000 / peakMs) : 0,
-      avgPaceSec:  avgMs  > 0 ? Math.round(1000 / avgMs)  : 0,
-      peakHr,
-    })
+  const paces = strides.map(s => s.peakPaceSec)
+  const gaps = strides.slice(1).map((b, i) => b.startSec - strides[i].startSec - strides[i].durationSec)
+  const mean = (xs: number[]) => xs.length ? pyRoundHalfEven(xs.reduce((a, b) => a + b, 0) / xs.length) : null
+  return {
+    strides,
+    strideCount: strides.length,
+    fastestPaceSec: paces.length ? Math.min(...paces) : null,
+    avgPeakPaceSec: mean(paces),
+    avgRecoverySec: mean(gaps),
   }
-
-  // Recovery gap stats
-  const recoveryGaps = strides.slice(1).map((s, i) => s.startSec - strides[i].endSec)
-  const avgRecoverySec = recoveryGaps.length > 0
-    ? Math.round(recoveryGaps.reduce((a, b) => a + b, 0) / recoveryGaps.length) : null
-
-  // T-171: ohne Strides ist das KEINE Pace 0, sondern "nicht anwendbar" -> null (wie
-  // streams.py). Die 0 war nicht bloss kosmetisch: aggregateStrideTrend nutzt
-  // `sd.avgPeakPaceSec ?? <Fallback>`, und 0 ist nicht nullish — die 0 rutschte also
-  // durch den Fallback hindurch und landete als 0:00/km im Strides-Trend.
-  const avgPeakPaceSec = strides.length > 0
-    ? Math.round(strides.reduce((s, st) => s + st.peakPaceSec, 0) / strides.length) : null
-  const fastestPaceSec = strides.length > 0
-    ? Math.min(...strides.map(st => st.peakPaceSec)) : null
-
-  return { strides, strideCount: strides.length, avgPeakPaceSec, fastestPaceSec, thresholdMs: peakThreshold, avgRecoverySec }
 }

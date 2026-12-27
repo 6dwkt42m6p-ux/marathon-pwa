@@ -1,22 +1,26 @@
 // Inhalt: Plan-gefuehrte Segmentsuche — sucht die geplante Struktur (struktur_daten) direkt im Stream.
 // Zweck: Zwilling von streams_plan_match.py (Python = Referenz, T-304/T-305): intervals/tempo (n schnellste
 //   nicht ueberlappende Fenster der Rep-Laenge), longrun_ff (ein Fenster ab ~wu_km), test (T-191-Testsegment),
-//   strides (isolierte Fenster nach wu_km). Fassade matchBlocksToPlan: Plan-Pfad, sonst generisch.
+//   strides (isolierte Fenster nach wu_km). Ausser strides/test nur Treffer mit Kontrast (T-344),
+//   ausgenommen die ohne Pause durchgelaufene Serie (continuousSeries). Fassade matchBlocksToPlan: Plan-Pfad, sonst generisch.
 // Einstieg: findPlannedSegments, matchBlocksToPlan, testSegmentSpan, planMatchStatusText,
-//   planMatchHeaderSuffix, PLAN_KIND_HEADER_LABELS, PLAN_MATCH_VERSION.
+//   planMatchHeaderSuffix, planMatchResultText, PLAN_KIND_HEADER_LABELS, PLAN_MATCH_VERSION.
 // Abschnitte: Konstanten · Easy-Anker · Stream-Vorbereitung · Fenster/Greedy · Testsegment · Ergebnis
-//   · Fassade · Anzeige-Texte (T-306-Desktop-Texte).
+//   · Ergebnis-Status (T-344) · Fassade · Anzeige-Texte (T-306-Desktop-Texte).
 // Paritaet (T-171/T-283): Stream-Fixtures tests/fixtures/parity (match_blocks_to_plan), Rundung wie Python
 //   round() ueber ../pyRound. Konstanten nur Verhaeltnisse (T-011); Bewertung nur ueber executionQuality.
-// Regeln: importiert ../analytics, ../vdot, ../pyRound, ./classify. NICHT im Index ./strava re-exportiert
+// Regeln: importiert ../analytics, ../vdot, ../pyRound, ./classify, ./strides. NICHT im Index ./strava re-exportiert
 //   (analytics importiert den Index -> Laufzeitzyklus, Gate importGraph.test.ts); Importe direkt hierher.
 import {
-  executionQuality, matchBlocksGeneric, EXEC_TOL_BY_ZONE, EXEC_TOL_FALLBACK_BY_ZONE,
+  executionQuality, matchBlocksGeneric, dataQualityScore, DQ_PACE_MIN_SCORE, EXEC_TOL_BY_ZONE, EXEC_TOL_FALLBACK_BY_ZONE,
   type ExecutionQualityResult, type MatchBlocksToPlanResult, type MatchedRep,
 } from '../analytics'
 import { trainingPaces, formatPace, ZONES, vo2AtVelocity, type ZoneKey } from '../vdot'
 import { pyRound, pyRoundHalfEven } from '../pyRound'
-import { classifyWorkoutStructure, bisectLeft, slowRunS, type WorkoutClassification } from './classify'
+import {
+  classifyWorkoutStructure, validSpeeds, bisectLeft, slowRunS, MP_FASTER_THAN_REST, type WorkoutClassification,
+} from './classify'
+import { findStrides, STRIDE_SERIES_MIN } from './strides'
 import type { ActivityStreams } from './types'
 import type { WorkoutStrukturDaten } from '../plan'
 
@@ -31,7 +35,19 @@ export const PLAN_MATCHED_MIN_FRAC = 0.5
 export const PLAN_SPIKE_FACTOR = 1.5
 export const PLAN_SPIKE_REF_PCTL = 0.95
 export const PLAN_STRIDES_WU_MIN_FRAC = 0.5
-export const PLAN_MATCH_VERSION = 2   // T-308: generischer Fallback geaendert
+export const PLAN_MATCH_VERSION = 3   // T-344: Stride-Suche + ergebnisStatus
+export const PLAN_OTHER_DUR_RATIO = 2.0     // Belastungen < 1/2 bzw. > 2 x Rep-Dauer = andere Einheit
+export const PLAN_SHORT_WINDOW_FRAC = 0.25  // Zieltempo schon ueber 1/4 Rep erreicht = Grenzfall
+export const DQ_GAP_S = 30                // T-344: laengere Luecke im Zeit-Stream ...
+export const DQ_GAP_MOVING_MS = 1.0       // ... mit diesem Schnitt laut Distanz = weitergelaufen (sonst Autopause)
+export const DQ_GAP_MAX_SHARE = 0.10      // ab diesem Anteil der Laufzeit ist "nicht gelaufen" nicht belegbar
+// Kontrast (T-344)
+export const PLAN_RECOVERY_SPEED_FRAC = 0.9  // Erholung = lokales Tempo < 90 % des Fensters
+export const PLAN_SMOOTH_HALF_S = 5          // halbes Fenster fuer das lokale Tempo
+export const PLAN_RECOVERY_MIN_S = 4 * PLAN_SMOOTH_HALF_S  // ... so lange am Stueck (hoechstens halbe Pause)
+export const PLAN_BLOCK_MAX_RATIO = 1.75     // schnelles Stueck >= 1,75 x Fenster = Teil eines Blocks
+export const PLAN_REST_RUN_MIN_FRAC = 0.25   // Einzelblock: Restlauf-Vergleich erst ab Rest >= 1/4 Blockdauer
+export const PLAN_CONTINUOUS_EXTRA_FRAC = 0.25  // durchgelaufene Serie: hoechstens Arbeit + Pausen + 1/4 der Arbeit (D-040)
 const SUPPORTED_KINDS = ['intervals', 'tempo', 'longrun_ff', 'test', 'strides']
 const M_PER_KM = 1000
 const SEC_PER_MIN = 60
@@ -60,11 +76,15 @@ export interface PlanSegment {
   found:       boolean
 }
 
+export type ErgebnisStatus = 'gefunden' | 'teilweise' | 'nicht_gelaufen' | 'andere_einheit' | 'unsicher'
+
 export interface PlanMatchResult extends MatchBlocksToPlanResult {
+  ergebnisStatus?: ErgebnisStatus
   status:          'found' | 'partial' | 'missed'
   segments:        PlanSegment[]
   fastestPaceSec?: number | null
   source:          'plan' | 'generic'
+  rejected?:       boolean   // mangels Kontrast verworfen (T-344)
 }
 
 /** Python `_finite_pos`: endliche Zahl > 0, sonst null (auch fuer null/undefined/Strings). */
@@ -90,7 +110,7 @@ function anchorPaces(planned: Planned, vdot: unknown): Record<ZoneKey, number> |
 
 // ── Stream-Vorbereitung ──────────────────────────────────────────────────────
 
-interface Prep { n: number; t: number[]; d: number[]; mt: number[]; hs: number[]; hc: number[] }
+interface Prep { n: number; t: number[]; d: number[]; mt: number[]; hs: number[]; hc: number[]; v?: number[] }
 
 /** Python `_prepare`: Zeit, kumulative Distanz (GPS-Sprung-gefiltert), Bewegungszeit, HF-Praefixsummen. */
 function prepare(streams: ActivityStreams | null | undefined, easyPace: number | null, rPace: number | null): Prep | null {
@@ -256,7 +276,8 @@ export interface TestSegmentSpan { distanceM: number; durationS: number; startSe
 /** Zwilling von streams_classify._test_segment_span (Lage des T-191-Testsegments; LTHR nicht portiert). */
 export function testSegmentSpan(streams: ActivityStreams | null | undefined, vdot: number | null): TestSegmentSpan | null {
   if (!streams) return null
-  const time = streams.time, vel = streams.velocity_smooth, dist = streams.distance
+  const time = streams.time, dist = streams.distance
+  const vel = streams.velocity_smooth && validSpeeds(streams.velocity_smooth)
   let hr: number[] | undefined = streams.heartrate
   if (!time || !time.length || !vel || !vel.length || !dist || !dist.length) return null
   if (time.length !== vel.length || time.length !== dist.length) return null
@@ -311,6 +332,108 @@ export function testSegmentSpan(streams: ActivityStreams | null | undefined, vdo
 
 // ── Ergebnis ─────────────────────────────────────────────────────────────────
 
+// ── Kontrast (T-344) ─────────────────────────────────────────────────────────
+
+/** Python `_local_speeds`: Tempo (m/s) je Sample ueber +-PLAN_SMOOTH_HALF_S Sekunden. */
+function localSpeeds(prep: Prep): number[] {
+  const { t, d, n } = prep
+  const out = new Array<number>(n).fill(0)
+  let lo = 0, hi = 0
+  for (let k = 0; k < n; k++) {
+    while (t[k] - t[lo] > PLAN_SMOOTH_HALF_S) lo++
+    while (hi < n - 1 && t[hi + 1] - t[k] <= PLAN_SMOOTH_HALF_S) hi++
+    const [a, b] = hi > lo ? [lo, hi] : [Math.max(k - 1, 0), Math.max(k, 1)]
+    out[k] = t[b] > t[a] ? (d[b] - d[a]) / (t[b] - t[a]) : 0
+  }
+  return out
+}
+
+/** Python `_in_longer_block`: Fenster liegt in einem gleich schnellen, deutlich laengeren Stueck. */
+function inLongerBlock(prep: Prep, i: number, j: number, restS: number | null): boolean {
+  const { t, d, mt, n } = prep
+  const v = prep.v as number[]
+  const need = restS ? Math.min(PLAN_RECOVERY_MIN_S, PLAN_REST_FRAC * restS) : PLAN_RECOVERY_MIN_S
+  const slow = PLAN_RECOVERY_SPEED_FRAC * (d[j] - d[i]) / (mt[j] - mt[i])
+  const limit = PLAN_BLOCK_MAX_RATIO * (mt[j] - mt[i])
+  let mid = Math.floor((i + j) / 2)
+  if (v[mid] < slow) {   // Fenster quer ueber den Blockrand: im schnellen Teil ansetzen, nicht in der Erholung
+    const ref = v.slice(i, j + 1).sort((a, b) => a - b)[Math.floor((j - i) * 3 / 4)]
+    const center = mid
+    let best = -1
+    for (let k = i; k <= j; k++) if (v[k] >= ref && (best < 0 || Math.abs(k - center) < Math.abs(best - center))) best = k
+    mid = best
+  }
+  const ends = [-1, 1].map(step => {
+    let k = mid, edge = mid, low = 0
+    while (k + step >= 0 && k + step < n && low < need && Math.abs(mt[edge] - mt[mid]) < limit) {
+      k += step
+      if (v[k] < slow) low += Math.abs(t[k] - t[k - step])
+      else { low = 0; edge = k }
+    }
+    return edge
+  })
+  return mt[ends[1]] - mt[ends[0]] >= limit
+}
+
+/** Python `_stands_out`: Median-Tempo des Blocks >= 4 % ueber dem Restlauf (oder kaum Restlauf). */
+function standsOut(prep: Prep, i: number, j: number): boolean {
+  const { d, mt } = prep
+  const v = prep.v as number[]
+  const mov = mt[j] - mt[i]
+  const restM = d[d.length - 1] - d[0] - (d[j] - d[i]), restS = mt[mt.length - 1] - mov
+  if (restS < PLAN_REST_RUN_MIN_FRAC * mov || restM <= 0) return true
+  const inside: number[] = []
+  for (let k = i + 1; k <= j; k++) if (mt[k] > mt[k - 1]) inside.push(v[k])
+  inside.sort((a, b) => a - b)
+  return inside[Math.floor(inside.length / 2)] >= MP_FASTER_THAN_REST * restM / restS
+}
+
+/** Python `_continuous_series`: Teile einer ohne Pause durchgelaufenen Serie (reps gleiche Stuecke), sonst []. */
+function continuousSeries(prep: Prep, reps: number, rep: number, byDistance: boolean, restS: number | null,
+  target: number, thr: number): Cand[] {
+  const { t, d, mt, n } = prep
+  const v = prep.v as number[]
+  const axis = byDistance ? d : mt
+  const work = reps * rep
+  let pauses = (reps - 1) * (restS ?? 0)
+  if (byDistance) pauses *= M_PER_KM / target   // Pausenzeit als Strecke im Soll-Tempo
+  const need = restS ? Math.min(PLAN_RECOVERY_MIN_S, PLAN_REST_FRAC * restS) : PLAN_RECOVERY_MIN_S
+  const slow = PLAN_RECOVERY_SPEED_FRAC * M_PER_KM / target
+  const spans: [number, number][] = []
+  let start: number | null = null, edge = 0, low = 0
+  for (let k = 0; k < n; k++) {
+    if (v[k] >= slow) {
+      start ??= k
+      edge = k
+      low = 0
+    } else if (start !== null) {
+      low += t[k] - t[k - 1]
+      if (low >= need) {
+        spans.push([start, edge])
+        start = null
+      }
+    }
+  }
+  if (start !== null) spans.push([start, edge])
+  for (const [i, j] of spans) {
+    const size = axis[j] - axis[i], dist = d[j] - d[i]
+    if (size < PLAN_TRUNC_MIN_FRAC * work || size > work + pauses + PLAN_CONTINUOUS_EXTRA_FRAC * work) continue
+    if (dist <= 0 || (mt[j] - mt[i]) / (dist / M_PER_KM) > thr || !standsOut(prep, i, j)) continue
+    const cuts: number[] = []
+    for (let q = 0; q < reps; q++) {
+      const x = axis[i] + size * q / reps
+      let c = i
+      while (c < j && axis[c] < x) c++
+      cuts.push(c)
+    }
+    cuts.push(j)
+    return cuts.slice(1)
+      .map((b, q): Cand => [0, cuts[q], b])
+      .filter(([, a, b]) => d[b] > d[a] && mt[b] > mt[a])
+  }
+  return []
+}
+
 function segment(prep: Prep, i: number, j: number, target: number, thr: number, ok = true): PlanSegment {
   const { t, d, mt, hs, hc } = prep
   const dist = d[j] - d[i], mov = mt[j] - mt[i]
@@ -324,6 +447,20 @@ function segment(prep: Prep, i: number, j: number, target: number, thr: number, 
     avgHr: nHr ? pyRound((hs[j] - hs[i]) / nHr, 1) : null,
     found: ok && pace <= thr,
   }
+}
+
+/** Python `_stride_picks`: Fenster aus der Stride-Suche (hoechstens plannedN), ab minStartM. */
+function stridePicks(prep: Prep, streams: ActivityStreams, plannedN: number, minStartM: number): Cand[] {
+  const { t, d, mt, n } = prep
+  const vel = streams.velocity_smooth
+  if (!vel || vel.length !== n) return []
+  const picks: Cand[] = []
+  for (const c of findStrides(t, vel, plannedN)) {
+    const i = bisectLeft(t, c.startS)
+    const j = Math.min(bisectLeft(t, c.endS), n - 1)
+    if (j > i && d[i] >= minStartM && d[j] > d[i] && mt[j] > mt[i]) picks.push([NaN, i, j])
+  }
+  return picks
 }
 
 function status(found: number, planned: number): PlanMatchResult['status'] {
@@ -380,9 +517,11 @@ export function findPlannedSegments(
   let thr = target + PLAN_FOUND_TOL_FACTOR * tol
   if (easy) thr = Math.min(thr, easy)
 
+  prep.v = localSpeeds(prep)
   let picks: Cand[] = []
   let cands: Cand[] = []
   let demote = new Set<string>()
+  let minStart = 0
   if (kind === 'test') {
     const span = testSegmentSpan(streams, finitePos(vdot))
     if (span && span.distanceM >= PLAN_TEST_MIN_LEN_FRAC * (repM as number)) {
@@ -399,29 +538,47 @@ export function findPlannedSegments(
   } else if (kind === 'longrun_ff') {
     const wuKm = finitePos(p.wu_km) ?? 0
     const minStart = wuKm * M_PER_KM * (1 - PLAN_FF_WU_SLACK_FRAC)
-    picks = select(prep, candidates(prep, repM as number, true, minStart), 1, 0)
+    cands = candidates(prep, repM as number, true, minStart)
+    demote = new Set(cands.filter(c => c[0] <= thr && !standsOut(prep, c[1], c[2])).map(c => pairKey(c[1], c[2])))
+    picks = select(prep, cands, 1, 0, demote)
   } else {
     const rest = finitePos(p.rest_sec)
     const halfRest = rest ? PLAN_REST_FRAC * rest : 0
     const cap = reps > 1 && rest ? halfRest : null
     const length = (repM || repSec) as number
     const byDistance = !!repM
-    let minStart = 0
     if (kind === 'strides') minStart = (finitePos(p.wu_km) ?? 0) * M_PER_KM * PLAN_STRIDES_WU_MIN_FRAC
     cands = candidates(prep, length, byDistance, minStart, cap)
     if (kind === 'strides') {
       demote = new Set(cands
         .filter(c => c[0] <= thr && flankFast(prep, c, length, byDistance, easy, thr))
         .map(c => pairKey(c[1], c[2])))
+    } else {
+      const fails = reps > 1
+        ? (c: Cand) => inLongerBlock(prep, c[1], c[2], rest)
+        : (c: Cand) => !standsOut(prep, c[1], c[2])
+      demote = new Set(cands.filter(c => c[0] <= thr && fails(c)).map(c => pairKey(c[1], c[2])))
     }
     picks = select(prep, cands, Math.trunc(reps), halfRest, demote)
   }
 
-  const segments = picks.map(([, i, j]) => segment(prep, i, j, target, thr, !demote.has(pairKey(i, j))))
+  let segments = picks.map(([, i, j]) => segment(prep, i, j, target, thr, !demote.has(pairKey(i, j))))
+  if (kind === 'strides') {  // T-344: kurze Strides verwaessern das Fenster -> Stride-Suche, falls sie mehr findet
+    const alt = stridePicks(prep, streams as ActivityStreams, Math.trunc(reps), minStart)
+      .map(([, i, j]) => segment(prep, i, j, target, thr))
+    const nAlt = alt.filter(s => s.found).length   // eine einzelne Spitze ist kein Satz
+    if (nAlt >= STRIDE_SERIES_MIN && nAlt > segments.filter(s => s.found).length) segments = alt
+  } else if ((kind === 'intervals' || kind === 'tempo') && reps > 1 && segments.filter(s => s.found).length < reps) {
+    const through = continuousSeries(prep, Math.trunc(reps), (repM ?? repSec) as number, !!repM,
+      finitePos(p.rest_sec), target, thr)
+    if (through.length === reps) {   // Abschnitt als Ganzes im Zieltempo: alle Teile zaehlen
+      segments = through.map(([, i, j]) => ({ ...segment(prep, i, j, target, thr), found: true }))
+    }
+  }
   const found = segments.filter(s => s.found)
   const repPaces = found.map(s => s.paceSec)
   let fastest: number | null = segments.length ? Math.min(...segments.map(s => s.paceSec)) : null
-  if (kind === 'strides' && cands.length) {
+  if (cands.length && kind !== 'test') {   // auch ein verworfenes Fenster ist das schnellste
     let m = cands[0][0]
     for (const c of cands) if (c[0] < m) m = c[0]
     fastest = pyRoundHalfEven(m)
@@ -443,6 +600,106 @@ export function findPlannedSegments(
     segments,
     fastestPaceSec: fastest,
     source: 'plan',
+    rejected: kind !== 'strides' && demote.size > 0 && found.length < reps,
+  }
+}
+
+// ── Ergebnis-Status (T-344) ──────────────────────────────────────────────────
+
+/** True, wenn aus den Daten keine Aussage folgen kann (keine Streams, Pace eingefroren/Spruenge). */
+function paceDataBad(streams: ActivityStreams | null | undefined): boolean {
+  if (!streams?.time?.length || !(streams.velocity_smooth?.length || streams.distance?.length)) return true
+  const vel = streams.velocity_smooth
+  if (!vel?.length) return false
+  return dataQualityScore({ time: streams.time, velocity_smooth: vel } as ActivityStreams).score < DQ_PACE_MIN_SCORE
+}
+
+/** True, wenn die erkannte Belastung klar eine andere Form hat als die Vorgabe (Dauer je Belastung). */
+function otherStructure(cls: WorkoutClassification, planned: Planned): boolean {
+  const target = finitePos(planned.target_pace_sec), repM = finitePos(planned.rep_m)
+  const repS = finitePos(planned.rep_sec) ?? (repM && target ? repM / M_PER_KM * target : null)
+  if (!repS) return false
+  const tempo = cls.tempoBlocks ?? []
+  let blocks: { durationSec: number }[] = [...tempo, ...(cls.intervalBlocks ?? [])]
+  if (!tempo.length && blocks.length < 2) {
+    blocks = cls.strides ?? []
+    if (blocks.length < STRIDE_SERIES_MIN) return false
+  }
+  const durs = blocks.map(b => b.durationSec).sort((a, b) => a - b)
+  const ratio = durs[durs.length >> 1] / repS
+  if (ratio < 1 / PLAN_OTHER_DUR_RATIO) return !(tempo.length && planned.reps === 1)
+  return ratio > PLAN_OTHER_DUR_RATIO
+}
+
+/** Grenzfall: bestes Fenster knapp ueber der Schwelle oder Zieltempo wenigstens kurz erreicht. */
+function nearTarget(streams: ActivityStreams, planned: Planned, fastest: number | null, vdot: unknown): boolean {
+  const target = finitePos(planned.target_pace_sec)
+  const zone = planned.zone as string
+  const tol = (EXEC_TOL_BY_ZONE as Record<string, number>)[zone]
+    ?? (EXEC_TOL_FALLBACK_BY_ZONE as Record<string, number | undefined>)[zone]
+  if (target === null || tol === undefined) return true
+  const anchor = anchorPaces(planned, vdot)
+  const easy = anchor ? finitePos(anchor.E_high) : null
+  let limit = target + PLAN_FOUND_TOL_FACTOR * tol
+  limit = (easy ? Math.min(limit, easy) : limit) + tol
+  if (easy) limit = Math.min(limit, easy)
+  if (fastest !== null && fastest <= limit) return true
+  const reached = target + tol
+  if (planned.kind === 'strides') {
+    return findStrides(streams.time, streams.velocity_smooth, Math.trunc(Number(planned.reps) || 0))
+      .some(s => M_PER_KM / s.avgV <= reached)
+  }
+  const repM = finitePos(planned.rep_m), repSec = finitePos(planned.rep_sec)
+  const prep = prepare(streams, easy, null)
+  if (prep === null || !(repM || repSec)) return true
+  return candidates(prep, PLAN_SHORT_WINDOW_FRAC * ((repM || repSec) as number), !!repM).some(c => c[0] <= reached)
+}
+
+/** Python `_recording_gap`: >= 10 % der Laufzeit fehlen, obwohl laut Distanz weitergelaufen wurde. */
+function recordingGap(streams: ActivityStreams): boolean {
+  const t = streams.time ?? [], d = (streams.distance ?? []) as (number | null)[]
+  if (t.length < 2 || d.length !== t.length) return false
+  let lost = 0, paused = 0
+  for (let k = 1; k < t.length; k++) {
+    const dt = t[k] - t[k - 1], a = d[k - 1], b = d[k]
+    if (dt <= DQ_GAP_S || a == null || b == null) continue
+    if (b - a >= DQ_GAP_MOVING_MS * dt) lost += dt
+    else paused += dt
+  }
+  return lost > 0 && lost >= DQ_GAP_MAX_SHARE * (t[t.length - 1] - t[0] - paused)
+}
+
+/** Python `_outcome` (Spec 2026-12-26 §4): nicht_gelaufen nur bei guten Daten ohne Grenzfall. */
+function outcome(
+  res: PlanMatchResult, cls: WorkoutClassification | null, planned: Planned,
+  streams: ActivityStreams | null | undefined, vdot: unknown,
+): ErgebnisStatus {
+  if (res.status === 'found') return 'gefunden'
+  if (streams && paceDataBad(streams)) return 'unsicher'
+  if (res.status === 'partial' && !res.rejected) return 'teilweise'
+  let c = cls
+  if (!c && streams?.velocity_smooth?.length) {
+    c = classifyWorkoutStructure(streams.time, streams.velocity_smooth, streams.heartrate, vdot as number | null)
+  }
+  if (c && otherStructure(c, planned)) return 'andere_einheit'
+  if (res.status === 'partial') return 'teilweise'
+  if (paceDataBad(streams) || res.source !== 'plan' || recordingGap(streams as ActivityStreams)
+      || nearTarget(streams as ActivityStreams, planned, res.fastestPaceSec ?? null, vdot)) return 'unsicher'
+  return 'nicht_gelaufen'
+}
+
+/** Python `plan_match_result_text`; "unsicher" behauptet nie, dass etwas nicht gelaufen wurde. */
+export function planMatchResultText(match: PlanMatchResult | null): string | null {
+  const found = match?.foundReps, planned = match?.plannedReps
+  const target = finitePos(match?.targetPaceSec)
+  const pace = target ? ` ${formatPace(target)}/km` : ''
+  switch (match?.ergebnisStatus) {
+    case 'gefunden':       return `Gefunden: ${found} von ${planned} geplanten Belastungen.`
+    case 'teilweise':      return `Teilweise: ${found} von ${planned} geplanten Belastungen.`
+    case 'nicht_gelaufen': return `Nicht gelaufen: Das Zieltempo${pace} wurde im Lauf nicht erreicht.`
+    case 'andere_einheit': return 'Andere Einheit: Der Lauf hat eine andere Struktur als geplant.'
+    case 'unsicher':       return 'Unsicher: Die geplante Einheit lässt sich nicht eindeutig erkennen.'
+    default:               return null
   }
 }
 
@@ -464,10 +721,13 @@ export function matchBlocksToPlan(
   if (streams) {
     try { res = findPlannedSegments(streams, planned, vdot) } catch { res = null }
   }
-  if (res !== null) return res
+  if (res !== null) return { ...res, ergebnisStatus: outcome(res, cls, planned as Planned, streams, vdot) }
   const legacy = matchBlocksGeneric(cls, planned, streams ?? null)
   if (legacy === null) return null
-  return { ...legacy, status: status(legacy.foundReps, legacy.plannedReps), segments: [], source: 'generic' }
+  const out: PlanMatchResult = {
+    ...legacy, status: status(legacy.foundReps, legacy.plannedReps), segments: [], source: 'generic',
+  }
+  return { ...out, ergebnisStatus: outcome(out, cls, planned as Planned, streams, vdot) }
 }
 
 // ── Anzeige-Texte (Desktop app_ui/workout.py, T-306) ─────────────────────────
@@ -492,9 +752,16 @@ export function repUnit(planned: WorkoutStrukturDaten): string {
   return 'geplanten'
 }
 
+const OPEN_OUTCOMES: Partial<Record<ErgebnisStatus, string>> = { unsicher: 'unsicher', andere_einheit: 'andere Einheit' }
+
+export function isOpenOutcome(match: PlanMatchResult): boolean {
+  return !!match.ergebnisStatus && match.ergebnisStatus in OPEN_OUTCOMES
+}
+
 /** Klartext fuer partial/missed (null bei found bzw. ohne Status). Desktop `_plan_match_status_text`. */
 export function planMatchStatusText(match: PlanMatchResult, planned: WorkoutStrukturDaten): string | null {
   if (match.status !== 'partial' && match.status !== 'missed') return null
+  if (isOpenOutcome(match)) return planMatchResultText(match)   // T-344: nie „nicht gefunden“ behaupten
   const unit = repUnit(planned)
   const target = planned.target_pace_sec || match.targetPaceSec
   const soll = target ? ` (Soll ${formatPace(target)}/km)` : ''
@@ -517,7 +784,8 @@ export function planMatchStatusText(match: PlanMatchResult, planned: WorkoutStru
 
 /** Klammer-Text im Header: found -> Label-Kopf, partial „3/4 gefunden“, missed „nicht gefunden“. */
 export function planMatchHeaderSuffix(match: PlanMatchResult): string {
-  if (match.status === 'missed') return 'nicht gefunden'
+  if (isOpenOutcome(match)) return OPEN_OUTCOMES[match.ergebnisStatus!]!
+  if (match.status === 'missed') return match.ergebnisStatus === 'nicht_gelaufen' ? 'nicht gelaufen' : 'nicht gefunden'
   if (match.status === 'partial') return `${match.foundReps ?? 0}/${match.plannedReps ?? 0} gefunden`
   return String(match.label ?? '').split(' · ')[0]
 }
