@@ -1,13 +1,13 @@
 // T-349: Datenvertrag plan.performance / plan.load, Belastungsverlauf, Wochenreihen, Tempi und Rennlage.
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { parsePerformance, parseLoad, tempoZeilen, pulsZeilen, rennLage, marathonHeute, rennenVorbei } from './leistung'
+import { parsePerformance, parseLoad, tempoZeilen, pulsZeilen, rennLage, marathonHeute, rennenVorbei, renntagsPrognose } from './leistung'
 import { ctlVerlauf, wochenReihe, verlaufAbgleich, VERLAUF_ABWEICHUNG } from './verlauf'
 import { computeAtlCtl, type StravaActivity } from './strava'
 import { buildPaceTable, racePredictor, timeForVdot, lthrZones } from './vdot'
 
 const voll = {
-  anchor: { date: '2030-05-05', source: 'test', vdot: 45 }, threshold_sec: 270, threshold_range_sec: [264, 276],
-  marathon_sec: 12600, marathon_range_sec: [12000, 13200], trend: 'gehalten', test_recommended: false,
+  anchor: { date: '2030-05-05', source: 'test', vdot: 45, reliable: true }, threshold_sec: 270, threshold_range_sec: [264, 276],
+  marathon_sec: 12600, marathon_range_sec: [12000, 13200], marathon_date: '2030-10-13', marathon_name: 'Musterlauf', trend: 'gehalten', test_recommended: false,
   next_test: '2030-08-01', evidence: [{ date: '2030-06-10', kind: 'threshold', pace_sec: 275, hr: 150 }],
 }
 
@@ -31,6 +31,29 @@ describe('parsePerformance', () => {
     const p = parsePerformance({ ...voll, evidence: [null, { date: 'gestern' }, voll.evidence[0], { date: '2030-06-01', kind: 'easy', pace_sec: 300, hr: null }] })!
     expect(p.evidence.map(e => e.date)).toEqual(['2030-06-10', '2030-06-01'])
     expect(p.evidence[1].hr).toBeNull()
+  })
+  it('Renntag und Sicherheit defensiv: fehlend, kaputt oder ohne Zeit wird null', () => {
+    const alt = parsePerformance({ ...voll, marathon_date: undefined, marathon_name: undefined, anchor: { date: '2030-05-05', source: 'test', vdot: 45 } })!
+    expect([alt.marathon_date, alt.marathon_name, alt.anchor!.reliable]).toEqual([null, null, null])
+    for (const x of ['13.10.2030', 5, null, {}]) expect(parsePerformance({ ...voll, marathon_date: x })!.marathon_date).toBeNull()
+    expect(parsePerformance({ ...voll, marathon_date: 'x' })!.marathon_name).toBeNull()
+    expect(parsePerformance({ ...voll, marathon_sec: null })!.marathon_date).toBeNull()
+    expect(parsePerformance({ ...voll, anchor: { ...voll.anchor, reliable: 'nein' } })!.anchor!.reliable).toBeNull()
+    expect(parsePerformance({ ...voll, anchor: { ...voll.anchor, reliable: false } })!.anchor!.reliable).toBe(false)
+  })
+})
+
+describe('renntagsPrognose', () => {
+  const p = parsePerformance(voll)
+  it('gilt bis einschließlich Renntag', () => {
+    const soll = { datum: '2030-10-13', name: 'Musterlauf', sec: 12600, spanne: [12000, 13200] }
+    expect(renntagsPrognose(p, new Date(2030, 5, 15))).toEqual(soll)
+    expect(renntagsPrognose(p, new Date(2030, 9, 13, 20))).toEqual(soll)
+    expect(renntagsPrognose(p, new Date(2030, 9, 14, 0, 5))).toBeNull()
+  })
+  it('ohne Plan oder ohne Renntag: null', () => {
+    expect(renntagsPrognose(null)).toBeNull()
+    expect(renntagsPrognose(parsePerformance({ ...voll, marathon_date: null }), new Date(2030, 5, 15))).toBeNull()
   })
 })
 

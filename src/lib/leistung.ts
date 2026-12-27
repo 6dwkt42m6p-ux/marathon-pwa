@@ -1,5 +1,5 @@
 // Inhalt: Datenvertrag plan.performance / plan.load (T-345 rechnet in Python) und Anzeigewerte für den Bereich Form.
-// Einstieg: parsePerformance, parseLoad, tempoZeilen, pulsZeilen, rennLage, rennenVorbei, marathonHeute.
+// Einstieg: parsePerformance, parseLoad, tempoZeilen, pulsZeilen, rennLage, rennenVorbei, marathonHeute, renntagsPrognose.
 // Regeln: keine eigene Richtung oder Spanne; ohne Feld gelten nur die vorhandenen Rechnungen aus ./vdot.
 
 import { daysUntil } from './plan'
@@ -11,11 +11,14 @@ export type Spanne = [schnell: number, langsam: number]
 export interface Beleg { date: string; kind: string; pace_sec: number; hr: number | null }
 
 export interface Performance {
-  anchor: { date: string | null; source: string | null; vdot: number | null } | null
+  anchor: { date: string | null; source: string | null; vdot: number | null; reliable: boolean | null } | null
   threshold_sec: number
   threshold_range_sec: Spanne | null
   marathon_sec: number | null
   marathon_range_sec: Spanne | null
+  /** Renntag, für den marathon_sec gilt; null = Prognose für heute. */
+  marathon_date: string | null
+  marathon_name: string | null
   trend: Trend | null
   test_recommended: boolean
   next_test: string | null
@@ -44,12 +47,15 @@ export function parsePerformance(x: unknown): Performance | null {
   if (!p || schwelle === null) return null
   const a = objekt(p.anchor)
   const marathon = positiv(p.marathon_sec)
+  const renntag = marathon !== null && istDatum(p.marathon_date) ? p.marathon_date : null
   return {
-    anchor: a && { date: istDatum(a.date) ? a.date : null, source: text(a.source), vdot: positiv(a.vdot) },
+    anchor: a && { date: istDatum(a.date) ? a.date : null, source: text(a.source), vdot: positiv(a.vdot), reliable: typeof a.reliable === 'boolean' ? a.reliable : null },
     threshold_sec: schwelle,
     threshold_range_sec: spanne(p.threshold_range_sec),
     marathon_sec: marathon,
     marathon_range_sec: marathon === null ? null : spanne(p.marathon_range_sec),
+    marathon_date: renntag,
+    marathon_name: renntag === null ? null : text(p.marathon_name),
     trend: TRENDS.includes(p.trend as string) ? p.trend as Trend : null,
     test_recommended: p.test_recommended === true,
     next_test: text(p.next_test),
@@ -109,6 +115,14 @@ export const marathonHeute = (vdot: number) => racePredictor(vdot, 42195).predic
 
 /** Vorbei erst ab dem Tag nach dem Rennen. */
 export const rennenVorbei = (datum: string, jetzt = new Date()) => daysUntil(new Date(`${datum}T00:00:00`), jetzt) < 0
+
+export interface RenntagsPrognose { datum: string; name: string | null; sec: number; spanne: Spanne | null }
+
+/** Marathonprognose des Plans für einen Renntag, der noch nicht vorbei ist. */
+export function renntagsPrognose(p: Performance | null, jetzt = new Date()): RenntagsPrognose | null {
+  if (!p?.marathon_date || p.marathon_sec === null || rennenVorbei(p.marathon_date, jetzt)) return null
+  return { datum: p.marathon_date, name: p.marathon_name, sec: p.marathon_sec, spanne: p.marathon_range_sec }
+}
 
 export interface RennEingabe {
   vdot: number

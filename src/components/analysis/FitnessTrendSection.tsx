@@ -1,4 +1,4 @@
-// Inhalt: Abschnitt "Fitnesstrend" — VDOT-Trend, aerobe Effizienz (EF) und Easy-HF-Trend; aus Analysis.tsx (T-299).
+// Inhalt: Abschnitt "Leistungstrend" — VDOT-Trend, aerobe Effizienz (EF) und Easy-HF-Trend; aus Analysis.tsx (T-299).
 // Einstieg: FitnessTrendSection({ trend, efTrend }) — erscheint, wenn VDOT- ODER EF-Trend existiert (T-120).
 // Regeln: reine Darstellung; MIN_TREND_EFFORT_RUNS kommt aus lib/strava (T-194).
 
@@ -12,7 +12,7 @@ export function FitnessTrendSection({ trend, efTrend }: {
   if (!(trend || efTrend)) return null
   return (
     <>
-      <div className="section-title">Fitnesstrend</div>
+      <div className="section-title">Leistungstrend</div>
 
       {/* VDOT trend — only shown when effort runs are available */}
       {trend && (!trend.insufficientEffortRuns ? (
