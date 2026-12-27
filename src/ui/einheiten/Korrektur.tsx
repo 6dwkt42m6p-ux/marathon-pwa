@@ -1,7 +1,7 @@
 // Inhalt: „Stimmt nicht? Korrigieren“ — Art, Anzahl und Länge wählen, Blöcke entfernen, zurücknehmen, Stand der Übertragung.
 // Regeln: speichert über syncActions.saveRunLabel; die Wirkung kommt über useRunLabels zurück.
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Knopf from '../bausteine/Knopf'
 import { saveRunLabel } from '../../lib/syncActions'
 import { useRunLabelPending } from '../../lib/runLabels'
@@ -13,7 +13,7 @@ import {
 interface Props {
   id: number
   korrektur: ActiveLabel | null
-  /** Anzahl, mit der die Auswahl startet (gefunden oder geplant). */
+  /** Vorgeschlagene Anzahl (gefunden oder geplant); zählt erst, wenn der Nutzer sie übernimmt oder ändert. */
   vorschlag: number | null
   /** Erkannte und schon entfernte Blöcke. */
   bloecke: OhneBlock[]
@@ -34,7 +34,7 @@ const laengeAus = (k: ActiveLabel | null) => ({
 export default function Korrektur({ id, korrektur, vorschlag, bloecke, unsicher }: Props) {
   const [offen, setOffen] = useState<boolean | null>(null)
   const [art, setArt] = useState<LabelArt | null>(korrektur?.art ?? null)
-  const [anzahl, setAnzahl] = useState<number | null>(korrektur?.anzahl ?? vorschlag)
+  const [anzahl, setAnzahl] = useState<number | null>(korrektur?.anzahl ?? null)
   const [laenge, setLaenge] = useState(() => laengeAus(korrektur))
   const [ohne, setOhne] = useState<OhneBlock[]>(korrektur?.ohne ?? [])
   const [fehler, setFehler] = useState<string | null>(null)
@@ -43,6 +43,14 @@ export default function Korrektur({ id, korrektur, vorschlag, bloecke, unsicher 
   const grenzen = art ? LABEL_LENGTH_LIMITS[art] : undefined
   const mitAnzahl = !!art && LABEL_COUNT_KINDS.includes(art)
   const zeigen = offen ?? (unsicher && !korrektur)
+
+  // Der gedrückte Knopf verschwindet: Tastaturfokus ins Feld und danach zurück.
+  const warOffen = useRef(zeigen)
+  useEffect(() => {
+    if (warOffen.current === zeigen) return
+    warOffen.current = zeigen
+    feldRef.current?.querySelector<HTMLElement>(zeigen ? '[role=group]' : 'button')?.focus({ preventScroll: true })
+  }, [zeigen])
 
   async function speichern(neu: LabelArt | null) {
     setFehler(null)
@@ -59,18 +67,19 @@ export default function Korrektur({ id, korrektur, vorschlag, bloecke, unsicher 
       }
     }
     setOffen(false)
-    if (!neu) { setArt(null); setAnzahl(vorschlag) }
+    if (!neu) { setArt(null); setAnzahl(null) }
     const { stored } = await saveRunLabel(id, neu, neu ? {
       ...(mitAnzahl && anzahl ? { anzahl } : {}), ...(wert !== undefined && { [feld]: wert }), ...(ohne.length && grenzen ? { ohne } : {}),
     } : {})
     feldRef.current?.scrollIntoView?.({ block: 'center' })   // Formular ist zu: Ergebnis wieder ins Bild
+    if (!neu) feldRef.current?.querySelector('button')?.focus({ preventScroll: true })   // „Automatik verwenden“ ist weg
     if (!stored) setFehler('Nicht gespeichert, der Speicher auf diesem Gerät ist voll.')
   }
 
   /** Länge und entfernte Blöcke gehören zur Art: eine andere Art beginnt ohne sie. */
   function waehle(neu: LabelArt) {
     const alt = neu === korrektur?.art ? korrektur : null
-    if (neu !== art) { setLaenge(laengeAus(alt)); setOhne(alt?.ohne ?? []); setAnzahl(alt?.anzahl ?? vorschlag) }
+    if (neu !== art) { setLaenge(laengeAus(alt)); setOhne(alt?.ohne ?? []); setAnzahl(alt?.anzahl ?? null) }
     setFehler(null)
     setArt(neu)
   }
@@ -78,12 +87,13 @@ export default function Korrektur({ id, korrektur, vorschlag, bloecke, unsicher 
   function umschalten(b: OhneBlock) {
     const neu = ohne.some(x => gleich(x, b)) ? ohne.filter(x => !gleich(x, b)) : [...ohne, b]
     setOhne(neu)
-    setAnzahl(bloecke.filter(x => !neu.some(y => gleich(x, y))).length || null)
+    setAnzahl(neu.length ? bloecke.filter(x => !neu.some(y => gleich(x, y))).length || null
+      : korrektur?.art === art && !korrektur?.ohne ? korrektur?.anzahl ?? null : null)   // wieder die eigene Angabe
   }
 
   function oeffnen() {
     setArt(korrektur?.art ?? null)
-    setAnzahl(korrektur?.anzahl ?? vorschlag)
+    setAnzahl(korrektur?.anzahl ?? null)
     setLaenge(laengeAus(korrektur))
     setOhne(korrektur?.ohne ?? [])
     setFehler(null)
@@ -99,7 +109,7 @@ export default function Korrektur({ id, korrektur, vorschlag, bloecke, unsicher 
         </div>
       )}
       {zeigen && (
-        <div className="mc-korrekturfeld" role="group" aria-label="Einheit korrigieren">
+        <div className="mc-korrekturfeld" role="group" tabIndex={-1} aria-label="Einheit korrigieren">
           <strong>Was bist du gelaufen?</strong>
           <div className="mc-wahl">
             {LABEL_KINDS.map(k => (
@@ -108,11 +118,14 @@ export default function Korrektur({ id, korrektur, vorschlag, bloecke, unsicher 
           </div>
           {mitAnzahl && (
             <div className="mc-zaehler">
-              <span>Anzahl der Belastungen<span className="mc-m">freiwillig</span></span>
-              <button type="button" aria-label="Eine weniger" disabled={!anzahl} onClick={() => setAnzahl(n => n && n > 1 ? n - 1 : null)}>−</button>
+              <span>Anzahl der Belastungen<span className="mc-m">{anzahl === null && vorschlag ? `Vorschlag: ${vorschlag}` : 'freiwillig'}</span></span>
+              <button type="button" aria-label="Eine weniger" disabled={!(anzahl ?? vorschlag)} onClick={() => setAnzahl(n => (n ?? vorschlag ?? 0) > 1 ? (n ?? vorschlag!) - 1 : null)}>−</button>
               <span className="mc-n" aria-live="polite">{anzahl ?? '–'}</span>
-              <button type="button" aria-label="Eine mehr" disabled={(anzahl ?? 0) >= LABEL_MAX_COUNT} onClick={() => setAnzahl(n => (n ?? 0) + 1)}>+</button>
+              <button type="button" aria-label="Eine mehr" disabled={(anzahl ?? 0) >= LABEL_MAX_COUNT} onClick={() => setAnzahl(n => Math.min((n ?? vorschlag ?? 0) + 1, LABEL_MAX_COUNT))}>+</button>
             </div>
+          )}
+          {mitAnzahl && anzahl === null && vorschlag && (
+            <div className="mc-links"><button type="button" onClick={() => setAnzahl(vorschlag)}>{vorschlag} übernehmen</button></div>
           )}
           {grenzen && (
             <div className="mc-laenge">

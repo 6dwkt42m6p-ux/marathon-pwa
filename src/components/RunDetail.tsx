@@ -11,7 +11,7 @@ import { analyzeRun, formatPace } from '../lib/vdot'
 import { canLogFuel, gelSize } from '../lib/fuelLog'
 import type { WorkoutSession, PlanDeviation, WorkoutStrukturDaten } from '../lib/plan'
 import { sessionExecutionQuality, executionBadgeParts, dataQualityScore } from '../lib/analytics'
-import { labelText } from '../lib/strava/labels'
+import { LABEL_NAMES, labelText } from '../lib/strava/labels'
 import {
   planMatchStatusText, planMatchHeaderSuffix, PLAN_KIND_HEADER_LABELS, planMatchResultText, isOpenOutcome,
   type PlanMatchResult,
@@ -39,11 +39,12 @@ const ZONE_LABELS_SHORT: Record<string, string> = {
 // ever fired against a real synced session: "Speed" has no digit, "Qualität ⭐" has no
 // "tempo"/"marathon-pace" substring. The actual workout text (rep counts, MP/T-Pace markers)
 // lives in `vorgabe`/`struktur` — both checks now read from there instead.
-export function planCheck(planned: WorkoutSession, act: ActivitySummary, classification: WorkoutClassification | null, analysis: ReturnType<typeof analyzeRun>, planMatch: PlanMatchResult | null = null): { icon: string; text: string; color: string }[] {
+export function planCheck(planned: WorkoutSession, act: ActivitySummary, classification: WorkoutClassification | null, analysis: ReturnType<typeof analyzeRun>, planMatch: PlanMatchResult | null = null, nurStrecke = false): { icon: string; text: string; color: string }[] {
   const checks: { icon: string; text: string; color: string }[] = []
   // T-307 (Desktop T-311): hat der plan-gefuehrte Abgleich die Einheit gefunden, sind die Ø-Pace-/
   // Generik-Hinweise (Strides-Zaehlung, „Durchschnitt Easy“) ueberholt — das PlanMatchPanel bewertet.
-  const planDecided = !!planMatch && (planMatch.status === 'found' || planMatch.status === 'partial')
+  // nurStrecke (T-348): nach einer Korrektur oder ohne Tempo sagt der Durchschnitt nichts über die Einheit.
+  const planDecided = nurStrecke || (!!planMatch && (planMatch.status === 'found' || planMatch.status === 'partial'))
   const plannedKm = typeof planned.distanzKm === 'number' ? planned.distanzKm : parseFloat(String(planned.distanzKm))
 
   if (!isNaN(plannedKm) && plannedKm > 0) {
@@ -357,6 +358,7 @@ export default function RunDetail({
 }: RunDetailProps) {
   const { streams, loadingStream, streamErr, loadStreams, lapData, loadingLaps, lapErr, loadLaps, runVdot, korrektur, classification, planMatch, plannedStruktur, streamKm } =
     useLaufAnalyse({ act, vdot, testRuns, struktur: plannedSession?.struktur_daten ?? null })
+  const rundenRollen = !korrektur || korrektur.art === 'intervalle'   // Einteilung nach Intervalltempo (T-348)
   const {
     noteText, setNoteText, noteRating, setNoteRating, noteSaved, noteSaveError, canSaveNote, handleSaveNote, handleDeleteNote,
     fuelCarbs, setFuelCarbs, fuelGut, setFuelGut,
@@ -371,15 +373,15 @@ export default function RunDetail({
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
         <div>
-          <div style={{ fontSize: '14px', fontWeight: 700 }}>{analysis.verdict}</div>
-          <div style={{ fontSize: '12px', color: 'var(--text-2)', marginTop: '3px' }}>{analysis.note}</div>
+          <div style={{ fontSize: '14px', fontWeight: 700 }}>{korrektur ? LABEL_NAMES[korrektur.art] : analysis.verdict}</div>
+          {!korrektur && <div style={{ fontSize: '12px', color: 'var(--text-2)', marginTop: '3px' }}>{analysis.note}</div>}
         </div>
-        <div style={{
+        {!korrektur && <div style={{
           fontSize: '11px', padding: '3px 8px', borderRadius: '12px',
           background: `${analysis.zoneColor}22`, color: analysis.zoneColor, whiteSpace: 'nowrap', flexShrink: 0,
         }}>
           {analysis.zoneName}
-        </div>
+        </div>}
       </div>
 
       {analysis.tempNote && (
@@ -466,7 +468,7 @@ export default function RunDetail({
         <PlanMatchPanel match={planMatch} planned={plannedStruktur} totalKm={streamKm || act.distanceKm} />
       )}
 
-      {usePlanMatch && classification && classification.workoutType !== 'easy' && (
+      {usePlanMatch && !korrektur && classification && classification.workoutType !== 'easy' && (
         <details className="plan-generic-details">
           <summary>🔎 Generische Erkennung (Zusatzinfo)</summary>
           <div style={{ marginTop: '6px' }}><WorkoutBadge classification={classification} /></div>
@@ -523,10 +525,10 @@ export default function RunDetail({
                 </div>
               ) : (
                 <>
-                  <div style={{ color: 'var(--text-2)', marginBottom: '6px', lineHeight: 1.5 }}>
+                  {rundenRollen && <div style={{ color: 'var(--text-2)', marginBottom: '6px', lineHeight: 1.5 }}>
                     {lapData.wuNote} · {lapData.cdNote}<br />{lapData.rvNote}
-                  </div>
-                  {lapData.nIntervals > 0 && (
+                  </div>}
+                  {lapData.nIntervals > 0 && rundenRollen && (
                     <div style={{ borderTop: '1px solid #FFC10733', paddingTop: '6px' }}>
                       <div style={{ fontSize: '10px', color: 'var(--text-2)', marginBottom: '4px', fontWeight: 600 }}>
                         {lapData.nIntervals} INTERVALLE · ZIEL {lapData.iPaceTarget} /km
@@ -546,7 +548,7 @@ export default function RunDetail({
                         return (
                           <div key={i} style={{ display: 'flex', gap: '8px', fontSize: '11px', color: 'var(--text-2)', alignItems: 'center', lineHeight: 1.7 }}>
                             <span style={{ color: roleColor[lp.role] ?? 'var(--text-2)', minWidth: '18px', fontWeight: 600 }}>#{lp.idx}</span>
-                            <span style={{ color: roleColor[lp.role], fontSize: '10px', minWidth: '56px' }}>{lp.role}</span>
+                            {rundenRollen && <span style={{ color: roleColor[lp.role], fontSize: '10px', minWidth: '56px' }}>{lp.role}</span>}
                             <span style={{ color: 'var(--text-1)', fontWeight: lp.role === 'interval' ? 700 : 400 }}>{lp.paceFmt}</span>
                             <span>{lp.distKm} km</span>
                             {lp.avgHr && <span>♡ {Math.round(lp.avgHr)}</span>}
@@ -563,7 +565,7 @@ export default function RunDetail({
       )}
 
       {plannedSession && (() => {
-        const checks = planCheck(plannedSession, act, classification, analysis, planMatch)
+        const checks = planCheck(plannedSession, act, classification, analysis, planMatch, !!korrektur)
         if (checks.length === 0) return null
         return (
           <div style={{ background: 'var(--surface2)', borderRadius: '6px', padding: '8px 10px', fontSize: '12px' }}>
@@ -588,7 +590,7 @@ export default function RunDetail({
         <div style={{ fontSize: '12px', color: 'var(--text-2)', fontStyle: 'italic' }}>
           💬 {planSentence}
         </div>
-      ) : analysis.hrNote && !analysis.strideDetected && (
+      ) : !korrektur && analysis.hrNote && !analysis.strideDetected && (
         <div style={{ fontSize: '12px', color: 'var(--text-2)', fontStyle: 'italic' }}>
           💬 {analysis.hrNote}
         </div>

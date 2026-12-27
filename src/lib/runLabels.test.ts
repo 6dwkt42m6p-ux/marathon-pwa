@@ -5,6 +5,7 @@ import { activeLabel, labelText, notATestIds, withoutLabelledTests, type RunLabe
 import { flushPendingSync, saveRunLabel } from './syncActions'
 import * as githubSync from './githubSync'
 import type { SyncData } from './githubSync'
+import { testVdotAnchors, vdotAt } from './vdotAt'
 
 const T0 = '2026-03-01T10:00:00.000Z', T1 = '2026-03-01T11:00:00.000Z'
 const mut = (id: number, art: RunLabelMutation['art'], ts: string): RunLabelMutation => ({ type: 'set', activity_id: id, art, ts })
@@ -58,12 +59,27 @@ describe('Warteschlange', () => {
     expect(queueRunLabel(1, 'schwelle', { laenge_s: 1230 })).toBe(true)
     expect(labelText(activeLabel(currentRunLabels(), 1)!)).toBe('Schwelle, je 20:30 min')
   })
-  it('Testeintrag aus einer Markierung gilt nur mit der Markierung', () => {
-    const tests = { 1: { korrektur: true }, 2: { vdot: 45 } }
+  it('Testeintrag aus einer Korrektur gilt nur mit genau dieser Korrektur', () => {
+    const tests = { 1: { korrektur: { 1: T0 }, date: '2026-03-04' }, 2: { vdot: 45, date: '2026-01-07' } }
     const mit = { 1: { art: 'test' as const, ts: T0 } }
     expect(withoutLabelledTests(tests, mit)).toBe(tests)
-    expect(Object.keys(withoutLabelledTests(tests, {})!)).toEqual(['2'])
-    expect(Object.keys(withoutLabelledTests(tests, { 1: { art: null, ts: T1 } })!)).toEqual(['2'])
+    for (const l of [{}, { 1: { art: null, ts: T1 } }, { 1: { art: 'test', laenge_m: 5000, ts: T1 } }] as Parameters<typeof withoutLabelledTests>[1][]) {
+      expect(Object.keys(withoutLabelledTests(tests, l)!)).toEqual(['2'])
+    }
+  })
+  it('verdeckt den automatischen Test derselben Woche, bis die Korrektur entfällt; der VDOT-Anker folgt', () => {
+    const auto = { vdot: 52.4, reliable: true, text: '', date: '2026-09-09', applied: true, appliedVdot: 52.4 }
+    const anderer = { ...auto, vdot: 51.8, appliedVdot: 51.8, date: '2026-09-13', korrektur: { 1: null } }
+    const tests = { 1: auto, 2: anderer, race: { ...auto, date: '2026-09-10' } }
+    expect(Object.keys(withoutLabelledTests(tests, { 1: { art: 'locker', ts: T0 } })!)).toEqual(['2', 'race'])
+    expect(Object.keys(withoutLabelledTests(tests, { 1: { art: 'strides', ts: T1 } })!)).toEqual(['2', 'race'])
+    expect(Object.keys(withoutLabelledTests(tests, { 1: { art: null, ts: T1 } })!)).toEqual(['1', 'race'])
+    const mark = { 1: auto, 2: { ...anderer, korrektur: { 2: T0 } } }
+    const anker = (labels: Parameters<typeof withoutLabelledTests>[1]) =>
+      vdotAt('2026-10-01', testVdotAnchors(withoutLabelledTests(mark, labels)), 45)
+    expect(anker({ 2: { art: 'test', ts: T0 } })).toBe(51.8)
+    expect(anker({ 2: { art: 'test', laenge_m: 3000, ts: T1 } })).toBe(52.4)
+    expect(anker({ 2: { art: null, ts: T1 } })).toBe(52.4)
   })
   it('mischt fremde Einträge ohne Verlust', () => {
     const r = [mut(1, 'test', T1), mut(2, 'locker', T0)]
@@ -113,4 +129,29 @@ it('anders gekennzeichnete Läufe sind kein Testlauf', () => {
   const labels = { 1: { art: 'locker' as const, ts: T0 }, 2: { art: 'test' as const, ts: T0 }, 3: { art: null, ts: T0 } }
   expect([...notATestIds(labels)]).toEqual(['1'])
   expect(withoutLabelledTests({ 1: 'a', 2: 'b', 3: 'c' }, labels)).toEqual({ 2: 'b', 3: 'c' })
+})
+
+describe('Beschädigter oder voller Speicher', () => {
+  it('ungültige Einträge der Warteschlange stören weder Anzeige noch Speichern', () => {
+    localStorage.setItem('pending_run_label_mutations', JSON.stringify([null, 'x', { art: 'test' }, mut(5, 'locker', T0)]))
+    expect(pendingRunLabels().map(m => m.activity_id)).toEqual([5])
+    expect(isRunLabelPending(5)).toBe(true)
+    expect(queueRunLabel(1, 'strides')).toBe(true)
+    expect(adoptRunLabels({}).map(m => m.activity_id)).toEqual([5, 1])
+  })
+  it('behält eigene Einträge, solange der übernommene Stand nicht gespeichert ist', () => {
+    queueRunLabel(1, 'strides')
+    const { art, ts } = pendingRunLabels()[0]
+    const echt = Storage.prototype.setItem
+    const voll = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k === 'run_labels') throw new DOMException('voll', 'QuotaExceededError')
+      echt.call(this, k, v)
+    })
+    adoptRunLabels({ runLabels: { 1: { art, ts } } })
+    expect(currentRunLabels()['1'].art).toBe('strides')
+    voll.mockRestore()
+    adoptRunLabels({ runLabels: { 1: { art, ts } } })
+    expect(pendingRunLabels()).toEqual([])
+    expect(currentRunLabels()['1'].art).toBe('strides')
+  })
 })

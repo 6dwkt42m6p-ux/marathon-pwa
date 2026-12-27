@@ -707,7 +707,9 @@ export function planMatchResultText(match: PlanMatchResult | null): string | nul
   const pace = target ? ` ${formatPace(target)}/km` : ''
   if (match?.korrektur) {   // T-348
     const k = match.korrektur, st = match.ergebnisStatus
-    const was = st === 'gefunden' || st === 'teilweise' ? `${found} von ${planned} geplanten Belastungen`
+    const da = match.reps.length, erfuellt = st === 'gefunden' || st === 'teilweise'
+    const was = erfuellt && !found ? `${LABEL_NAMES[k.art]} wie geplant, im Verlauf keine Belastung gefunden`   // nur die Art bestätigt
+      : erfuellt ? `${found} von ${planned} geplanten Belastungen${da < found! ? `, im Verlauf ${da || 'keine'} davon gefunden` : ''}`
       : st === 'nicht_gelaufen' && k.art !== 'locker' ? `keine der ${planned} geplanten Belastungen`   // alle entfernt
         : `${k.laenge_m || k.laenge_s ? labelText(k) : LABEL_NAMES[k.art]} statt der geplanten Einheit`
     return `Von dir korrigiert: ${was}.`
@@ -769,8 +771,8 @@ function withoutRemoved(match: PlanMatchResult, ohne: OhneBlock[]): PlanMatchRes
 
 /**
  * Python `match_with_label`: andere Art oder klar andere Länge als geplant -> andere_einheit (locker ->
- * nicht_gelaufen); passende Art -> Anzahl des Nutzers, ohne Angabe die gefundene, sonst die geplante. Mit Verlauf
- * wird wie bei einer Planvorgabe neu gesucht; das zählt bei angegebener Länge oder wenn es mehr findet. Entfernte
+ * nicht_gelaufen); passende Art -> Anzahl des Nutzers, sonst die gefundene; ohne beides gelaufen, aber
+ * foundReps 0 (keine erfundene Zahl). Mit Verlauf wird wie bei einer Planvorgabe neu gesucht; das zählt bei angegebener Länge oder wenn es mehr findet. Entfernte
  * Blöcke entfallen immer, Wiederholungen bleiben Messwerte.
  */
 export function matchWithLabel(
@@ -802,7 +804,7 @@ export function matchWithLabel(
   const reps = alle.filter((_, i) => kept.has(i))
   const st = status(n, plannedN)
   const out: PlanMatchResult = {
-    ...base, reps, segments, foundReps: n, matched: n / plannedN >= PLAN_MATCHED_MIN_FRAC, status: st,
+    ...base, reps, segments, foundReps: korrektur.anzahl || base.foundReps ? n : 0, matched: n / plannedN >= PLAN_MATCHED_MIN_FRAC, status: st,
     korrektur: korrekturVon({ ...korrektur, art }),
     ergebnisStatus: !fits ? (art === 'locker' ? 'nicht_gelaufen' : 'andere_einheit')
       : st === 'found' ? 'gefunden' : st === 'partial' ? 'teilweise' : 'nicht_gelaufen',
@@ -817,7 +819,7 @@ export function matchWithLabel(
   }
   const target = finitePos(planned.target_pace_sec)
   if (target && (finitePos(spec.rep_m) || finitePos(spec.rep_sec))) {
-    out.label = label(n, spec, paces, out.fastestPaceSec ?? null, target)
+    out.label = label(out.foundReps, spec, paces, out.fastestPaceSec ?? null, target)
   }
   return out
 }

@@ -16,7 +16,7 @@
     {"python": "coach_labels.is_removed", "ts": "src/lib/strava/labels.ts#isRemoved", "guard": "golden", "note": "T-348 ueber run_labels.cls/match/search"},
     {"python": "coach_labels.label_text", "ts": "src/lib/strava/labels.ts#labelText", "guard": "none", "note": "T-348 eigene Tests je Seite (labels.test.ts)"},
     {"python": "coach_labels.labels_from_mutations", "ts": "src/lib/strava/labels.ts#labelsFromMutations", "guard": "none", "note": "T-348 eigene Tests je Seite (labels.test.ts)"},
-    {"python": "coach_labels.without_labelled_tests", "ts": "src/lib/strava/labels.ts#withoutLabelledTests", "guard": "none", "note": "T-348 eigene Tests je Seite (labels.test.ts)"},
+    {"python": "coach_label_tests.effective_tests", "ts": "src/lib/strava/labels.ts#withoutLabelledTests", "guard": "none", "note": "T-348 eigene Tests je Seite (test_t348_length_blocks.py, runLabels.test.ts)"},
     {"python": "coach_analysis.vdot_at", "ts": "src/lib/vdotAt.ts#vdotAt", "guard": "golden", "note": "T-344 twin_goldens.json vdot_at"},
     {"python": "coach_plan.test_vdot_anchors", "ts": "src/lib/vdotAt.ts#testVdotAnchors", "guard": "golden", "note": "T-344 wie vdot_at; PWA liest nur testRuns mit date/applied, Renn-Anker fehlt im Sync"},
     {"python": "streams.data_quality_score", "ts": "src/lib/analytics.ts#dataQualityScore", "guard": "fixture", "note": "T-171 Stream-Fixtures"},

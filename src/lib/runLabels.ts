@@ -28,7 +28,7 @@ function readJson(key: string): unknown {
 
 export function pendingRunLabels(): RunLabelMutation[] {
   const list = readJson(QUEUE_KEY)
-  return Array.isArray(list) ? list : []
+  return Array.isArray(list) ? list.filter(m => Number.isInteger(m?.activity_id) && normalizeLabel(m)) : []
 }
 
 /** Wirksamer Stand: gemeinsamer Stand plus eigene Warteschlange. Gleiche Daten liefern dasselbe Objekt. */
@@ -97,9 +97,9 @@ export function adoptRunLabels(sync: { runLabels?: unknown; runLabelMutations?: 
   const remote = labelsFromMutations(sync.runLabelMutations)
   const known = mergeLabels(readJson(STATE_KEY))
   const next = mergeLabels(known, applied, remote)
-  if (JSON.stringify(next) !== JSON.stringify(known)) write(STATE_KEY, next)
+  const gesichert = JSON.stringify(next) === JSON.stringify(known) || write(STATE_KEY, next)
   const queue = pendingRunLabels()
   const open = queue.filter(m => (labelMs(applied[String(m.activity_id)]?.ts) ?? -1) < (labelMs(m.ts) ?? 0))
-  if (open.length !== queue.length) write(QUEUE_KEY, open)
+  if (gesichert && open.length !== queue.length) write(QUEUE_KEY, open)   // sonst ginge die Korrektur hier verloren
   return open.filter(m => (labelMs(remote[String(m.activity_id)]?.ts) ?? -1) < (labelMs(m.ts) ?? 0))
 }

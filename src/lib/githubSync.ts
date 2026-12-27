@@ -136,6 +136,7 @@ export interface SyncData {
   testRuns?:              Record<string, {
     vdot: number; reliable: boolean; text: string
     date?: string; applied?: boolean; appliedVdot?: number | null   // T-344: Anker fuer vdotAt
+    korrektur?: Record<string, string | null>   // T-348: gilt nur mit diesen Korrekturen (labels.withoutLabelledTests)
   }>
 }
 

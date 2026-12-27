@@ -515,6 +515,7 @@ export interface WorkoutLapAnalysis {
   wuNote:      string
   cdNote:      string
   rvNote:      string
+  minRestPaceSec: number   // Pausen schneller als das = zu schnell (s/km)
   isAutoSplit: boolean
 }
 
@@ -588,14 +589,15 @@ export function analyzeWorkoutLaps(
 
   const wuNote = wuDist >= 1.5 ? `✅ Einlaufen: ${wuDist.toFixed(1)} km` : `⚠️ Einlaufen kurz (${wuDist.toFixed(1)} km — min. 1.5 km)`
   const cdNote = cdDist >= 1.0 ? `✅ Auslaufen: ${cdDist.toFixed(1)} km` : `⚠️ Auslaufen kurz (${cdDist.toFixed(1)} km — min. 1 km)`
-  const rvNote = rvLaps.every(lp => lp.paceSec >= ehSec * 0.92)
+  const minRestPaceSec = ehSec * 0.92
+  const rvNote = rvLaps.every(lp => lp.paceSec >= minRestPaceSec)
     ? '✅ Pausen im Easy-Bereich' : '⚠️ Pausen zu schnell — mehr Erholung einplanen'
 
   const dists  = parsed.map(lp => lp.distKm)
   const mean   = dists.reduce((a, b) => a + b, 0) / dists.length
   const stdDev = Math.sqrt(dists.reduce((s, d) => s + (d - mean) ** 2, 0) / dists.length)
 
-  return { laps: parsed, intervals, nIntervals: intervals.length, iPaceTarget: formatPace(iSec), wuNote, cdNote, rvNote, isAutoSplit: stdDev < 0.15 }
+  return { laps: parsed, intervals, nIntervals: intervals.length, iPaceTarget: formatPace(iSec), wuNote, cdNote, rvNote, minRestPaceSec, isAutoSplit: stdDev < 0.15 }
 }
 
 // T-123: Single canonical VDOT source.

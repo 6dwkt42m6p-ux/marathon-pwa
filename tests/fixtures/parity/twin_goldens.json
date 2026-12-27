@@ -9252,7 +9252,7 @@
       "target_pace_sec": 240,
       "zone": "I"
      },
-     "text": "Von dir korrigiert: 3 von 4 geplanten Belastungen."
+     "text": "Von dir korrigiert: 3 von 4 geplanten Belastungen, im Verlauf 2 davon gefunden."
     },
     "input": {
      "label": {
@@ -9447,7 +9447,7 @@
       "target_pace_sec": 240,
       "zone": "I"
      },
-     "text": "Von dir korrigiert: 9 von 4 geplanten Belastungen."
+     "text": "Von dir korrigiert: 9 von 4 geplanten Belastungen, im Verlauf 2 davon gefunden."
     },
     "input": {
      "label": {
@@ -13068,7 +13068,7 @@
       "target_pace_sec": 240,
       "zone": "T"
      },
-     "text": "Von dir korrigiert: 9 von 4 geplanten Belastungen."
+     "text": "Von dir korrigiert: 9 von 4 geplanten Belastungen, im Verlauf 4 davon gefunden."
     },
     "input": {
      "label": {
@@ -15867,11 +15867,11 @@
       "ergebnis_status": "gefunden",
       "execution": null,
       "fastest_pace_sec": 240,
-      "found_reps": 1,
+      "found_reps": 0,
       "korrektur": {
        "art": "schwelle"
       },
-      "label": "1×~1,0 km · nicht gefunden · schnellstes Fenster 4:00 vs. 4:00 Soll (+0 s)",
+      "label": "0×~1,0 km · nicht gefunden · schnellstes Fenster 4:00 vs. 4:00 Soll (+0 s)",
       "matched": true,
       "planned_reps": 1,
       "rejected": false,
@@ -15896,7 +15896,7 @@
       "target_pace_sec": 240,
       "zone": "T"
      },
-     "text": "Von dir korrigiert: 1 von 1 geplanten Belastungen."
+     "text": "Von dir korrigiert: Schwelle wie geplant, im Verlauf keine Belastung gefunden."
     },
     "input": {
      "label": {
@@ -16500,7 +16500,7 @@
       "target_pace_sec": 240,
       "zone": "T"
      },
-     "text": "Von dir korrigiert: 2 von 1 geplanten Belastungen."
+     "text": "Von dir korrigiert: 2 von 1 geplanten Belastungen, im Verlauf keine davon gefunden."
     },
     "input": {
      "label": {
@@ -17848,11 +17848,11 @@
       "ergebnis_status": "gefunden",
       "execution": null,
       "fastest_pace_sec": 280,
-      "found_reps": 1,
+      "found_reps": 0,
       "korrektur": {
        "art": "marathontempo"
       },
-      "label": "1×~1,0 km · nicht gefunden · schnellstes Fenster 4:40 vs. 4:40 Soll (+0 s)",
+      "label": "0×~1,0 km · nicht gefunden · schnellstes Fenster 4:40 vs. 4:40 Soll (+0 s)",
       "matched": true,
       "planned_reps": 1,
       "rejected": false,
@@ -17877,7 +17877,7 @@
       "target_pace_sec": 280,
       "zone": "M"
      },
-     "text": "Von dir korrigiert: 1 von 1 geplanten Belastungen."
+     "text": "Von dir korrigiert: Marathontempo wie geplant, im Verlauf keine Belastung gefunden."
     },
     "input": {
      "label": {

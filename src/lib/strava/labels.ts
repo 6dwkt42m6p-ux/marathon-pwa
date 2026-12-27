@@ -254,16 +254,29 @@ export function notATestIds(labels: RunLabels): Set<string> {
   return new Set(Object.keys(labels).filter(id => (activeLabel(labels, id)?.art ?? 'test') !== 'test'))
 }
 
+const montag = (tag: string): number => {
+  const d = new Date(`${tag.slice(0, 10)}T00:00:00Z`)
+  return d.getTime() - (d.getUTCDay() + 6) % 7 * 86_400_000
+}
+
 /**
- * testRuns aus sync.json ohne diese Läufe (der Desktop behält sie, damit die Rücknahme möglich bleibt). Einträge mit
- * `korrektur` gelten nur, solange der Lauf als Test markiert ist (Python coach.effective_tests).
+ * testRuns aus sync.json, wie sie mit den Korrekturen gelten (Python coach.effective_tests): anders gekennzeichnete
+ * Läufe entfallen (der Desktop behält sie, damit die Rücknahme möglich bleibt). `korrektur` nennt die Korrekturen, von
+ * denen ein Ergebnis abhängt: {id: ts} = genau diese Markierung als Test, {id: null} = Lauf ist kein Test. Nur solange
+ * alle bestehen, gilt es und verdeckt die automatischen Einträge derselben Woche.
  */
 export function withoutLabelledTests<T>(
   testRuns: Record<string, T> | undefined, labels: RunLabels,
 ): Record<string, T> | undefined {
   const ids = notATestIds(labels)
-  const gilt = ([id, t]: [string, T]) => !ids.has(id)
-    && (!(t as { korrektur?: boolean } | null)?.korrektur || activeLabel(labels, id)?.art === 'test')
-  if (!testRuns || Object.entries(testRuns).every(gilt)) return testRuns
-  return Object.fromEntries(Object.entries(testRuns).filter(gilt))
+  const infos = (t: T) => (t ?? {}) as { korrektur?: Record<string, string | null>; date?: string }
+  const haelt = ([id, ts]: [string, string | null]) => {
+    const l = activeLabel(labels, id)
+    return ts === null ? ids.has(id) : l?.art === 'test' && labels[id].ts === ts
+  }
+  const alle = Object.entries(testRuns ?? {})
+  const gueltig = alle.filter(([id, t]) => !ids.has(id) && Object.entries(infos(t).korrektur ?? {}).every(haelt))
+  const wochen = new Set(gueltig.flatMap(([, t]) => infos(t).korrektur && infos(t).date ? [montag(infos(t).date!)] : []))
+  const rest = gueltig.filter(([id, t]) => id === 'race' || infos(t).korrektur || !infos(t).date || !wochen.has(montag(infos(t).date!)))
+  return testRuns && rest.length < alle.length ? Object.fromEntries(rest) : testRuns
 }

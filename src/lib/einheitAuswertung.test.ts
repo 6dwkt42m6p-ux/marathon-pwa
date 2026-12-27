@@ -1,7 +1,8 @@
 // T-348: Verlauf, Hälften, Pulszonen und Ergebnis-Texte der neuen Einheiten-Ansicht (erfundene Werte).
 import { describe, it, expect } from 'vitest'
 import { abschnitte, bloecke, einfach, runden, ergebnis, zonenZeit, belege } from './einheitAuswertung'
-import type { ActivityStreams } from './strava'
+import type { ActivityStreams, WorkoutClassification } from './strava'
+import { analyzeWorkoutLaps, formatPace, trainingPaces } from './vdot'
 import type { PlanMatchResult } from './strava/planMatch'
 
 const lauf = (teile: { sek: number; ms: number; hr?: number }[]): ActivityStreams => {
@@ -93,20 +94,63 @@ describe('belege', () => {
   it('ohne Belastungen das schnellste Stück', () => {
     expect(belege(match({ reps: [], foundReps: 0, fastestPaceSec: 270 }))).toEqual(['Schnellstes passendes Stück: 4:30 /km, Vorgabe 4:00 /km.'])
     expect(belege(null)).toEqual([])
+    expect(belege(match({ reps: [], foundReps: 0, fastestPaceSec: 270, korrektur: { art: 'intervalle' } }))).toEqual([])
   })
 })
 
 describe('runden', () => {
-  const l = (distKm: number, paceSec: number) => ({ idx: 1, paceSec, paceFmt: '', distKm, durationSec: distKm * paceSec, role: 'easy' as const })
+  const lap = (km: number, pace: number, i = 0) => ({ lap_index: i + 1, average_speed: 1000 / pace, distance: km * 1000, moving_time: km * pace, average_heartrate: 150 })
   const seg = (startKm: number, endKm: number, found = true) => ({ startKm, endKm, found, startSec: 0, endSec: 0, distanceM: 1000, durationSec: 240, elapsedSec: 240, paceSec: 240, deltaSec: 0, avgHr: null })
-  const LAPS = [l(2, 340), l(1, 242), l(0.3, 450), l(1, 238), l(0.3, 450), l(1, 340)]
+  const I = trainingPaces(45).I
+  const analyse = (laps: [number, number][]) => analyzeWorkoutLaps(laps.map(([km, p], i) => lap(km, p, i)), 45)!
+  const R = analyse([[2, 340], [1, I + 2], [0.3, 450], [1, I + 10], [0.3, 450], [1, I + 20], [0.3, 450], [1, I - 12], [0.3, 450], [1.5, 340]])
+  const bild = (x: Partial<Parameters<typeof runden>[0]> = {}) => runden({ r: R, match: null, korrektur: null, classification: null, test: false, ...x })
+  const rollen = (x?: Partial<Parameters<typeof runden>[0]>) => bild(x).zeilen.map(z => z.rolle)
+  const ALLE = ['Einlaufen', 'Belastung', 'Pause', 'Belastung', 'Pause', 'Belastung', 'Pause', 'Belastung', 'Pause', 'Auslaufen']
+  const NEUTRAL = Array(10).fill('Runde')
+  const block = { workoutType: 'intervals', strides: [], tempoBlocks: [], intervalBlocks: [{ startSec: 0, durationSec: 240 }] } as unknown as WorkoutClassification
+
   it('Rolle aus den gefundenen Belastungen, Abstand zur Vorgabe des Plans', () => {
-    const r = runden(LAPS, match({ segments: [seg(2, 3), seg(3.3, 4.3)] }))
-    expect(r.map(x => x.rolle)).toEqual(['Einlaufen', 'Belastung', 'Pause', 'Belastung', 'Pause', 'Auslaufen'])
-    expect(r.map(x => x.abstand)).toEqual([null, 2, null, -2, null, null])
+    const b = bild({ match: match({ segments: [seg(2, 3), seg(3.3, 4.3)] }) })
+    expect(b.zeilen.slice(0, 6).map(x => x.rolle)).toEqual(['Einlaufen', 'Belastung', 'Pause', 'Belastung', 'Pause', 'Auslaufen'])
+    expect(b.zeilen[1].abstand).toBe(Math.round(I + 2 - 240))
+    expect(b.notizen).toContain('Einlaufen: 2 km')
   })
-  it('ohne gefundene Belastung neutral', () => {
-    for (const m of [null, match({ segments: [seg(2, 3, false)] })]) expect(new Set(runden(LAPS, m).map(x => x.rolle))).toEqual(new Set(['Runde']))
+  it('ohne Plan-Abgleich die bisherige Analyse: Rollen, Ziel, Bewertung, Einlaufen, Auslaufen, Pausen', () => {
+    const b = bild()
+    expect(b.zeilen.map(z => z.rolle)).toEqual(ALLE)
+    expect(b.zeilen.filter(z => z.rolle === 'Belastung').map(z => [z.abstand, z.wertung])).toEqual(
+      [[2, 'Zieltempo erreicht'], [10, 'knapp zu langsam'], [20, 'zu langsam'], [-12, 'zu schnell']])
+    expect(b.ziel).toBe(`4 Belastungen, Ziel ${R.iPaceTarget} /km (Intervalltempo).`)
+    expect(b.notizen).toEqual(['Einlaufen: 2 km', 'Auslaufen: 1,5 km', 'Pausen locker genug'])
+  })
+  it('kurzes Einlaufen und zu schnelle Pausen wie bisher', () => {
+    // Mit den Tempogrenzen allein kommt eine zu schnelle Pause kaum vor, deshalb die Pausengrenze selbst verschieben.
+    const r = { ...analyse([[1, 340], [1, I], [0.4, 400], [1, I], [0.4, 400], [1, I], [0.5, 340]]), minRestPaceSec: 401 }
+    expect(bild({ r }).notizen).toEqual(['Einlaufen kurz (1 km, mindestens 1,5 km)', 'Auslaufen kurz (0,5 km, mindestens 1 km)',
+      'Pausen zu schnell, mehr Erholung einplanen'])
+  })
+  it('Ziel ist die Vorgabe des Plans, wenn der Abgleich nichts eindeutig findet', () => {
+    const b = bild({ match: match({ ergebnisStatus: 'unsicher', status: 'missed', foundReps: 0, reps: [], segments: [seg(2, 3, false)], targetPaceSec: I + 10 }) })
+    expect(b.zeilen.map(z => z.rolle)).toEqual(ALLE)
+    expect(b.zeilen[3]).toMatchObject({ abstand: 0, wertung: 'Zieltempo erreicht' })
+    expect(b.ziel).toBe(`4 Belastungen, Vorgabe ${formatPace(I + 10)} /km.`)
+  })
+  it('neutral, wenn die Uhr dem Ergebnis widerspricht', () => {
+    const daneben = { status: 'missed' as const, foundReps: 0, reps: [], segments: [] }
+    expect(rollen({ match: match({ ...daneben, ergebnisStatus: 'nicht_gelaufen' }) })).toEqual(NEUTRAL)
+    expect(rollen({ korrektur: { art: 'locker' } })).toEqual(NEUTRAL)
+    expect(rollen({ korrektur: { art: 'intervalle', anzahl: 6 } })).toEqual(NEUTRAL)
+    expect(rollen({ classification: block })).toEqual(NEUTRAL)                       // oben „1 Intervall“
+    expect(bild({ korrektur: { art: 'locker' } })).toMatchObject({ ziel: null, notizen: [] })
+    expect(rollen({ korrektur: { art: 'intervalle', anzahl: 4 } })).toEqual(ALLE)
+    expect(rollen({ korrektur: { art: 'intervalle' } })).toEqual(ALLE)
+  })
+  it('Testlauf: Rollen ohne Zieltempo; nur lockere Runden bleiben Runden', () => {
+    const b = bild({ test: true })
+    expect(b.zeilen.map(z => z.rolle)).toEqual(ALLE)
+    expect(b.zeilen.every(z => z.abstand === null && z.wertung === null) && b.ziel === null).toBe(true)
+    expect(new Set(bild({ r: analyse([[2, 340], [1, 345], [3, 350]]) }).zeilen.map(z => z.rolle))).toEqual(new Set(['Runde']))
   })
   it('bloecke: zählende und entfernte Blöcke, zeitlich sortiert', () => {
     const m = match({ segments: [{ ...seg(2, 3), startSec: 700.4, endSec: 941 }, { ...seg(3, 4, false), startSec: 1100, endSec: 1300 }] })

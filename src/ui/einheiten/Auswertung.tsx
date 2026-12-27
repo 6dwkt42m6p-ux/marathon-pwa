@@ -17,6 +17,7 @@ import { abschnitte, belege, bloecke, einfach, ergebnis, erkanntText, runden, zo
 import { zahl } from '../../lib/einheitText'
 import { isOpenOutcome, type PlanMatchResult } from '../../lib/strava/planMatch'
 import type { WorkoutClassification } from '../../lib/strava'
+import { type Korrektur as Angabe } from '../../lib/strava/labels'
 import { formatPace, type RideAnalysis, type RunAnalysis, type WorkoutLapAnalysis } from '../../lib/vdot'
 
 interface Props extends BewertungEingabe { testRuns: Record<string, TestRunResult> | undefined }
@@ -68,18 +69,23 @@ function Lauf({ testRuns, bewertung, a, ...eingabe }: Props & { bewertung: Retur
   const { plannedSession, deviation } = bewertung
   const d = useLaufAnalyse({ act, vdot: effectiveVdot, testRuns, struktur: plannedSession?.struktur_daten ?? null, ausCache: true })
   const { streams, planMatch, classification, korrektur, testRun } = d
+  const ohneTempo = !(act.paceSec > 0)   // Laufband ohne Strecke: jede Tempo-Bewertung wäre erfunden
+  const verdict = ohneTempo ? 'Kein Tempo gemessen' : a.verdict
   const e = ergebnis({
     match: planMatch, korrektur, classification, testText: testRun?.text ?? null, geladen: !!streams,
-    mitVorgabe: !!d.plannedStruktur, verdict: a.verdict, note: a.note,
+    mitVorgabe: !!d.plannedStruktur, verdict, note: ohneTempo ? 'Zu diesem Lauf fehlt die Strecke.' : a.note,
   })
-  const checks = plannedSession ? planCheck(plannedSession, act, classification, a, planMatch) : []
+  const checks = plannedSession ? planCheck(plannedSession, act, classification, a, planMatch, !!korrektur || ohneTempo) : []
   const guete = planMatch ? executionBadgeParts(planMatch.execution) : null
   const slot = planMatch ? null : executionSlot(classification, testRuns, act, d.runVdot, streams)
   const erkannt = erkanntText(classification)
   // Ob die Belastungen zum Plan passen, sagt das Ergebnis oben; „plangemäß“ meint nur Art und Strecke.
   const kommentar = !deviation || deviation.badge === 'frei' || (deviation.badge === 'plangemäß' && (d.plannedStruktur || korrektur))
     ? null : deviation.coachComment
-  const mittelt = planMatch?.status === 'found' || planMatch?.status === 'partial'
+  const trifft = planMatch?.status === 'found' || planMatch?.status === 'partial'
+  const mittelt = trifft || (!!korrektur && korrektur.art !== 'locker')
+  // Nach einer Korrektur zählen nur die Belastungen, die zu ihr gehören, nicht die Suche nach der geplanten Einheit.
+  const gezeigt = korrektur && !(trifft && planMatch!.reps.length) ? null : planMatch
 
   return (
     <>
@@ -87,7 +93,7 @@ function Lauf({ testRuns, bewertung, a, ...eingabe }: Props & { bewertung: Retur
         <h3>{e.titel}</h3>
         <p>{e.satz}</p>
         {belege(planMatch).map(b => <p key={b} className="mc-m">{b}</p>)}
-        {planMatch && !mittelt && erkannt && !korrektur && <p className="mc-m">Automatisch erkannt: {erkannt}.</p>}
+        {planMatch && !trifft && erkannt && !korrektur && <p className="mc-m">Automatisch erkannt: {erkannt}.</p>}
       </div>
       {!streams && (
         <Knopf zweit disabled={d.loadingStream} onClick={d.loadStreams}>{d.loadingStream ? 'Lädt…' : 'Verlauf laden und auswerten'}</Knopf>
@@ -97,34 +103,35 @@ function Lauf({ testRuns, bewertung, a, ...eingabe }: Props & { bewertung: Retur
         bloecke={bloecke(planMatch, classification, korrektur?.ohne)}
         vorschlag={planMatch?.foundReps || planMatch?.plannedReps || classification?.intervalBlocks.length || null} />
 
-      {streams && <Verlauf d={d} match={planMatch} />}
+      {streams && <Verlauf d={d} match={gezeigt} />}
 
-      {planMatch && <Belastungen match={planMatch} />}
-      {!planMatch && classification && erkannt && <Bloecke c={classification} />}
+      {gezeigt && <Belastungen match={gezeigt} />}
+      {!gezeigt && !trifft && classification && erkannt && <Bloecke c={classification} />}
       {guete && <Guete titel={guete.label} inZiel={guete.timeInTargetPct} abfall={guete.showFadeCv ? guete.repFadePct : null} streuung={guete.showFadeCv ? guete.splitCvPct : null} />}
       {slot?.kind === 'execution' && <p className="mc-m">{gueteText(`${slot.label}. ${slot.detail}`)}</p>}
-      {planMatch && classification && erkannt && (
+      {planMatch && !korrektur && classification && erkannt && (
         <Mehr text="Automatische Erkennung zeigen"><Bloecke c={classification} /></Mehr>
       )}
 
       {streams && <Einteilung streams={streams} lthr={syncedThreshold?.lthr ?? null} maxHr={settings.maxHr} restHr={settings.restHr} />}
 
       <h3>Tempo und Puls</h3>
-      {e.titel !== einfach(a.verdict) && !testRun && (
+      {e.titel !== einfach(verdict) && !testRun && !ohneTempo && (
         mittelt ? <p className="mc-m">Das Durchschnittstempo mischt Einlaufen und Belastungen. Entscheidend sind die einzelnen Belastungen.</p>
-          : !(streams && a.strideDetected) && <p>{einfach(a.verdict)}. {einfach(a.note)}</p>
+          : !korrektur && !(streams && a.strideDetected) && <p>{einfach(a.verdict)}. {einfach(a.note)}</p>
       )}
       <Zeilen zeilen={[
-        ['Ø Tempo', <>{act.paceFmt} /km<small>{einfach(a.zoneName)}</small></>],
-        a.adjPaceSec
-          ? ['Auf normale Temperatur umgerechnet', `${formatPace(a.adjPaceSec)} /km`]
-          : ['Abstand zur Mitte des lockeren Tempos', `${abstand(a.devSec)} je km`],
+        ...(ohneTempo ? [['Ø Tempo', '–'] as [string, string]] : [
+          ['Ø Tempo', <>{act.paceFmt} /km{!korrektur && <small>{einfach(a.zoneName)}</small>}</>] as [string, ReactNode],
+          (a.adjPaceSec
+            ? ['Auf normale Temperatur umgerechnet', `${formatPace(a.adjPaceSec)} /km`]
+            : ['Abstand zur Mitte des lockeren Tempos', `${abstand(a.devSec)} je km`]) as [string, string]]),
         ...(act.tempC !== undefined ? [['Temperatur', `${Math.round(act.tempC)} °C`] as [string, string]] : []),
         ['Ø Puls', act.avgHr ? <>{Math.round(act.avgHr)}<small>{zonenName(a.hrZone)}</small></> : '–'],
         ['Höchster Puls', act.maxHr ? <>{Math.round(act.maxHr)}<small>{a.maxHrZone && `${zonenName(a.maxHrZone)} · ${a.maxHrPct} % ${a.hrBasis === 'LTHR' ? 'des Schwellenpulses' : 'der Pulsreserve'}`}</small></> : '–'],
       ]} />
-      {a.tempNote && <p className="mc-m">{einfach(a.tempNote)}</p>}
-      {a.hrNote && !a.strideDetected && !mittelt && <p className="mc-m">{einfach(a.hrNote)}</p>}
+      {a.tempNote && !ohneTempo && <p className="mc-m">{einfach(a.tempNote)}</p>}
+      {a.hrNote && !a.strideDetected && !mittelt && !korrektur && !ohneTempo && <p className="mc-m">{einfach(a.hrNote)}</p>}
 
       {(checks.length > 0 || kommentar) && (
         <>
@@ -139,7 +146,7 @@ function Lauf({ testRuns, bewertung, a, ...eingabe }: Props & { bewertung: Retur
           <h3>Runden der Uhr</h3>
           {!d.lapData && <Knopf zweit disabled={d.loadingLaps} onClick={() => d.loadLaps(d.runVdot)}>{d.loadingLaps ? 'Lädt…' : 'Runden laden'}</Knopf>}
           {d.lapErr && <div role="alert" className="mc-hinweis">{verstaendlich(d.lapErr)}</div>}
-          {d.lapData && <Runden r={d.lapData} match={planMatch} />}
+          {d.lapData && <Runden r={d.lapData} match={planMatch} korrektur={korrektur} classification={classification} test={!!testRun} />}
         </>
       )}
 
@@ -231,7 +238,7 @@ function Belastungen({ match }: { match: PlanMatchResult }) {
   const reihen: Reihe[] = match.segments.length
     ? match.segments.map(s => ({
       name: laenge(s.distanceM, s.durationSec), tempo: s.paceSec, delta: s.deltaSec, puls: s.avgHr,
-      zusatz: `${minuten(s.durationSec)} min, ab km ${zahl(s.startKm)}${s.found ? '' : isOpenOutcome(match) ? ', zählt nicht' : ', verfehlt'}`,
+      zusatz: `${minuten(s.durationSec)} min, ab km ${zahl(s.startKm)}${s.found ? '' : match.korrektur || isOpenOutcome(match) ? ', zählt nicht' : ', verfehlt'}`,
     }))
     : match.reps.map(r => ({ name: laenge(r.distanceM, r.durationSec), tempo: r.paceSec, delta: r.deltaSec, puls: r.avgHr, zusatz: r.distanceM ? `${minuten(r.durationSec)} min` : undefined }))
   if (!reihen.length) return null
@@ -282,24 +289,23 @@ function Einteilung({ streams, lthr, maxHr, restHr }: { streams: NonNullable<Ret
   )
 }
 
-function Runden({ r, match }: { r: WorkoutLapAnalysis; match: PlanMatchResult | null }) {
+function Runden({ r, ...rest }: { r: WorkoutLapAnalysis; match: PlanMatchResult | null; korrektur: Angabe | null; classification: WorkoutClassification | null; test: boolean }) {
   if (r.isAutoSplit) return <p className="mc-m">Die Uhr hat nur automatische Kilometer-Runden gespeichert. Für eigene Runden drück beim Laufen die Rundentaste.</p>
-  const rollen = runden(r.laps, match)
-  const mitAbstand = rollen.some(x => x.abstand != null)
-  const summe = (rolle: string) => r.laps.reduce((km, l, i) => rollen[i].rolle === rolle ? km + l.distKm : km, 0)
-  const rahmen = ['Einlaufen', 'Auslaufen'].flatMap(x => summe(x) > 0 ? [`${x} ${zahl(summe(x))} km`] : [])
+  const { zeilen, ziel, notizen } = runden({ r, ...rest })
+  const mitAbstand = zeilen.some(x => x.abstand != null)
   return (
     <>
-      {rahmen.length > 0 && <p className="mc-m">{rahmen.join(', ')}.{mitAbstand && ' Abstand zur Vorgabe in Sekunden je km.'}</p>}
+      {ziel && <p>{ziel}</p>}
+      {(notizen.length > 0 || mitAbstand) && <p className="mc-m">{[...notizen, ...(mitAbstand ? ['Abstand in Sekunden je km'] : [])].join('. ')}.</p>}
       <table className="mc-vergleich mc-belastungen">
         <thead><tr><th scope="col">Nr.</th><th scope="col">Runde</th><th scope="col">Tempo</th>{mitAbstand && <th scope="col">Abstand</th>}<th scope="col">Puls</th></tr></thead>
         <tbody>
           {r.laps.map((l, i) => (
             <tr key={i}>
               <th scope="row">{l.idx}</th>
-              <td>{rollen[i].rolle}<small>{l.distKm.toLocaleString('de-DE')} km</small></td>
+              <td>{zeilen[i].rolle}<small>{l.distKm.toLocaleString('de-DE')} km{zeilen[i].wertung && `, ${zeilen[i].wertung}`}</small></td>
               <td className="mc-n">{l.paceFmt}</td>
-              {mitAbstand && <td className="mc-n">{abstand(rollen[i].abstand)}</td>}
+              {mitAbstand && <td className="mc-n">{abstand(zeilen[i].abstand)}</td>}
               <td className="mc-n">{l.avgHr ? Math.round(l.avgHr) : '–'}</td>
             </tr>
           ))}

@@ -3,7 +3,7 @@
 // Regeln: reine Anzeige-Ableitungen; Erkennung und Plan-Abgleich kommen aus lib/strava, Bewertungen aus lib/vdot.
 
 import { klartext } from './einheitText'
-import { formatPace, hrrZoneCode, hrZoneCodeLthr, type LapResult } from './vdot'
+import { formatPace, hrrZoneCode, hrZoneCodeLthr, type WorkoutLapAnalysis } from './vdot'
 import { labelText, type Korrektur, type OhneBlock } from './strava/labels'
 import { planMatchResultText, type ErgebnisStatus, type PlanMatchResult } from './strava/planMatch'
 import type { ActivityStreams, WorkoutClassification } from './strava'
@@ -139,7 +139,7 @@ export function belege(match: PlanMatchResult | null): string[] {
   const soll = match.targetPaceSec
   const paces = match.reps.map(r => r.paceSec).filter(p => Number.isFinite(p) && p > 0)
   if (!paces.length) {
-    return match.fastestPaceSec
+    return match.fastestPaceSec && !match.korrektur   // nach einer Korrektur zählt die Suche der Automatik nicht mehr
       ? [`Schnellstes passendes Stück: ${formatPace(match.fastestPaceSec)} /km${soll ? `, Vorgabe ${formatPace(soll)} /km` : ''}.`]
       : []
   }
@@ -155,27 +155,74 @@ export function belege(match: PlanMatchResult | null): string[] {
 }
 
 export type Rolle = 'Einlaufen' | 'Belastung' | 'Pause' | 'Auslaufen' | 'Runde'
+export interface Rundenbild {
+  zeilen: { rolle: Rolle; abstand: number | null; wertung: string | null }[]
+  /** Anzahl und Zieltempo, wenn die Belastungen nur aus den Runden stammen. */
+  ziel: string | null
+  notizen: string[]
+}
+
+const wertung = (abstand: number) => abstand < -8 ? 'zu schnell' : abstand <= 6 ? 'Zieltempo erreicht'
+  : abstand <= 15 ? 'knapp zu langsam' : 'zu langsam'   // Grenzen wie analyzeWorkoutLaps
+
+/** Passen die nach Tempo erkannten Belastungen der Runden zu dem, was das Ergebnis oben sagt? */
+function rundenPassen(n: number, match: PlanMatchResult | null, k: Korrektur | null, c: WorkoutClassification | null, test: boolean): boolean {
+  if (!n || test) return n > 0
+  if (k && (k.art !== 'intervalle' || (k.anzahl && k.anzahl !== n))) return false
+  if (match?.foundReps) return match.foundReps === n
+  if (k) return true
+  return match?.ergebnisStatus !== 'nicht_gelaufen' && (!erkanntText(c) || c!.intervalBlocks.length === n)
+}
 
 /**
- * Runden der Uhr passend zum Ergebnis: Belastung ist, was zur Hälfte in einer gefundenen Belastung liegt; ohne
- * gefundene Belastung heißt jede „Runde“. Abstand in s/km zur Vorgabe des Plans.
+ * Runden der Uhr passend zum Ergebnis. Belastung ist, was zur Hälfte in einer gefundenen Belastung des Plans liegt; ohne
+ * solche gilt die Einteilung nach Tempo (analyzeWorkoutLaps) mit Ziel und Bewertung. Widerspricht sie dem Ergebnis
+ * oben, heißt jede Zeile „Runde“. Ein Testlauf hat kein Zieltempo (D-040).
  */
-export function runden(laps: LapResult[], match: PlanMatchResult | null): { rolle: Rolle; abstand: number | null }[] {
-  const segmente = (match?.segments ?? []).filter(s => s.found)
+export function runden({ r, match, korrektur, classification, test }: {
+  r: WorkoutLapAnalysis; match: PlanMatchResult | null; korrektur: Korrektur | null; classification: WorkoutClassification | null; test: boolean
+}): Rundenbild {
+  const { laps } = r
+  const passt = !korrektur || match?.ergebnisStatus === 'gefunden' || match?.ergebnisStatus === 'teilweise'
+  const segmente = passt ? (match?.segments ?? []).filter(s => s.found) : []
   let bis = 0
-  const arbeit = laps.map(l => {
+  let arbeit = laps.map(l => {
     const von = bis
     bis += l.distKm
     const drin = segmente.reduce((x, s) => x + Math.max(0, Math.min(bis, s.endKm) - Math.max(von, s.startKm)), 0)
     return l.distKm > 0 && drin >= l.distKm / 2
   })
+  const ausPlan = arbeit.includes(true)
+  if (!ausPlan) {
+    if (!rundenPassen(r.nIntervals, match, korrektur, classification, test)) {
+      return { zeilen: laps.map(() => ({ rolle: 'Runde', abstand: null, wertung: null })), ziel: null, notizen: [] }
+    }
+    arbeit = laps.map(l => l.role === 'interval')
+  }
   const erste = arbeit.indexOf(true), letzte = arbeit.lastIndexOf(true)
   const kuerzeste = Math.min(...laps.filter((_, i) => arbeit[i]).map(l => l.distKm))
-  return laps.map((l, i) => {
-    const rolle: Rolle = erste < 0 ? 'Runde' : arbeit[i] ? 'Belastung' : i < erste ? 'Einlaufen' : i < letzte ? 'Pause'
-      : i === letzte + 1 && i < laps.length - 1 && l.distKm < kuerzeste ? 'Pause' : 'Auslaufen'   // Pause nach der letzten
-    return { rolle, abstand: arbeit[i] && match!.targetPaceSec > 0 ? Math.round(l.paceSec - match!.targetPaceSec) : null }
+  const rollen = laps.map((l, i): Rolle => arbeit[i] ? 'Belastung' : i < erste ? 'Einlaufen' : i < letzte ? 'Pause'
+    : i === letzte + 1 && i < laps.length - 1 && l.distKm < kuerzeste ? 'Pause' : 'Auslaufen')   // Pause nach der letzten
+  const vorgabe = match && match.targetPaceSec > 0 ? match.targetPaceSec : null
+  let k = 0
+  const zeilen = laps.map((l, i) => {
+    const nachTempo = l.role === 'interval' ? r.intervals[k++].dev : null
+    const abstand = !arbeit[i] || test ? null : vorgabe ? Math.round(l.paceSec - vorgabe) + 0 : nachTempo === null ? null : Math.round(nachTempo) + 0   // + 0: kein „−0“
+    return { rolle: rollen[i], abstand, wertung: abstand === null || ausPlan ? null : wertung(abstand) }
   })
+  const km = (rolle: Rolle) => laps.reduce((x, l, i) => rollen[i] === rolle ? x + l.distKm : x, 0)
+  const strecke = (rolle: Rolle, min: number) => {
+    const x = km(rolle), wert = `${x.toLocaleString('de-DE', { maximumFractionDigits: 1 })} km`
+    return x >= min ? `${rolle}: ${wert}` : `${rolle} kurz (${wert}, mindestens ${min.toLocaleString('de-DE')} km)`
+  }
+  const pausen = laps.filter((_, i) => rollen[i] === 'Pause')
+  return {
+    zeilen,
+    ziel: ausPlan || test ? null
+      : `${anzahl(r.nIntervals, 'Belastung', 'Belastungen')}, ${vorgabe ? `Vorgabe ${formatPace(vorgabe)} /km` : `Ziel ${r.iPaceTarget} /km (Intervalltempo)`}.`,
+    notizen: [strecke('Einlaufen', 1.5), strecke('Auslaufen', 1), ...(!pausen.length ? []
+      : [pausen.every(l => l.paceSec >= r.minRestPaceSec) ? 'Pausen locker genug' : 'Pausen zu schnell, mehr Erholung einplanen'])],
+  }
 }
 
 /** Zählende und schon entfernte Blöcke in ganzen Sekunden, zeitlich sortiert (Auswahl zum Entfernen). */

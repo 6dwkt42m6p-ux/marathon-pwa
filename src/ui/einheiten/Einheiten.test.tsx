@@ -197,6 +197,77 @@ describe('Einheiten: Auswertung', () => {
     expect(c.textContent!.match(/Vorgabe 4:15/g)).toHaveLength(1)
     expect(c.textContent).not.toContain('Plangemäß trainiert')
   })
+  const mitRunden = (id: number, runden: [number, number][], extra = {}) => {
+    localStorage.setItem('strava_activities', JSON.stringify(ACTS.map(a => a.id === id ? { ...a, workout_type: 3, ...extra } : a)))
+    localStorage.setItem(`_strava_laps_${id}`, JSON.stringify(runden.map(([km, v], i) => ({
+      lap_index: i + 1, average_speed: v, distance: km * 1000, moving_time: km * 1000 / v, average_heartrate: 150 }))))
+  }
+  const INTERVALLE: [number, number][] = [[2.6, 2.9], ...Array.from({ length: 5 }, () => [[1, 1000 / 255], [0.3, 2.2]] as [number, number][]).flat(), [1.7, 2.8]]
+  it('Runden ohne Plan und ohne Verlauf: Rollen, Ziel und Bewertung wie in der bisherigen Ansicht', async () => {
+    mitRunden(11, INTERVALLE)
+    await auswertung(11)
+    await klick('Runden laden')
+    const t = c.textContent!
+    for (const x of ['Einlaufen: 2,6 km', 'Auslaufen: 1,7 km', 'Pausen locker genug', '5 Belastungen, Ziel ', 'Zieltempo']) expect(t).toContain(x)
+    expect(t).not.toMatch(/\bPace\b|\bHF\b|undefined|NaN/)
+  })
+  it.each([['Lockerer Lauf', 'locker'], ['Strides', 'strides'], ['Schwelle', 'schwelle'], ['Testlauf', 'test']])(
+    'nach der Korrektur „%s“ beschreibt kein Text mehr die Automatik', async (name, art) => {
+      mitRunden(12, INTERVALLE, { average_speed: 1000 / 262, moving_time: 11 * 262 })
+      _cacheStream(12, verlauf(5))
+      await auswertung(12)
+      await klick('Runden laden')
+      await klick('Stimmt nicht? Korrigieren')
+      await klick(name)
+      await klick('Speichern')
+      expect(currentRunLabels()['12'].art).toBe(art)
+      const t = c.textContent!
+      expect(ergebnis()).toContain('Von dir korrigiert')
+      expect(t).not.toMatch(/Qualitätseinheit|Tempo korrekt|Durchschnitt locker|erkannt|Automatische Erkennung|verfehlt|zählt nicht|Schnellstes passendes|Intervalle? enthalten|Zone korrekt|Kurze Einheit|undefined|NaN/)
+      expect(t).not.toMatch(/Belastungen, (Ziel|Vorgabe)|Zieltempo erreicht/)
+      if (art === 'locker') expect(t).not.toContain('mischt Einlaufen')
+    })
+  it('nur die Art bestätigt: keine Anzahl gespeichert, Satz und Zeilen widersprechen sich nicht', async () => {
+    _cacheStream(12, verlauf(3, 1000 / 290))
+    await auswertung(12)
+    if (!knopf('Speichern')) await klick('Stimmt nicht? Korrigieren')
+    await klick('Intervalle')
+    expect(c.textContent).toMatch(/Vorschlag/)
+    await klick('Speichern')
+    expect(currentRunLabels()['12']).toEqual({ art: 'intervalle', ts: expect.any(String) })
+    expect(ergebnis()).toContain('Intervalle wie geplant, im Verlauf keine Belastung gefunden')
+    expect(c.textContent).not.toMatch(/verfehlt|zählt nicht|5 von 5/)
+  })
+  it('vorgeschlagene Anzahl gilt erst nach „übernehmen“', async () => {
+    _cacheStream(12, verlauf(5))
+    await auswertung(12)
+    await klick('Stimmt nicht? Korrigieren')
+    await klick('Intervalle')
+    await klick('5 übernehmen')
+    await klick('Speichern')
+    expect(currentRunLabels()['12']).toMatchObject({ art: 'intervalle', anzahl: 5 })
+  })
+  it('Tastaturfokus: beim Öffnen ins Feld, danach zurück auf die Schaltfläche', async () => {
+    _cacheStream(12, verlauf(5))
+    await auswertung(12)
+    await klick('Stimmt nicht? Korrigieren')
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Einheit korrigieren')
+    await klick('Abbrechen')
+    expect(document.activeElement).toBe(knopf('Stimmt nicht? Korrigieren'))
+    await klick('Stimmt nicht? Korrigieren')
+    await klick('Lockerer Lauf')
+    await klick('Speichern')
+    expect(document.activeElement).toBe(knopf('Korrektur ändern'))
+    await klick('Automatik verwenden')
+    expect(document.activeElement).toBe(knopf('Stimmt nicht? Korrigieren'))
+  })
+  it('ohne Strecke (Laufband): kein Tempo statt einer erfundenen Bewertung', async () => {
+    localStorage.setItem('strava_activities', JSON.stringify(ACTS.map(a => a.id === 11 ? { ...a, distance: 0, average_speed: 0 } : a)))
+    await auswertung(11)
+    const t = c.querySelector('[role=dialog]')!.textContent!
+    expect(t).toContain('Kein Tempo')
+    expect(t).not.toMatch(/Qualitätseinheit|Intervall|je km|NaN|Infinity/)
+  })
   it('unsicher bietet die Korrektur gleich an', async () => {
     const v = verlauf(5)
     _cacheStream(12, { ...v, velocity_smooth: v.velocity_smooth.map(() => 2.9), distance: undefined } as any)
