@@ -36,6 +36,8 @@ import { durabilityTrend, loadAllDurability, type DurabilityTrend } from '../../
 import { weeklyPlanStatus } from '../../lib/plan'
 import type { AppSettings } from '../../lib/storage'
 import { useSyncData } from '../../hooks/useSyncData'
+import { useRunLabels } from '../../lib/runLabels'
+import { withoutOtherKinds } from '../../lib/strava/labels'
 
 export interface AnalysisArgs {
   settings: AppSettings
@@ -178,8 +180,12 @@ export function useAnalysisData({ settings, effectiveVdot, syncedFtp, syncedThre
     [hasStrava, trend, efTrend, runs, settings.maxHr, settings.restHr, injury, syncedThreshold, syncedIntensityHist],
   )
   // T-124-fix: use local bulk-fetched state; props serve as optional external override.
-  const workSplits     = localWorkSplits     ?? workSplitsProp     ?? null
-  const strideDataById = localStrideData     ?? strideDataByIdProp ?? null
+  // T-348: Korrekturen erst beim Lesen, die gespeicherten Werte bleiben die Automatik.
+  const labels         = useRunLabels()
+  const workSplits     = useMemo(() => withoutOtherKinds(localWorkSplits ?? workSplitsProp ?? null, labels,
+    ['intervalle', 'schwelle', 'marathontempo']), [localWorkSplits, workSplitsProp, labels])
+  const strideDataById = useMemo(() => withoutOtherKinds(localStrideData ?? strideDataByIdProp ?? null, labels,
+    ['strides']), [localStrideData, strideDataByIdProp, labels])
 
   const adherence = useMemo(
     () => hasStrava && workSplits ? vdotAdherenceCheck(runs, effectiveVdot, workSplits) : null,

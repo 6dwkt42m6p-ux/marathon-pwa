@@ -19,7 +19,8 @@ export default function Detailfeld({ titel, unter, onZu, children }: Props) {
 
   useEffect(() => {
     const davor = document.activeElement as HTMLElement | null
-    feld.current?.focus()
+    // Das Feld steht schon im Bild; Mitscrollen würde Kopf und Filter wegschieben.
+    feld.current?.focus({ preventScroll: true })
     return () => davor?.focus?.()
   }, [])
 

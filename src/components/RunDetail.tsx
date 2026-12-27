@@ -5,36 +5,24 @@
 // Regeln: nur UI; Streams/Laps via lib/strava, Analyse via lib/vdot + lib/analytics, Plan-Abgleich via
 //   lib/strava/planMatch (nicht im strava-Index, Zyklus-Gate).
 
-import { useMemo, useState } from 'react'
-import {
-  fetchActivityStreams,
-  fetchActivityLaps,
-  classifyWorkoutStructure,
-  localISODate,
-  type ActivitySummary,
-  type WorkoutClassification,
-  type ActivityStreams,
-} from '../lib/strava'
-import { testVdotAnchors, vdotAt } from '../lib/vdotAt'
-import { analyzeRun, analyzeWorkoutLaps, formatPace, type WorkoutLapAnalysis } from '../lib/vdot'
-import { loadNote, saveNote, deleteNote, type ActivityNote, type FuelLog } from '../lib/storage'
+import { useState } from 'react'
+import type { ActivitySummary, WorkoutClassification, ActivityStreams } from '../lib/strava'
+import { analyzeRun, formatPace } from '../lib/vdot'
 import { canLogFuel, gelSize } from '../lib/fuelLog'
 import type { WorkoutSession, PlanDeviation, WorkoutStrukturDaten } from '../lib/plan'
 import { sessionExecutionQuality, executionBadgeParts, dataQualityScore } from '../lib/analytics'
+import { LABEL_NAMES, labelText } from '../lib/strava/labels'
 import {
-  matchBlocksToPlan, planMatchStatusText, planMatchHeaderSuffix, PLAN_KIND_HEADER_LABELS, planMatchResultText, isOpenOutcome,
+  planMatchStatusText, planMatchHeaderSuffix, PLAN_KIND_HEADER_LABELS, planMatchResultText, isOpenOutcome,
   type PlanMatchResult,
 } from '../lib/strava/planMatch'
 import { pyRound } from '../lib/pyRound'
 import { helpText } from '../lib/glossary'
 import { HelpToggle } from './analysis/HelpToggle'
 import { FuelLogInput } from './FuelLogInput'
-import { pushNoteMutations } from '../lib/syncActions'
-import {
-  buildSaveNoteMutation, buildDeleteNoteMutation,
-  resolveNote,
-  type SyncedNote,
-} from '../lib/notesSync'
+import { useLaufAnalyse } from './useLaufAnalyse'
+import { useNotiz } from './useNotiz'
+import type { SyncedNote } from '../lib/notesSync'
 
 const ZONE_COLORS: Record<string, string> = {
   Z1: '#42A5F5', Z2: '#4CAF50', Z3: '#FFC107', Z4: '#FF9800', Z5: '#e53935',
@@ -51,11 +39,12 @@ const ZONE_LABELS_SHORT: Record<string, string> = {
 // ever fired against a real synced session: "Speed" has no digit, "Qualität ⭐" has no
 // "tempo"/"marathon-pace" substring. The actual workout text (rep counts, MP/T-Pace markers)
 // lives in `vorgabe`/`struktur` — both checks now read from there instead.
-export function planCheck(planned: WorkoutSession, act: ActivitySummary, classification: WorkoutClassification | null, analysis: ReturnType<typeof analyzeRun>, planMatch: PlanMatchResult | null = null): { icon: string; text: string; color: string }[] {
+export function planCheck(planned: WorkoutSession, act: ActivitySummary, classification: WorkoutClassification | null, analysis: ReturnType<typeof analyzeRun>, planMatch: PlanMatchResult | null = null, nurStrecke = false): { icon: string; text: string; color: string }[] {
   const checks: { icon: string; text: string; color: string }[] = []
   // T-307 (Desktop T-311): hat der plan-gefuehrte Abgleich die Einheit gefunden, sind die Ø-Pace-/
   // Generik-Hinweise (Strides-Zaehlung, „Durchschnitt Easy“) ueberholt — das PlanMatchPanel bewertet.
-  const planDecided = !!planMatch && (planMatch.status === 'found' || planMatch.status === 'partial')
+  // nurStrecke (T-348): nach einer Korrektur oder ohne Tempo sagt der Durchschnitt nichts über die Einheit.
+  const planDecided = nurStrecke || (!!planMatch && (planMatch.status === 'found' || planMatch.status === 'partial'))
   const plannedKm = typeof planned.distanzKm === 'number' ? planned.distanzKm : parseFloat(String(planned.distanzKm))
 
   if (!isNaN(plannedKm) && plannedKm > 0) {
@@ -367,159 +356,32 @@ export default function RunDetail({
   testRuns,
   gelG,
 }: RunDetailProps) {
-  const [streams,        setStreams]        = useState<ActivityStreams | null>(null)
-  const [loadingStream,  setLoadingStream]  = useState(false)
-  const [streamErr,      setStreamErr]      = useState<string | null>(null)
-  const [lapData,        setLapData]        = useState<WorkoutLapAnalysis | null>(null)
-  const [loadingLaps,    setLoadingLaps]    = useState(false)
-  const [lapErr,         setLapErr]         = useState<string | null>(null)
-
-  // T-156: merge local localStorage note with synced Desktop note via resolveNote.
-  // Local wins when its savedAt >= synced.saved_at (freshest write wins).
-  const syncedNote = syncedNotes?.[String(act.id)] ?? null
-  const effectiveNote                  = resolveNote(loadNote(act.id), syncedNote)
-  const [noteText,   setNoteText]     = useState<string>(effectiveNote?.text ?? '')
-  const [noteRating, setNoteRating]   = useState<number>(effectiveNote?.rating ?? 0)
-  const [noteSaved,  setNoteSaved]    = useState<ActivityNote | null>(effectiveNote)
-  const [fuelCarbs,  setFuelCarbs]    = useState<number | null>(effectiveNote?.fuel?.carbs_g ?? null)
-  const [fuelGut,    setFuelGut]      = useState<number | null>(effectiveNote?.fuel?.gut ?? null)
-  const [deletedHere, setDeletedHere] = useState(false)  // T-339: „Löschen“ in dieser Ansicht getippt
-  // T-170: saveNote() can fail on quota-exhaustion — surfaced instead of a false success.
-  const [noteSaveError, setNoteSaveError] = useState<string | null>(null)
-
-  // T-156: enqueue note mutation in pending list + best-effort push to GitHub.
-  // localStorage write (optimistic) happens first; push errors are silent — mutation
-  // stays in the pending list for the next flush (App.tsx startup or Settings sync).
-  // T-170: appendPendingNoteMutation can fail to persist the queue (quota). If so, the
-  // mutation is added to the in-memory payload directly so this immediate push attempt still
-  // carries it — the queue write failing must not silently drop the mutation from this flush.
-  async function enqueueMutationAndPush(mutation: ReturnType<typeof buildSaveNoteMutation> | ReturnType<typeof buildDeleteNoteMutation>) {
-    try {
-      // T-282: enqueue (synchronous, before any await) → fetch(force) → push all pending with
-      // 409-rebuild (compacted per activity_id, T-260 P-04) → pushed marker on success.
-      await pushNoteMutations(mutation)
-    } catch {
-      // Offline or conflict — mutation stays in pending list for next flush (if it was queued;
-      // if queuing itself failed in pushNoteMutations, it is lost until the user re-saves — the App-level
-      // STORAGE_WARNING_KEY banner already fired via safeSetItem).
-    }
-  }
-
-  // T-339: nur eine echte Änderung wird gesendet (Objekt/null); sonst fehlt der Schlüssel und der
-  // Desktop behält seinen Bestand — auch Grammzahlen, die kein Vielfaches der Gelgröße sind.
-  const savedFuel = noteSaved?.fuel ?? null
-  const fuelHalf  = (fuelCarbs === null) !== (fuelGut === null)
-  const fuelEmpty = fuelCarbs === null && fuelGut === null
-  const fuelDirty = fuelCarbs !== (savedFuel?.carbs_g ?? null) || fuelGut !== (savedFuel?.gut ?? null)
-  const noteEmpty = !noteText.trim() && noteRating === 0 && fuelEmpty
-  const canSaveNote = !fuelHalf && (!noteEmpty || savedFuel !== null)
-
-  function fuelChange(): FuelLog | null | undefined {
-    if (fuelCarbs !== null && fuelGut !== null && fuelDirty) {
-      return { carbs_g: fuelCarbs, gut: fuelGut, dur_min: Math.round(act.durationSec / 60), date: localISODate(act.date) }
-    }
-    // Nach „Löschen“ hält der Desktop seinen Wert noch bis zum nächsten Abgleich → ausdrücklich löschen.
-    // Nur `!noteSaved` genügt nicht: So sieht es auch aus, wenn der Desktop-Stand erst nach dem Öffnen eintrifft.
-    if (fuelEmpty && (fuelDirty || (deletedHere && !noteSaved && syncedNote?.fuel))) return null
-    return undefined
-  }
-
-  async function handleSaveNote() {
-    if (!canSaveNote) return
-    if (noteEmpty) return handleDeleteNote()  // einziger Inhalt war die entfernte Verpflegung
-    const fuel = fuelChange()
-    const ok = saveNote(act.id, noteText.trim(), noteRating, fuel === undefined ? noteSaved?.fuel : fuel)
-    if (!ok) {
-      // T-170: Kern des Tickets — Rückgabewert auswerten statt Erfolg vortäuschen.
-      setNoteSaveError('Notiz konnte nicht gespeichert werden — Speicher voll.')
-      return
-    }
-    setNoteSaveError(null)
-    const saved = loadNote(act.id)!
-    setNoteSaved(saved)
-    onNoteSaved()
-    await enqueueMutationAndPush(buildSaveNoteMutation(act.id, noteText.trim(), noteRating, fuel))
-  }
-
-  async function handleDeleteNote() {
-    deleteNote(act.id)
-    setNoteText('')
-    setNoteRating(0)
-    setFuelCarbs(null)
-    setFuelGut(null)
-    setNoteSaved(null)
-    setDeletedHere(true)
-    onNoteSaved()
-    await enqueueMutationAndPush(buildDeleteNoteMutation(act.id))
-  }
-
-  // T-344: Klassifikation, Plan-Abgleich und Auswertung mit dem VDOT des Lauftags (Python vdot_at).
-  const runVdot = vdotAt(localISODate(act.date), testVdotAnchors(testRuns), vdot)
-  const classification: WorkoutClassification | null = useMemo(() => streams
-    ? classifyWorkoutStructure(streams.time, streams.velocity_smooth, streams.heartrate, runVdot, streams.distance)
-    : null, [streams, runVdot])
-
-  async function loadLaps(vdotVal: number) {
-    setLoadingLaps(true); setLapErr(null)
-    try {
-      const laps = await fetchActivityLaps(act.id)
-      if (laps === 'rate_limited') { setLapErr('Strava-Rate-Limit erreicht — bitte in ein paar Minuten erneut versuchen.'); return }
-      if (!laps || laps.length === 0) { setLapErr('Keine Lap-Daten verfügbar — bitte Lap-Taste auf der Uhr nutzen.'); return }
-      const result = analyzeWorkoutLaps(laps, vdotVal)
-      if (!result) setLapErr('Zu wenige Laps für Intervallauswertung.')
-      else         setLapData(result)
-    } catch { setLapErr('Fehler beim Laden der Lap-Daten.') }
-    finally   { setLoadingLaps(false) }
-  }
-
-  async function loadStreams() {
-    setLoadingStream(true); setStreamErr(null)
-    try {
-      const fetchedStreams = await fetchActivityStreams(act.id)
-      if (fetchedStreams === 'rate_limited') {
-        setStreamErr('Strava-Rate-Limit erreicht — bitte in ein paar Minuten erneut versuchen.')
-      } else if (!fetchedStreams || fetchedStreams.velocity_smooth.length === 0) {
-        setStreamErr('Keine Stream-Daten verfügbar.')
-      } else {
-        setStreams(fetchedStreams)
-      }
-    } catch { setStreamErr('Fehler beim Laden der Stream-Daten.') }
-    finally { setLoadingStream(false) }
-  }
+  const { streams, loadingStream, streamErr, loadStreams, lapData, loadingLaps, lapErr, loadLaps, runVdot, korrektur, classification, planMatch, plannedStruktur, streamKm } =
+    useLaufAnalyse({ act, vdot, testRuns, struktur: plannedSession?.struktur_daten ?? null })
+  const rundenRollen = !korrektur || korrektur.art === 'intervalle'   // Einteilung nach Intervalltempo (T-348)
+  const {
+    noteText, setNoteText, noteRating, setNoteRating, noteSaved, noteSaveError, canSaveNote, handleSaveNote, handleDeleteNote,
+    fuelCarbs, setFuelCarbs, fuelGut, setFuelGut,
+  } = useNotiz({ act, syncedNotes, onNoteSaved })
 
   const durationMin = act.durationSec > 0 ? Math.round(act.durationSec / 60) : null
 
-  // T-247: Plan-first Auswertung (AC2/AC3-Reihenfolge): (a) geplante Session des Tages
-  // (plannedSession, gesyncte Desktop-Session inkl. struktur_daten), (b) bei struktur_daten
-  // vorhanden Match-Versuch, (c) bei fehlendem Match Fallback auf den unveraenderten
-  // generischen Pfad (WorkoutBadge + executionSlot). T-196/D-047 Testlauf-Vorrang bleibt
-  // erhalten: ein Zeitfahren bekommt nie ein plan-basiertes Ausfuehrungs-Verdikt, der
-  // Plan-Match wird fuer Testlauf-Tage erst gar nicht versucht.
-  const testRun = testRuns?.[String(act.id)]
-  const plannedStruktur = plannedSession?.struktur_daten ?? null
-  // T-307: plan-gefuehrte Segmentsuche (strava/planMatch, Zwilling streams_plan_match) — primaer
-  // auch bei partial/missed; generischer Block-Abgleich nur noch als Fallback (matched).
-  const planMatch: PlanMatchResult | null =
-    !testRun && classification && plannedStruktur
-      ? matchBlocksToPlan(classification, plannedStruktur, streams, runVdot)
-      : null
   const usePlanMatch = showPlanMatch(planMatch)
   const planSentence = usePlanMatch && plannedStruktur ? planMatchSentence(planMatch, plannedStruktur, act.paceFmt) : null
-  const streamKm = streams?.distance?.length ? (streams.distance[streams.distance.length - 1] ?? 0) / 1000 : 0
 
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
         <div>
-          <div style={{ fontSize: '14px', fontWeight: 700 }}>{analysis.verdict}</div>
-          <div style={{ fontSize: '12px', color: 'var(--text-2)', marginTop: '3px' }}>{analysis.note}</div>
+          <div style={{ fontSize: '14px', fontWeight: 700 }}>{korrektur ? LABEL_NAMES[korrektur.art] : analysis.verdict}</div>
+          {!korrektur && <div style={{ fontSize: '12px', color: 'var(--text-2)', marginTop: '3px' }}>{analysis.note}</div>}
         </div>
-        <div style={{
+        {!korrektur && <div style={{
           fontSize: '11px', padding: '3px 8px', borderRadius: '12px',
           background: `${analysis.zoneColor}22`, color: analysis.zoneColor, whiteSpace: 'nowrap', flexShrink: 0,
         }}>
           {analysis.zoneName}
-        </div>
+        </div>}
       </div>
 
       {analysis.tempNote && (
@@ -596,13 +458,17 @@ export default function RunDetail({
       )}
       {streamErr && <div style={{ color: '#e53935', fontSize: '11px' }}>{streamErr}</div>}
 
+      {korrektur && !(usePlanMatch && planMatch?.korrektur) && (
+        <div style={{ fontSize: '12px', color: 'var(--text-2)' }}>Von dir korrigiert: {labelText(korrektur)}</div>
+      )}
+
       {classification && !usePlanMatch && <WorkoutBadge classification={classification} />}
 
       {usePlanMatch && planMatch && plannedStruktur && (
         <PlanMatchPanel match={planMatch} planned={plannedStruktur} totalKm={streamKm || act.distanceKm} />
       )}
 
-      {usePlanMatch && classification && classification.workoutType !== 'easy' && (
+      {usePlanMatch && !korrektur && classification && classification.workoutType !== 'easy' && (
         <details className="plan-generic-details">
           <summary>🔎 Generische Erkennung (Zusatzinfo)</summary>
           <div style={{ marginTop: '6px' }}><WorkoutBadge classification={classification} /></div>
@@ -659,10 +525,10 @@ export default function RunDetail({
                 </div>
               ) : (
                 <>
-                  <div style={{ color: 'var(--text-2)', marginBottom: '6px', lineHeight: 1.5 }}>
+                  {rundenRollen && <div style={{ color: 'var(--text-2)', marginBottom: '6px', lineHeight: 1.5 }}>
                     {lapData.wuNote} · {lapData.cdNote}<br />{lapData.rvNote}
-                  </div>
-                  {lapData.nIntervals > 0 && (
+                  </div>}
+                  {lapData.nIntervals > 0 && rundenRollen && (
                     <div style={{ borderTop: '1px solid #FFC10733', paddingTop: '6px' }}>
                       <div style={{ fontSize: '10px', color: 'var(--text-2)', marginBottom: '4px', fontWeight: 600 }}>
                         {lapData.nIntervals} INTERVALLE · ZIEL {lapData.iPaceTarget} /km
@@ -682,7 +548,7 @@ export default function RunDetail({
                         return (
                           <div key={i} style={{ display: 'flex', gap: '8px', fontSize: '11px', color: 'var(--text-2)', alignItems: 'center', lineHeight: 1.7 }}>
                             <span style={{ color: roleColor[lp.role] ?? 'var(--text-2)', minWidth: '18px', fontWeight: 600 }}>#{lp.idx}</span>
-                            <span style={{ color: roleColor[lp.role], fontSize: '10px', minWidth: '56px' }}>{lp.role}</span>
+                            {rundenRollen && <span style={{ color: roleColor[lp.role], fontSize: '10px', minWidth: '56px' }}>{lp.role}</span>}
                             <span style={{ color: 'var(--text-1)', fontWeight: lp.role === 'interval' ? 700 : 400 }}>{lp.paceFmt}</span>
                             <span>{lp.distKm} km</span>
                             {lp.avgHr && <span>♡ {Math.round(lp.avgHr)}</span>}
@@ -699,7 +565,7 @@ export default function RunDetail({
       )}
 
       {plannedSession && (() => {
-        const checks = planCheck(plannedSession, act, classification, analysis, planMatch)
+        const checks = planCheck(plannedSession, act, classification, analysis, planMatch, !!korrektur)
         if (checks.length === 0) return null
         return (
           <div style={{ background: 'var(--surface2)', borderRadius: '6px', padding: '8px 10px', fontSize: '12px' }}>
@@ -724,7 +590,7 @@ export default function RunDetail({
         <div style={{ fontSize: '12px', color: 'var(--text-2)', fontStyle: 'italic' }}>
           💬 {planSentence}
         </div>
-      ) : analysis.hrNote && !analysis.strideDetected && (
+      ) : !korrektur && analysis.hrNote && !analysis.strideDetected && (
         <div style={{ fontSize: '12px', color: 'var(--text-2)', fontStyle: 'italic' }}>
           💬 {analysis.hrNote}
         </div>

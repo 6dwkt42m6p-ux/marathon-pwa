@@ -18,9 +18,12 @@ import {
 import { trainingPaces, formatPace, ZONES, vo2AtVelocity, type ZoneKey } from '../vdot'
 import { pyRound, pyRoundHalfEven } from '../pyRound'
 import {
-  classifyWorkoutStructure, validSpeeds, bisectLeft, slowRunS, MP_FASTER_THAN_REST, type WorkoutClassification,
+  classifyWorkoutStructure, validSpeeds, bisectLeft, slowRunS, MP_FASTER_THAN_REST, type IntervalBlock, type WorkoutClassification,
 } from './classify'
 import { findStrides, STRIDE_SERIES_MIN } from './strides'
+import {
+  LABEL_MAX_COUNT, LABEL_NAMES, isRemoved, korrekturVon, labelText, type Korrektur, type LabelArt, type OhneBlock, type RunLabel,
+} from './labels'
 import type { ActivityStreams } from './types'
 import type { WorkoutStrukturDaten } from '../plan'
 
@@ -84,6 +87,7 @@ export interface PlanMatchResult extends MatchBlocksToPlanResult {
   segments:        PlanSegment[]
   fastestPaceSec?: number | null
   source:          'plan' | 'generic'
+  korrektur?:      Korrektur // Korrektur des Nutzers (T-348)
   rejected?:       boolean   // mangels Kontrast verworfen (T-344)
 }
 
@@ -497,6 +501,7 @@ export function findPlannedSegments(
   streams: ActivityStreams | null | undefined,
   planned: WorkoutStrukturDaten | null | undefined,
   vdot?: number | null,
+  ohne?: OhneBlock[],
 ): PlanMatchResult | null {
   const p = planned as Planned | null | undefined
   if (!p || !SUPPORTED_KINDS.includes(p.kind as string)) return null
@@ -518,6 +523,8 @@ export function findPlannedSegments(
   if (easy) thr = Math.min(thr, easy)
 
   prep.v = localSpeeds(prep)
+  const keep = (c: Cand[]) => ohne?.length
+    ? c.filter(([, i, j]) => !isRemoved(prep.t[i], prep.t[j] - prep.t[i], ohne)) : c   // T-348: vom Nutzer entfernt
   let picks: Cand[] = []
   let cands: Cand[] = []
   let demote = new Set<string>()
@@ -532,13 +539,13 @@ export function findPlannedSegments(
         return best
       }
       const i = nearest(span.startSec), j = nearest(span.endSec)
-      if (j > i && prep.mt[j] > prep.mt[i] && prep.d[j] > prep.d[i]) picks = [[NaN, i, j]]
+      if (j > i && prep.mt[j] > prep.mt[i] && prep.d[j] > prep.d[i]) picks = keep([[NaN, i, j]])
     }
-    if (!picks.length) picks = select(prep, candidates(prep, repM as number, true), 1, 0)
+    if (!picks.length) picks = select(prep, keep(candidates(prep, repM as number, true)), 1, 0)
   } else if (kind === 'longrun_ff') {
     const wuKm = finitePos(p.wu_km) ?? 0
     const minStart = wuKm * M_PER_KM * (1 - PLAN_FF_WU_SLACK_FRAC)
-    cands = candidates(prep, repM as number, true, minStart)
+    cands = keep(candidates(prep, repM as number, true, minStart))
     demote = new Set(cands.filter(c => c[0] <= thr && !standsOut(prep, c[1], c[2])).map(c => pairKey(c[1], c[2])))
     picks = select(prep, cands, 1, 0, demote)
   } else {
@@ -548,7 +555,7 @@ export function findPlannedSegments(
     const length = (repM || repSec) as number
     const byDistance = !!repM
     if (kind === 'strides') minStart = (finitePos(p.wu_km) ?? 0) * M_PER_KM * PLAN_STRIDES_WU_MIN_FRAC
-    cands = candidates(prep, length, byDistance, minStart, cap)
+    cands = keep(candidates(prep, length, byDistance, minStart, cap))
     if (kind === 'strides') {
       demote = new Set(cands
         .filter(c => c[0] <= thr && flankFast(prep, c, length, byDistance, easy, thr))
@@ -564,15 +571,20 @@ export function findPlannedSegments(
 
   let segments = picks.map(([, i, j]) => segment(prep, i, j, target, thr, !demote.has(pairKey(i, j))))
   if (kind === 'strides') {  // T-344: kurze Strides verwaessern das Fenster -> Stride-Suche, falls sie mehr findet
-    const alt = stridePicks(prep, streams as ActivityStreams, Math.trunc(reps), minStart)
+    const n = Math.trunc(reps)
+    let alt = keep(stridePicks(prep, streams as ActivityStreams, n + (ohne?.length ?? 0), minStart))
       .map(([, i, j]) => segment(prep, i, j, target, thr))
+    if (alt.length > n) {   // nur mit `ohne`: die schnellsten, zeitlich sortiert
+      alt = [...alt].sort((a, b) => a.paceSec - b.paceSec).slice(0, n).sort((a, b) => a.startSec - b.startSec)
+    }
     const nAlt = alt.filter(s => s.found).length   // eine einzelne Spitze ist kein Satz
     if (nAlt >= STRIDE_SERIES_MIN && nAlt > segments.filter(s => s.found).length) segments = alt
   } else if ((kind === 'intervals' || kind === 'tempo') && reps > 1 && segments.filter(s => s.found).length < reps) {
     const through = continuousSeries(prep, Math.trunc(reps), (repM ?? repSec) as number, !!repM,
       finitePos(p.rest_sec), target, thr)
     if (through.length === reps) {   // Abschnitt als Ganzes im Zieltempo: alle Teile zaehlen
-      segments = through.map(([, i, j]) => ({ ...segment(prep, i, j, target, thr), found: true }))
+      const teile = keep(through).map(([, i, j]) => ({ ...segment(prep, i, j, target, thr), found: true }))
+      if (teile.length > segments.filter(s => s.found).length) segments = teile
     }
   }
   const found = segments.filter(s => s.found)
@@ -693,6 +705,15 @@ export function planMatchResultText(match: PlanMatchResult | null): string | nul
   const found = match?.foundReps, planned = match?.plannedReps
   const target = finitePos(match?.targetPaceSec)
   const pace = target ? ` ${formatPace(target)}/km` : ''
+  if (match?.korrektur) {   // T-348
+    const k = match.korrektur, st = match.ergebnisStatus
+    const da = match.reps.length, erfuellt = st === 'gefunden' || st === 'teilweise'
+    const was = erfuellt && !found ? `${LABEL_NAMES[k.art]} wie geplant, im Verlauf keine Belastung gefunden`   // nur die Art bestätigt
+      : erfuellt ? `${found} von ${planned} geplanten Belastungen${da < found! ? `, im Verlauf ${da || 'keine'} davon gefunden` : ''}`
+      : st === 'nicht_gelaufen' && k.art !== 'locker' ? `keine der ${planned} geplanten Belastungen`   // alle entfernt
+        : `${k.laenge_m || k.laenge_s ? labelText(k) : LABEL_NAMES[k.art]} statt der geplanten Einheit`
+    return `Von dir korrigiert: ${was}.`
+  }
   switch (match?.ergebnisStatus) {
     case 'gefunden':       return `Gefunden: ${found} von ${planned} geplanten Belastungen.`
     case 'teilweise':      return `Teilweise: ${found} von ${planned} geplanten Belastungen.`
@@ -701,6 +722,143 @@ export function planMatchResultText(match: PlanMatchResult | null): string | nul
     case 'unsicher':       return 'Unsicher: Die geplante Einheit lässt sich nicht eindeutig erkennen.'
     default:               return null
   }
+}
+
+// ── Korrektur durch den Nutzer (T-348) ───────────────────────────────────────
+
+/** Python `label_fits_plan`: gehoert die korrigierte Art zur geplanten Einheit? */
+export function labelFitsPlan(planned: WorkoutStrukturDaten, art: LabelArt): boolean {
+  const byZone = planned.zone === 'M' ? 'marathontempo' : 'schwelle'
+  switch (planned.kind) {
+    case 'intervals':  return art === 'intervalle' || ((planned.zone === 'T' || planned.zone === 'M') && art === byZone)
+    case 'tempo':      return art === byZone || (art === 'intervalle' && (planned.reps || 1) > 1)
+    case 'longrun_ff': return art === 'marathontempo'
+    case 'test':       return art === 'test'
+    case 'strides':    return art === 'strides'
+    default:           return false
+  }
+}
+
+type Spec = Planned & { kind: string; target_pace_sec: number }
+
+/** Vorgabe mit der Länge des Nutzers; Dauerblock und Test suchen immer nach Strecke (Umrechnung im Soll-Tempo). */
+function withLength(spec: Spec, label: RunLabel): Spec {
+  let m = label.laenge_m ?? null, s = label.laenge_s ?? null
+  if (s && (spec.kind === 'longrun_ff' || spec.kind === 'test')) {
+    m = pyRoundHalfEven(s / spec.target_pace_sec * M_PER_KM); s = null
+  }
+  return m || s ? { ...spec, rep_m: m, rep_sec: s } : spec
+}
+
+/** false, wenn die Länge des Nutzers klar eine andere Einheit beschreibt (wie otherStructure). */
+function lengthFits(planned: Planned, label: RunLabel): boolean {
+  const target = finitePos(planned.target_pace_sec)
+  if (!target || !(label.laenge_m || label.laenge_s)) return true
+  const sek = (m: unknown, s: unknown) => finitePos(s) || (finitePos(m) ?? 0) / M_PER_KM * target
+  const own = sek(label.laenge_m, label.laenge_s), plan = sek(planned.rep_m, planned.rep_sec)
+  if (!plan) return true
+  return own <= PLAN_OTHER_DUR_RATIO * plan && (planned.reps === 1 || own * PLAN_OTHER_DUR_RATIO >= plan)
+}
+
+/** Ergebnis ohne entfernte Segmente (reps = gefundene Segmente); ohne Segmentliste unverändert. */
+function withoutRemoved(match: PlanMatchResult, ohne: OhneBlock[]): PlanMatchResult {
+  if (!match.segments.length) return match
+  const bleibt = match.segments.map(s => !isRemoved(s.startSec, s.endSec - s.startSec, ohne))
+  const gefunden = bleibt.filter((_, i) => match.segments[i].found)
+  const reps = match.reps.filter((_, i) => gefunden[i])
+  return { ...match, segments: match.segments.filter((_, i) => bleibt[i]), reps, foundReps: reps.length }
+}
+
+/**
+ * Python `match_with_label`: andere Art oder klar andere Länge als geplant -> andere_einheit (locker ->
+ * nicht_gelaufen); passende Art -> Anzahl des Nutzers, sonst die gefundene; ohne beides gelaufen, aber
+ * foundReps 0 (keine erfundene Zahl). Mit Verlauf wird wie bei einer Planvorgabe neu gesucht; das zählt bei angegebener Länge oder wenn es mehr findet. Entfernte
+ * Blöcke entfallen immer, Wiederholungen bleiben Messwerte.
+ */
+export function matchWithLabel(
+  match: PlanMatchResult | null, planned: WorkoutStrukturDaten, korrektur: RunLabel | null | undefined,
+  streams?: ActivityStreams | null, vdot?: number | null,
+): PlanMatchResult | null {
+  if (!match || !korrektur?.art) return match
+  const art = korrektur.art, plannedN = match.plannedReps, ohne = korrektur.ohne
+  const p = planned as unknown as Spec
+  const sized = !!(korrektur.laenge_m || korrektur.laenge_s)
+  const fits = labelFitsPlan(planned, art) && lengthFits(p, korrektur)
+  const spec = fits ? withLength({ ...p, reps: korrektur.anzahl || p.reps }, korrektur) : p
+  let base = ohne ? withoutRemoved(match, ohne) : match
+  if (fits && streams && (sized || ohne || korrektur.anzahl)) {
+    let neu: PlanMatchResult | null
+    try { neu = findPlannedSegments(streams, spec as unknown as WorkoutStrukturDaten, vdot, ohne) } catch { neu = null }
+    if (neu && (sized || neu.foundReps > base.foundReps)) {
+      const { reps, segments, foundReps, fastestPaceSec, source, rejected } = neu
+      base = { ...base, reps, segments, foundReps, fastestPaceSec, source, rejected }
+    }
+  }
+  const alle = base.reps
+  const n = fits ? (korrektur.anzahl || base.foundReps || (ohne ? 0 : plannedN)) : 0
+  const order = alle.map((_, i) => i)
+  if (n < order.length) order.sort((a, b) => Math.abs(alle[a].deltaSec ?? 0) - Math.abs(alle[b].deltaSec ?? 0))
+  const kept = new Set(order.slice(0, n))
+  let k = 0
+  const segments = base.segments.map(s => ({ ...s, found: s.found && kept.has(k++) }))
+  const reps = alle.filter((_, i) => kept.has(i))
+  const st = status(n, plannedN)
+  const out: PlanMatchResult = {
+    ...base, reps, segments, foundReps: korrektur.anzahl || base.foundReps ? n : 0, matched: n / plannedN >= PLAN_MATCHED_MIN_FRAC, status: st,
+    korrektur: korrekturVon({ ...korrektur, art }),
+    ergebnisStatus: !fits ? (art === 'locker' ? 'nicht_gelaufen' : 'andere_einheit')
+      : st === 'found' ? 'gefunden' : st === 'partial' ? 'teilweise' : 'nicht_gelaufen',
+  }
+  const paces = reps.map(r => r.paceSec)
+  if (reps.length !== match.reps.length || reps.some((r, i) => r !== match.reps[i])) {
+    const zone = planned.zone as string
+    const tol = (EXEC_TOL_BY_ZONE as Record<string, number>)[zone]
+      ?? (EXEC_TOL_FALLBACK_BY_ZONE as Record<string, number | undefined>)[zone]
+    const soll = finitePos(match.targetPaceSec)
+    out.execution = paces.length && soll && tol ? executionQuality(paces, soll, tol) : null
+  }
+  const target = finitePos(planned.target_pace_sec)
+  if (target && (finitePos(spec.rep_m) || finitePos(spec.rep_sec))) {
+    out.label = label(out.foundReps, spec, paces, out.fastestPaceSec ?? null, target)
+  }
+  return out
+}
+
+const LABEL_SEARCH: Partial<Record<LabelArt, readonly [string, 'R' | 'I' | 'T' | 'M']>> = {
+  strides: ['strides', 'R'], intervalle: ['intervals', 'I'], schwelle: ['tempo', 'T'],
+  marathontempo: ['tempo', 'M'], test: ['test', 'T'],
+}
+
+/**
+ * Python `find_labelled_blocks`: Belastungen im Verlauf suchen, wie der Nutzer sie angibt (für applyLabelToCls).
+ * Vorgabe: Zonentempo der Art, Länge des Nutzers, sonst der Median der erkannten Belastungen. null ohne Suche.
+ */
+export function findLabelledBlocks(
+  streams: ActivityStreams | null | undefined, cls: WorkoutClassification | null, label: RunLabel | null | undefined,
+  vdot: number | null | undefined,
+): IntervalBlock[] | null {
+  const suche = label?.art ? LABEL_SEARCH[label.art] : undefined
+  if (!suche || !label || !streams?.time?.length || !vdot || !(label.anzahl || label.laenge_m || label.laenge_s)) return null
+  const [kind, zone] = suche
+  const auto = [...cls?.intervalBlocks ?? [], ...cls?.tempoBlocks ?? [], ...cls?.strides ?? []]
+  let spec = { kind, zone, target_pace_sec: trainingPaces(vdot)[zone], reps: 1 } as unknown as Spec
+  if (label.laenge_m || label.laenge_s) spec = withLength(spec, label)
+  else if (auto.length && kind !== 'test') spec.rep_sec = auto.map(b => b.durationSec).sort((a, b) => a - b)[auto.length >> 1]
+  else return null
+  let reps = 1
+  if (kind === 'strides' || kind === 'intervals') {
+    const one = finitePos(spec.rep_sec) || (spec.rep_m as number) / M_PER_KM * spec.target_pace_sec
+    const t = streams.time
+    reps = Math.max(1, Math.min(LABEL_MAX_COUNT, Math.floor((t[t.length - 1] - t[0]) / one)))
+  } else if (kind === 'tempo') reps = Math.max(1, auto.length)
+  spec.reps = label.anzahl || reps
+  try {
+    const res = findPlannedSegments(streams, spec as unknown as WorkoutStrukturDaten, vdot, label.ohne)
+    return (res?.segments ?? []).filter(s => s.found).map(s => ({
+      startSec: s.startSec, durationSec: s.durationSec, avgPaceSec: s.paceSec, avgHr: s.avgHr, distanceM: s.distanceM,
+      zone: zone as IntervalBlock['zone'],   // 'R' nur bei Strides, dort entfaellt die Zone in applyLabelToCls
+    }))
+  } catch { return null }
 }
 
 // ── Fassade ──────────────────────────────────────────────────────────────────
@@ -755,11 +913,12 @@ export function repUnit(planned: WorkoutStrukturDaten): string {
 const OPEN_OUTCOMES: Partial<Record<ErgebnisStatus, string>> = { unsicher: 'unsicher', andere_einheit: 'andere Einheit' }
 
 export function isOpenOutcome(match: PlanMatchResult): boolean {
-  return !!match.ergebnisStatus && match.ergebnisStatus in OPEN_OUTCOMES
+  return !!match.korrektur || !!match.ergebnisStatus && match.ergebnisStatus in OPEN_OUTCOMES
 }
 
 /** Klartext fuer partial/missed (null bei found bzw. ohne Status). Desktop `_plan_match_status_text`. */
 export function planMatchStatusText(match: PlanMatchResult, planned: WorkoutStrukturDaten): string | null {
+  if (match.korrektur) return planMatchResultText(match)
   if (match.status !== 'partial' && match.status !== 'missed') return null
   if (isOpenOutcome(match)) return planMatchResultText(match)   // T-344: nie „nicht gefunden“ behaupten
   const unit = repUnit(planned)
@@ -784,6 +943,10 @@ export function planMatchStatusText(match: PlanMatchResult, planned: WorkoutStru
 
 /** Klammer-Text im Header: found -> Label-Kopf, partial „3/4 gefunden“, missed „nicht gefunden“. */
 export function planMatchHeaderSuffix(match: PlanMatchResult): string {
+  if (match.korrektur) {
+    const was = match.foundReps > 0 ? `${match.foundReps}/${match.plannedReps}` : LABEL_NAMES[match.korrektur.art]
+    return `${was}, von dir korrigiert`
+  }
   if (isOpenOutcome(match)) return OPEN_OUTCOMES[match.ergebnisStatus!]!
   if (match.status === 'missed') return match.ergebnisStatus === 'nicht_gelaufen' ? 'nicht gelaufen' : 'nicht gefunden'
   if (match.status === 'partial') return `${match.foundReps ?? 0}/${match.plannedReps ?? 0} gefunden`

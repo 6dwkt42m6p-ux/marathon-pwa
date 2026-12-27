@@ -1,0 +1,68 @@
+/* Bereich Einheiten: Liste, Auswertung, Korrektur, Notiz (T-348), nach Mockup. */
+.mc-einheitenliste { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.mc-einheitenliste > section { display: flex; flex-direction: column; gap: 6px; }
+.mc-einheitenliste .mc-zwischen { align-items: baseline; padding: 0 4px; }
+.mc .mc-einheitenliste button.mc-eintrag[aria-expanded='true'] { background: var(--mc-soft); }
+.mc-einheit .mc-zwischen { align-items: baseline; }
+.mc-einheit .mc-zwischen > h3 { flex: none; }
+
+.mc-ergebnis { display: flex; flex-direction: column; gap: 4px; border-left: 4px solid var(--mc-mut); padding-left: 12px; }
+.mc-ergebnis h3 { font-size: 20px; margin: 0; }
+.mc-ergebnis-gefunden { border-color: var(--mc-ok); }
+.mc-ergebnis-teilweise, .mc-ergebnis-andere_einheit, .mc-ergebnis-nicht_gelaufen, .mc-ergebnis-unsicher, .mc-ergebnis-korrigiert { border-color: var(--mc-acc); }
+
+.mc-korrektur { display: flex; flex-direction: column; gap: 4px; }
+.mc-korrektur [role='status']:empty { display: none; }
+.mc-korrekturfeld { display: flex; flex-direction: column; gap: 12px; background: var(--mc-accbg); border-radius: 12px; padding: 14px; }
+.mc-wahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.mc-wahl-fuenf { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.mc .mc-wahl button {
+  min-height: 46px; border-radius: 10px; padding: 0 4px; text-align: center; font-size: 15px; font-weight: 600;
+  background: var(--mc-soft); color: var(--mc-ink);
+}
+.mc .mc-korrekturfeld .mc-wahl button, .mc .mc-korrekturfeld .mc-zaehler button, .mc .mc-korrekturfeld .mc-btn2 { background: var(--mc-card); }
+.mc .mc-wahl-fuenf button { font-size: 14px; }
+.mc .mc-wahl button[aria-pressed='true'], .mc .mc-korrekturfeld .mc-wahl button[aria-pressed='true'] { background: var(--mc-ink); color: var(--mc-card); }
+.mc-zaehler { display: flex; align-items: center; gap: 8px; }
+.mc-zaehler > span:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mc-zaehler > .mc-n { font-size: 22px; min-width: 36px; text-align: center; }
+.mc .mc-zaehler button { width: 46px; height: 46px; border-radius: 10px; text-align: center; font-size: 20px; font-weight: 600; background: var(--mc-soft); }
+.mc .mc-einheit button:disabled { opacity: .45; cursor: default; }
+
+.mc-notiz { display: flex; flex-direction: column; gap: 10px; }
+.mc-notiz textarea {
+  width: 100%; box-sizing: border-box; resize: vertical; font-size: 16px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--mc-mut); background: var(--mc-bg); color: var(--mc-ink);
+}
+.mc-notiz textarea::placeholder { color: var(--mc-mut); opacity: 1; }
+
+.mc-einheit .mc-zeilen dd { color: var(--mc-ink); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+.mc-einheit .mc-zeilen > div { padding: 4px 0; }
+.mc-einheit small { display: block; font-size: 13px; font-weight: 400; font-family: 'Barlow', sans-serif; color: var(--mc-mut); }
+.mc .mc-belastungen :is(th, td) { padding-left: 6px; vertical-align: top; }
+.mc .mc-belastungen :is(th, td):first-child { padding-left: 0; width: 28px; }
+.mc .mc-belastungen :is(th, td):nth-child(2) { text-align: left; }
+.mc-liste { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.mc-liste:empty { display: none; }
+.mc-lage { position: relative; height: 8px; margin: 0 6px 0 40px; border-radius: 4px; background: var(--mc-soft); overflow: hidden; }
+.mc-lage span { position: absolute; top: 0; bottom: 0; background: var(--mc-mut); }
+.mc-lage .gefunden { background: var(--mc-ok); }
+.mc-puls { display: flex; flex-direction: column; gap: 10px; }
+.mc-puls polyline { stroke: var(--mc-z5); }
+
+@media (min-width: 900px) {
+  .mc .mc-umschalter-vier { width: 340px; }
+}
+
+.mc-laenge, .mc-blockwahl { display: flex; flex-direction: column; gap: 6px; }
+.mc-laenge > span:first-child { display: flex; flex-direction: column; }
+.mc-laengenfeld { display: flex; gap: 12px; }
+.mc-laengenfeld label { display: flex; align-items: center; gap: 6px; }
+.mc .mc-laengenfeld input {
+  width: 90px; min-height: 46px; box-sizing: border-box; padding: 0 10px; font-size: 18px; border-radius: 10px;
+  border: 1px solid var(--mc-mut); background: var(--mc-card); color: var(--mc-ink);
+}
+.mc-blockwahl ul { margin: 0; padding: 0; list-style: none; }
+.mc-blockwahl li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+.mc .mc-blockwahl button { min-height: 44px; min-width: 44px; padding: 0 4px; font-weight: 600; text-decoration: underline; }
+.mc-weg { text-decoration: line-through; color: var(--mc-mut); }

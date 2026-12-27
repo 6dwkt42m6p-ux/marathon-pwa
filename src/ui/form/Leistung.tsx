@@ -6,6 +6,7 @@ import { datum } from '../bausteine/format'
 import { istDatum, marathonHeute, renntagsPrognose, tempoZeilen, type Performance, type Trend } from '../../lib/leistung'
 import { formatPace } from '../../lib/vdot'
 import { zahl } from '../../lib/einheitText'
+import { useRunLabelsPending } from '../../lib/runLabels'
 import { lang, uhr } from './texte'
 
 const RICHTUNG: Record<Trend, { marke: string; satz: string }> = {
@@ -31,6 +32,7 @@ interface Props {
 }
 
 export default function Leistung({ performance: p, vdot, vdotSynchron, standardwert, naechsterTest, letzterTest }: Props) {
+  const korrekturOffen = useRunLabelsPending()
   const schwelle = p ? formatPace(p.threshold_sec) : tempoZeilen(vdot)[2].wert
   const renntag = renntagsPrognose(p)
   // Ein Renntag in der Vergangenheit macht den Planwert ungültig, dann zählt der eigene heutige.
@@ -64,6 +66,7 @@ export default function Leistung({ performance: p, vdot, vdotSynchron, standardw
         {p?.trend ? RICHTUNG[p.trend].satz : 'Die Richtung kommt mit dem nächsten Plan-Update.'}
         {p?.test_recommended && ' Ein Test wird empfohlen.'}
       </p>
+      {p && korrekturOffen && <p className="mc-m">Deine letzten Korrekturen sind hier noch nicht eingerechnet. Das macht der Desktop beim nächsten Abgleich.</p>}
       <dl className="mc-zeilen">
         {p?.evidence.map((e, i) => (
           <div key={i}>

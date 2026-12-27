@@ -2,10 +2,10 @@
 // Muster (T-297): jede Aktion ist nur ihr Builder; fetchAndPush übernimmt Token-Policy,
 //   fetchSync(force) bzw. übergebene data/sha, pushSync mit Builder als 409-Rebuild (T-151).
 //   Pending-Marker setzen/löschen erst nach Erfolg (Rückgabe true).
-// Einstieg: pushNoteMutations (RunDetail), pushInjuryMutation (Settings), saveWeekSwap +
+// Einstieg: pushNoteMutations (RunDetail), saveRunLabel (Korrektur einer Einheit, T-348), pushInjuryMutation (Settings), saveWeekSwap +
 //   weekSaveStatus (TodayWorkout, über pushWeekOverride), pushSettings (Settings),
 //   pushPlanRecomputeRequest + buildSettingsPushPayload (TodayWorkout); undoWeekSwap (neue Ansicht); flushPendingSync
-//   (App-Start/-Rückkehr + Settings-Sync, Notizen + Wochen-Tausche in EINEM Push, D-070).
+//   (App-Start/-Rückkehr + Settings-Sync, Notizen + Wochen-Tausche + Korrekturen in EINEM Push, D-070).
 // Reihenfolge (T-334): alle Schreibaktionen laufen nacheinander durch `enqueue`; innerhalb eines Jobs
 //   nur doFetchAndPush aufrufen (fetchAndPush/enqueue dort würde sich selbst blockieren).
 // Token-Policy (T-297): ohne Token kein Netz, kein Marker/Overlay; push* liefern dann false.
@@ -18,6 +18,8 @@ import {
   appendPendingNoteMutation, loadPendingNoteMutations, mergeNoteMutationQueue,
   markNoteMutationsPushed, reconcilePendingNoteMutations, type NoteMutation,
 } from './notesSync'
+import { adoptRunLabels, mergeRunLabelQueue, pendingRunLabels, queueRunLabel } from './runLabels'
+import type { LabelAngaben, LabelArt, RunLabelMutation } from './strava/labels'
 import { savePendingMutation, type InjuryBreakMutation } from './injury'
 import {
   mergeSettingsForPush, pendingWeekOverrideMaps, clearWeekOverridePending, sameMap,
@@ -76,6 +78,22 @@ export async function pushNoteMutations(mutation: NoteMutation): Promise<boolean
   })
   if (r.hadRemote && sent.list) markNoteMutationsPushed(sent.list.map(m => m.ts))
   return r.sent
+}
+
+export interface RunLabelSave { stored: boolean; sent: boolean }
+
+// T-348: Korrektur (art null = Automatik) sofort lokal, dann senden. Wirft nie: Nicht Gesendetes bleibt in der
+// Warteschlange und geht beim nächsten Flush mit; stored=false heißt Gerätespeicher voll, dann gilt nichts.
+export async function saveRunLabel(id: number, art: LabelArt | null, angaben: LabelAngaben = {}): Promise<RunLabelSave> {
+  if (!queueRunLabel(id, art, angaben)) return { stored: false, sent: false }
+  try {
+    const r = await fetchAndPush(base => ({
+      ...base, runLabelMutations: mergeRunLabelQueue(base.runLabelMutations, pendingRunLabels()),
+    }))
+    return { stored: true, sent: r.sent }
+  } catch {
+    return { stored: true, sent: false }
+  }
 }
 
 // T-132/T-152: optimistic overlay marker only after a successful push.
@@ -224,6 +242,8 @@ async function doFlush(data: SyncData, sha: string): Promise<void> {
       const remoteTs = new Set((data.noteMutations ?? []).map(m => m.ts))
       notes = remaining.filter(m => !remoteTs.has(m.ts))
     } catch { /* corrupt queue/remote — notes stay pending */ }
+    let labels: RunLabelMutation[] = []
+    try { labels = adoptRunLabels(data) } catch { /* unlesbar — bleibt ausstehend */ }
     let weeks: ReturnType<typeof pendingWeekOverrideMaps> = {}
     try { weeks = pendingWeekOverrideMaps() } catch { /* storage unreadable */ }
     const weekKeys: string[] = []
@@ -233,10 +253,11 @@ async function doFlush(data: SyncData, sha: string): Promise<void> {
       if (sameMap(weeks[w].map, raw && typeof raw === 'object' ? raw : {})) clearWeekOverridePending(w, weeks[w].stamp)
       else weekKeys.push(w)
     }
-    if (notes.length === 0 && weekKeys.length === 0) return
+    if (notes.length === 0 && weekKeys.length === 0 && labels.length === 0) return
     const build: Builder = base => {
       const out: SyncData = { ...base }
       if (notes.length) out.noteMutations = mergeNoteMutationQueue(base.noteMutations, notes)
+      if (labels.length) out.runLabelMutations = mergeRunLabelQueue(base.runLabelMutations, labels)
       if (weekKeys.length) {
         const wo = { ...(base.weekOverrides ?? {}) }
         for (const w of weekKeys) wo[w] = weeks[w].map

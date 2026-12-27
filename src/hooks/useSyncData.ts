@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchSync, fetchSyncFresh, onAppResume, type SyncData } from '../lib/githubSync'
 import { planWithOverrides } from '../lib/plan'
 import { effectiveWeekOverrides } from '../lib/storage'
+import { adoptRunLabels, useRunLabels } from '../lib/runLabels'
+import { withoutLabelledTests } from '../lib/strava/labels'
 
 export function useSyncData() {
   const [data, setData] = useState<SyncData | null>(null)
@@ -18,6 +20,7 @@ export function useSyncData() {
     const load = (request: typeof fetchSync) => request()
       .then(result => {
         if (!mounted || !result) return
+        adoptRunLabels(result.data)  // T-348
         setData({ ...result.data, weekOverrides: effectiveWeekOverrides(result.data.weekOverrides) })
       })
       .catch(() => { /* offline: bisheriger Stand bzw. Leerzustand bleibt */ })
@@ -39,5 +42,10 @@ export function useSyncData() {
     setData(d => d && { ...d, weekOverrides: { ...d.weekOverrides, [weekKey]: map } })
   }, [])
 
-  return { data, plan, loading, setWeekMap }
+  // T-348: vom Nutzer anders gekennzeichnete Läufe gelten nirgends als Testlauf.
+  const labels = useRunLabels()
+  const sichtbar = useMemo(
+    () => data && { ...data, testRuns: withoutLabelledTests(data.testRuns, labels) }, [data, labels])
+
+  return { data: sichtbar, plan, loading, setWeekMap }
 }

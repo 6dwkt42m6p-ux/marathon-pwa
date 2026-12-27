@@ -101,6 +101,16 @@ describe('Form', () => {
     expect(k).toContain('Blau zeigt den Bereich, Weiß den heutigen Stand, Orange das Ziel')
   })
 
+  it('nennt Korrekturen, die der Desktop noch nicht eingerechnet hat', async () => {
+    daten.plan = { vdot: 45, weeks: [], paces: {}, performance: {
+      anchor: null, threshold_sec: 270, threshold_range_sec: null, marathon_sec: null, marathon_range_sec: null, trend: 'gehalten',
+      test_recommended: false, next_test: null, evidence: [] } }
+    await zeige()
+    expect(karte('Leistung')).not.toContain('Korrekturen')
+    const { queueRunLabel } = await import('../../lib/runLabels')
+    await act(async () => { queueRunLabel(1, 'locker') })
+    expect(karte('Leistung')).toContain('Korrekturen sind hier noch nicht eingerechnet')
+  })
   it('erklärt VDOT beim ersten Auftreten in Leistung', async () => {
     await zeige()
     expect(karte('Leistung')).toContain('Formwert VDOT 45')
