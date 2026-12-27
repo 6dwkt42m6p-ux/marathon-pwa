@@ -102,7 +102,8 @@ describe('Sperren', () => {
     sync.plan = { ...PLAN, weeks: [woche('2026-12-21', 1), { ...woche('2026-12-28', 2), roll_off: true }] }
     await zeige(Plan, '#/plan/2026-W53')
     expect(c.textContent).toContain(text)
-    await zeige(Plan, '#/plan/2026-W52')
+    sync.plan = PLAN
+    await zeige(Plan, '#/plan/2026-W53')
     expect(c.textContent).not.toContain(text)
   })
 
