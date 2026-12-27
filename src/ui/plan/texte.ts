@@ -13,6 +13,7 @@ export function zeilenTexte(e: Eintrag, mitPlan: boolean) {
     return { titel, unter: istZusatz(a), gross: istWert(a), klein: plan }
   }
   const klein = e.status === 'ausgefallen' ? 'ausgefallen'
+    : e.status === 'optional' ? 'nicht gelaufen'
     : s!.original_tag && s!.original_tag !== e.tag ? 'verschoben'
     : s!.km !== null ? s!.dauer : ''
   return { titel, unter: klartext(s!.vorgabe), gross: s!.km !== null ? `${zahl(s!.km)} km` : s!.dauer, klein }

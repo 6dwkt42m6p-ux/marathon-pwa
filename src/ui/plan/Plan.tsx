@@ -15,7 +15,7 @@ import { useMedia, AB_BREIT } from '../shell/useMedia'
 import { isoWoche } from '../shell/route'
 import type { BereichProps } from '../shell/types'
 import { wochenTage, verschiebeRegel, phaseText } from '../../lib/planAnsicht'
-import { weekHasSessionError } from '../../lib/plan'
+import { istOptional, optionalText, wochenPhase, weekHasSessionError } from '../../lib/plan'
 import { zahl } from '../../lib/einheitText'
 import Saison from './Saison'
 import Wochenansicht from './Wochenansicht'
@@ -60,7 +60,7 @@ export default function Plan(props: BereichProps) {
   const zu = () => schliesse('plan')
   const regel = eintrag ? verschiebeRegel(woche, tage, eintrag) : null
   const prozent = woche.geplant ? Math.min(100, (woche.gelaufen ?? 0) / woche.geplant * 100) : 0
-  const phase = woche.plan ? phaseText(woche.plan.phase) : ''
+  const phase = woche.plan ? phaseText(wochenPhase(woche.plan)) : ''
 
   return (
     <>
@@ -94,7 +94,7 @@ export default function Plan(props: BereichProps) {
                     <span className="mc-m">{
                       woche.gelaufen == null ? (woche.geplant != null ? 'km geplant' : 'km')
                         : woche.geplant ? `von ${zahl(woche.geplant)} km` : 'km gelaufen'
-                    }</span>
+                    }{optionalText(woche.optional)}</span>
                   </div>
                   {woche.zeit !== 'laufend' && laufend >= 0 && (
                     <button type="button" className="mc-link" onClick={() => zeige(wochen[laufend].montag)}>Diese Woche</button>
@@ -126,7 +126,7 @@ export default function Plan(props: BereichProps) {
       {eintrag && !uebersicht && (() => {
         const feld = (
           <Detailfeld key={`${woche.montag}.${eintrag.key}`} titel={zeilenTexte(eintrag, !!woche.plan).titel}
-            unter={`${datum(eintrag.datum, { weekday: 'long', day: 'numeric', month: 'short' })} · ${STATUS_TEXT[eintrag.status]}`}
+            unter={`${datum(eintrag.datum, { weekday: 'long', day: 'numeric', month: 'short' })} · ${STATUS_TEXT[eintrag.status]}${eintrag.session && istOptional(eintrag.session) && eintrag.status !== 'optional' ? ' · Optional' : ''}`}
             onZu={zu}>
             <div ref={feldRef}>
               <div className="mc-m">{woche.plan ? `Woche ${woche.plan.week_nr} · ${phase}` : 'Ohne gespeicherten Plan'}</div>

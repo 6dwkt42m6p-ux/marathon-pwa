@@ -27,5 +27,5 @@ export const istZusatz = (a: ActivitySummary) => [
 export const SPORT = { run: 'Lauf', ride: 'Radfahrt', hike: 'Wanderung' } as const
 
 export const STATUS_TEXT: Record<Eintrag['status'], string> = {
-  erledigt: 'Erledigt', zusaetzlich: 'Zusätzlich', ausgefallen: 'Ausgefallen', offen: 'Keine Daten', heute: 'Heute', geplant: 'Geplant',
+  erledigt: 'Erledigt', zusaetzlich: 'Zusätzlich', ausgefallen: 'Ausgefallen', optional: 'Optional, nicht gelaufen', offen: 'Keine Daten', heute: 'Heute', geplant: 'Geplant',
 }

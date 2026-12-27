@@ -7,7 +7,7 @@
 
 import { useState, useMemo } from 'react'
 import {
-  letzterPlanCheck, syncedCurrentWeek, sessionKey, isPlanStale, daysUntil, weekHasSessionError, applySwap,
+  istOptional, letzterPlanCheck, optionalKm, optionalText, pflichtKm, wochenPhase, syncedCurrentWeek, sessionKey, isPlanStale, daysUntil, weekHasSessionError, applySwap,
   type PlanDeviation,
 } from '../lib/plan'
 import { buildPaceTable } from '../lib/vdot'
@@ -110,11 +110,12 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
     persistWeek({})
   }
 
-  const plannedKmSynced  = syncedCurrentW?.planned_km ?? 0
+  const plannedKmSynced  = syncedCurrentW ? pflichtKm(syncedCurrentW) : 0
   const progressPct      = plannedKmSynced > 0 ? Math.min(100, (actualKmWeek / plannedKmSynced) * 100) : 0
   const progressColor    = progressPct >= 80 ? '#4CAF50' : progressPct >= 50 ? '#FFC107' : '#e53935'
 
-  const phase  = syncedCurrentW?.phase ?? '—'
+  const phase  = syncedCurrentW ? wochenPhase(syncedCurrentW) : '—'
+  const optionalZusatz = syncedCurrentW ? optionalText(optionalKm(syncedCurrentW)) : ''
   const pColor = PHASE_COLORS[phase.split(' ')[0]] || '#42A5F5'
   const totalWeeks = syncedPlan?.weeks.length ?? 0
   const weekNum    = syncedCurrentW?.week_nr ?? 1
@@ -151,7 +152,8 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
           <div style={{ fontSize: '12px', color: 'var(--text-2)', marginBottom: '4px', display: 'flex', justifyContent: 'space-between' }}>
             <span>Diese Woche</span>
             <span style={{ color: progressColor, fontWeight: 700 }}>
-              {actualKmWeek} km von {plannedKmSynced} km ({Math.round(progressPct)}%)
+              {optionalZusatz && !plannedKmSynced ? `${actualKmWeek} km, Laufen optional`
+                : `${actualKmWeek} km von ${plannedKmSynced} km (${Math.round(progressPct)}%)`}
             </span>
           </div>
           <div className="progress-bar">
@@ -231,7 +233,7 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
           <span className="week-num">Woche {weekNum} / {totalWeeks}</span>
           <span className="phase-tag" style={{ color: pColor }}>{phase}</span>
         </div>
-        <span className="planned-km">{plannedKmSynced} km geplant diese Woche</span>
+        <span className="planned-km">{plannedKmSynced} km geplant diese Woche{optionalZusatz}</span>
       </div>
 
       {/* Wochenplan header row */}
@@ -298,7 +300,7 @@ export default function TodayWorkout({ settings, activitiesVersion = 0, effectiv
                   {session.rolle && <RolleBadge session={session} />}
                   <span className="session-meta">
                     {kmDisplay}
-                    {' · '}{session.dauer}
+                    {' · '}{session.dauer}{istOptional(session) && ' · optional'}
                     {isShifted && <span style={{ color: 'var(--yellow)', marginLeft: 4 }}>↻ verschoben</span>}
                   </span>
                 </div>

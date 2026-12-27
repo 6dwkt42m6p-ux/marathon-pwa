@@ -1,7 +1,7 @@
 // Inhalt: Trainingsplan-Sicht der PWA auf den Desktop-Plan aus sync.json (T-024/T-078).
 // Zweck: aktuelle Woche/Session finden, Staleness, Plan-Abweichung (T-014), Countdown.
 // Einstieg: planWithOverrides + applySwap (Tages-Tausch, T-333), syncedCurrentWeek, syncedWeekForDate, syncedSessionForTag, syncedSessionsForTag (T-328), isPlanStale,
-//   weeklyPlanStatus, assessDeviation, assessDeviationForRestDay, daysUntil.
+//   istOptional, pflichtKm, optionalKm, optionalText, wochenPhase (T-354), weeklyPlanStatus, assessDeviation, assessDeviationForRestDay, daysUntil.
 // T-169: kein lokaler Plan-Generator mehr (driftete vom Desktop ab) — fehlt der Plan,
 //   zeigen Konsumenten einen expliziten Leerzustand.
 // Regeln: importiert ./strava (Index) und Typen aus ./githubSync.
@@ -32,6 +32,29 @@ export function syncedWeekForDate(plan: SyncedPlan, date: Date): SyncedPlanWeek 
 // T-328: Rolleneinheit (Rad/Rolle) — Feld `rolle` ist nur dort gesetzt.
 export function isRolleSession(s: SyncedPlanSession): boolean {
   return !!s.rolle
+}
+
+// T-354: ausdrücklich optionale Einheit (z. B. auf Reisen). Das Feld fehlt bei allen anderen und in alten Payloads.
+export function istOptional(s: SyncedPlanSession & { optional?: boolean }): boolean {
+  return s.optional === true
+}
+
+/** Wochen-Soll für die Erfüllung: planned_km, bei optionalen Einheiten höchstens die km der übrigen.
+ *  Zwilling von coach_sessions.mandatory_week_km. */
+export function pflichtKm(week: SyncedPlanWeek): number {
+  if (!week.sessions?.some(istOptional)) return week.planned_km
+  const km = week.sessions.reduce((n, s) => istOptional(s) ? n : n + (s.km ?? 0), 0)
+  return Math.min(week.planned_km, Math.round(km * 10) / 10)
+}
+
+export const optionalKm = (week: SyncedPlanWeek) => Math.round((week.planned_km - pflichtKm(week)) * 10) / 10
+
+/** Zusatz hinter dem Wochen-Soll; leer ohne optionale km. */
+export const optionalText = (km: number) => km > 0 ? `, dazu bis ${km.toLocaleString('de-DE')} km optional` : ''
+
+/** Phasenname für die Anzeige: Urlaubswoche mit optionalen Läufen ist eine Reise. */
+export function wochenPhase(week: SyncedPlanWeek): string {
+  return /^Urlaub/.test(week.phase) && week.sessions?.some(istOptional) ? 'Reise, Laufen optional' : week.phase
 }
 
 const DAY_ORDER = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
