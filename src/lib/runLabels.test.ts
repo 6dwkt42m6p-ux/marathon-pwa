@@ -62,8 +62,8 @@ describe('Senden und Übernehmen', () => {
     expect(remote.runLabelMutations).toHaveLength(1)
     expect(remote.settings).toEqual({ a: 1 })
     expect(isRunLabelPending(1)).toBe(true)
-    const { type: _t, activity_id: _id, ...eintrag } = remote.runLabelMutations![0]
-    remote = { ...remote, runLabels: { 1: eintrag }, runLabelMutations: [] }
+    const { art, anzahl, ts } = remote.runLabelMutations![0]
+    remote = { ...remote, runLabels: { 1: { art, anzahl, ts } }, runLabelMutations: [] }
     await flushPendingSync(remote, 's')
     expect(isRunLabelPending(1)).toBe(false)
     expect(currentRunLabels()['1'].anzahl).toBe(4)
