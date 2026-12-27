@@ -38,12 +38,14 @@
    "zone": "T"
   },
   "match_blocks_to_plan": {
+   "ergebnis_status": "unsicher",
    "execution": null,
    "fastest_pace_sec": 312,
    "found_reps": 0,
    "label": "0×10 min · nicht gefunden · schnellstes Fenster 5:12 vs. 4:24 Soll (+48 s)",
    "matched": false,
    "planned_reps": 1,
+   "rejected": false,
    "reps": [],
    "segments": [
     {

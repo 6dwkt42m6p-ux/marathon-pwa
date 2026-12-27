@@ -70,6 +70,7 @@
    "zone": "M"
   },
   "match_blocks_to_plan": {
+   "ergebnis_status": "gefunden",
    "execution": {
     "color": "#2ECC71",
     "label": "Sauber ausgeführt",
@@ -84,6 +85,7 @@
    "label": "1×~9,0 km · Ø 4:35 vs. 4:36 Soll (-1 s)",
    "matched": true,
    "planned_reps": 1,
+   "rejected": false,
    "reps": [
     {
      "avg_hr": 165.8,

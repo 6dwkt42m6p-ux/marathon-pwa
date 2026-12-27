@@ -60,18 +60,30 @@ describe('PlanMatchPanel (T-307)', () => {
       expect.stringMatching(/^Plan-Abgleich \(Plan-first-Erkennung\): /)])
   })
 
-  it('Strides-Tag als Dauerblock: missed mit schnellstem Fenster, Header „nicht gefunden“', () => {
+  it('Strides-Tag als Dauerblock: andere Einheit, ohne „nicht gefunden“ (T-344)', () => {
     const { planned, match } = load('real_tempo_2x10min')
+    expect(match.ergebnisStatus).toBe('andere_einheit')
+    const text = render(<PlanMatchPanel match={match} planned={planned} totalKm={9} />).textContent ?? ''
+    expect(text).toContain('⚡ Strides (andere Einheit)')
+    expect(text).toContain('Andere Einheit: Der Lauf hat eine andere Struktur als geplant.')
+    expect(text).not.toMatch(/nicht gefunden|verfehlt/)
+  })
+
+  it('nicht_gelaufen: schnellstes Fenster + Ergebnis-Satz, Header „nicht gelaufen“', () => {
+    const { planned, match: m } = load('real_tempo_2x10min')
+    const match = { ...m, ergebnisStatus: 'nicht_gelaufen' as const }
     expect(match.status).toBe('missed')
     expect(showPlanMatch(match)).toBe(true)
     const text = render(<PlanMatchPanel match={match} planned={planned} totalKm={9} />).textContent ?? ''
-    expect(text).toContain('⚡ Strides (nicht gefunden)')
+    expect(text).toContain('⚡ Strides (nicht gelaufen)')
+    expect(text).toContain('Nicht gelaufen: Das Zieltempo 3:49/km wurde im Lauf nicht erreicht.')
     expect(text).toContain('⚠️ Keiner der 6 geplanten 100-m-Blöcke gefunden – schnellstes 100-m-Fenster 4:07/km (Soll 3:49/km)')
     expect(text).toContain('— verfehlt')
   })
 
   it('partial: „2/3 gefunden“ + schnellstes verfehltes Fenster', () => {
-    const { planned, match } = load('synthetic_tempo_stop')
+    const { planned, match: m } = load('synthetic_tempo_stop')
+    const match = { ...m, ergebnisStatus: 'teilweise' as const }
     const text = render(<PlanMatchPanel match={match} planned={planned} totalKm={10} />).textContent ?? ''
     expect(text).toContain('🔥 Tempo (2/3 gefunden)')
     expect(text).toMatch(/⚠️ Nur 2 von 3 geplanten 10-min-Blöcken gefunden – schnellstes verfehltes 10-min-Fenster \d:\d\d\/km \(Soll /)

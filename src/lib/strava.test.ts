@@ -1404,12 +1404,12 @@ describe('parseAllActivities / parseRuns — activityTemps enrichment (T-184)', 
 // Diese Tests nageln sie fest, damit der naechste Eingriff in die Peak-Ermittlung
 // sie nicht still bricht.
 describe('detectStrides — T-052-Invariante: Nenner == Anzahl gueltiger Peak-Paces', () => {
-  // Easy-Basis 3.0 m/s (= 5:33/km) mit zwei klar abgesetzten Stride-Plateaus bei
-  // 5.0 m/s. Kein vdot uebergeben -> _vdotAnchor liefert null -> refSpeed = avgSpeed.
+  // Easy-Basis 3.0 m/s (= 5:33/km) mit drei klar abgesetzten Stride-Plateaus bei
+  // 5.0 m/s. T-344: Massstab ist das Umfeld, VDOT und Ø-Pace spielen keine Rolle.
   function makeStrideStream() {
     const v: number[] = []
     const push = (val: number, secs: number) => { for (let i = 0; i < secs; i++) v.push(val) }
-    push(3.0, 30); push(5.0, 14); push(3.0, 30); push(5.0, 14); push(3.0, 30)
+    push(3.0, 90); push(5.0, 14); push(3.0, 60); push(5.0, 14); push(3.0, 60); push(5.0, 14); push(3.0, 90)   // T-344: Serie ab 3
     return {
       time: v.map((_, i) => i),
       velocity_smooth: v,
@@ -1436,11 +1436,7 @@ describe('detectStrides — T-052-Invariante: Nenner == Anzahl gueltiger Peak-Pa
     expect(valid.length).toBe(r.strides.length)
   })
 
-  it('erzeugt auch im entarteten Fall (refSpeed 0) keinen Stride mit Peak-Pace 0', () => {
-    // avgPaceSec = 0 und kein vdot -> refSpeed = 0 -> peakThreshold = 0. Die
-    // Peak-Bedingung ist `>=`, ein 0-Plateau erfuellt sie also formal. Ein 0-Peak
-    // hat aber zwingend 0-Nachbarn -> das Trace-Fenster kollabiert -> Dauer- und
-    // Distanzfilter werfen ihn raus, bevor `peakPaceSec` gebildet wird.
+  it('erzeugt auch im entarteten Fall (Stillstand) keinen Stride mit Peak-Pace 0', () => {
     const v = [0, 0, 0, 0, 0, 3.0, 5.0, 5.0, 5.0, 3.0, 0, 0, 0, 0, 0]
     const r = detectStrides({
       time: v.map((_, i) => i), velocity_smooth: v,

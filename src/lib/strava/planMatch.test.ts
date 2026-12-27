@@ -89,7 +89,7 @@ describe('matchBlocksToPlan (Fassade)', () => {
   const p = plan({ kind: 'intervals', reps: 4, rep_m: 1000, target_pace_sec: 241, zone: 'I', rest_sec: 90 })
   const generic = {
     matched: false, plannedReps: 4, foundReps: 0, reps: [], targetPaceSec: 241, zone: 'I',
-    execution: null, label: '0×~1,0 km', status: 'missed', segments: [], source: 'generic',
+    execution: null, label: '0×~1,0 km', status: 'missed', segments: [], source: 'generic', ergebnisStatus: 'unsicher',
   }
 
   it('ohne Plan -> null', () => {

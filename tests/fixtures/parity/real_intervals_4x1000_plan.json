@@ -56,66 +56,11 @@
    "score": 98.6
   },
   "detect_strides": {
-   "avg_peak_pace_sec": 222,
-   "avg_recovery_sec": 68,
-   "fastest_pace_sec": 216,
-   "stride_count": 6,
-   "strides": [
-    {
-     "avg_pace_sec": 226,
-     "distance_m": 155,
-     "duration_sec": 35,
-     "n": 1,
-     "peak_hr": 159,
-     "peak_pace_sec": 219,
-     "start_sec": 945
-    },
-    {
-     "avg_pace_sec": 239,
-     "distance_m": 75,
-     "duration_sec": 18,
-     "n": 2,
-     "peak_hr": 167,
-     "peak_pace_sec": 216,
-     "start_sec": 1065
-    },
-    {
-     "avg_pace_sec": 235,
-     "distance_m": 47,
-     "duration_sec": 11,
-     "n": 3,
-     "peak_hr": 169,
-     "peak_pace_sec": 218,
-     "start_sec": 1113
-    },
-    {
-     "avg_pace_sec": 241,
-     "distance_m": 66,
-     "duration_sec": 16,
-     "n": 4,
-     "peak_hr": 165,
-     "peak_pace_sec": 228,
-     "start_sec": 1289
-    },
-    {
-     "avg_pace_sec": 241,
-     "distance_m": 50,
-     "duration_sec": 12,
-     "n": 5,
-     "peak_hr": 167,
-     "peak_pace_sec": 229,
-     "start_sec": 1326
-    },
-    {
-     "avg_pace_sec": 242,
-     "distance_m": 62,
-     "duration_sec": 15,
-     "n": 6,
-     "peak_hr": 170,
-     "peak_pace_sec": 222,
-     "start_sec": 1379
-    }
-   ]
+   "avg_peak_pace_sec": null,
+   "avg_recovery_sec": null,
+   "fastest_pace_sec": null,
+   "stride_count": 0,
+   "strides": []
   },
   "durability_signals": {
    "date": null,
@@ -173,6 +118,7 @@
    "zone": "I"
   },
   "match_blocks_to_plan": {
+   "ergebnis_status": "gefunden",
    "execution": {
     "color": "#E74C3C",
     "label": "Ziel verfehlt",
@@ -187,6 +133,7 @@
    "label": "4×~1,0 km · Ø 4:16 vs. 4:01 Soll (+15 s)",
    "matched": true,
    "planned_reps": 4,
+   "rejected": false,
    "reps": [
     {
      "avg_hr": 164.7,

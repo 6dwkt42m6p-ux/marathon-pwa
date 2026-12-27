@@ -4356,5 +4356,513 @@
    "expected": 0.0,
    "fn": "bike_tss"
   }
+ ],
+ "vdot_at": [
+  {
+   "expected": {
+    "anchors": [
+     {
+      "date": "2026-03-10",
+      "vdot": 45.0
+     },
+     {
+      "date": "2026-05-05",
+      "vdot": 47.0
+     },
+     {
+      "date": "2026-07-07",
+      "vdot": 47.5
+     }
+    ],
+    "at": [
+     {
+      "day": "2026-01-01",
+      "vdot": 45.0
+     },
+     {
+      "day": "2026-03-09",
+      "vdot": 45.0
+     },
+     {
+      "day": "2026-03-10",
+      "vdot": 45.0
+     },
+     {
+      "day": "2026-05-04",
+      "vdot": 45.0
+     },
+     {
+      "day": "2026-05-05T07:00:00Z",
+      "vdot": 47.0
+     },
+     {
+      "day": "2026-06-15",
+      "vdot": 47.0
+     },
+     {
+      "day": "2026-07-07",
+      "vdot": 47.5
+     },
+     {
+      "day": "2026-12-31",
+      "vdot": 47.5
+     },
+     {
+      "day": "",
+      "vdot": 44.0
+     },
+     {
+      "day": "kein Datum",
+      "vdot": 44.0
+     }
+    ]
+   },
+   "history": [
+    {
+     "activity_id": 2,
+     "applied": true,
+     "applied_vdot": 45.0,
+     "date": "2026-03-10",
+     "reliable": true,
+     "vdot": 45.0
+    },
+    {
+     "activity_id": 1,
+     "applied": false,
+     "applied_vdot": null,
+     "date": "2026-02-01",
+     "reliable": true,
+     "vdot": 40.0
+    },
+    {
+     "activity_id": 3,
+     "applied": true,
+     "applied_vdot": 47.0,
+     "date": "2026-05-05",
+     "reliable": true,
+     "vdot": 49.0
+    },
+    {
+     "activity_id": 4,
+     "applied": true,
+     "applied_vdot": null,
+     "date": "2026-07-07",
+     "reliable": true,
+     "vdot": 47.5
+    }
+   ],
+   "name": "tests",
+   "race_date": null,
+   "race_vdot": null,
+   "test_runs": {
+    "1": {
+     "applied": false,
+     "appliedVdot": null,
+     "date": "2026-02-01",
+     "reliable": true,
+     "text": "VDOT 40.0",
+     "vdot": 40.0
+    },
+    "2": {
+     "applied": true,
+     "appliedVdot": 45.0,
+     "date": "2026-03-10",
+     "reliable": true,
+     "text": "VDOT 45.0",
+     "vdot": 45.0
+    },
+    "3": {
+     "applied": true,
+     "appliedVdot": 47.0,
+     "date": "2026-05-05",
+     "reliable": true,
+     "text": "VDOT 49.0",
+     "vdot": 49.0
+    },
+    "4": {
+     "applied": true,
+     "appliedVdot": 47.5,
+     "date": "2026-07-07",
+     "reliable": true,
+     "text": "VDOT 47.5",
+     "vdot": 47.5
+    }
+   }
+  },
+  {
+   "expected": {
+    "anchors": [
+     {
+      "date": "2026-03-10",
+      "vdot": 45.0
+     },
+     {
+      "date": "2026-04-01",
+      "vdot": 46.0
+     },
+     {
+      "date": "2026-05-05",
+      "vdot": 47.0
+     },
+     {
+      "date": "2026-07-07",
+      "vdot": 47.5
+     }
+    ],
+    "at": [
+     {
+      "day": "2026-01-01",
+      "vdot": 45.0
+     },
+     {
+      "day": "2026-03-09",
+      "vdot": 45.0
+     },
+     {
+      "day": "2026-03-10",
+      "vdot": 45.0
+     },
+     {
+      "day": "2026-05-04",
+      "vdot": 46.0
+     },
+     {
+      "day": "2026-05-05T07:00:00Z",
+      "vdot": 47.0
+     },
+     {
+      "day": "2026-06-15",
+      "vdot": 47.0
+     },
+     {
+      "day": "2026-07-07",
+      "vdot": 47.5
+     },
+     {
+      "day": "2026-12-31",
+      "vdot": 47.5
+     },
+     {
+      "day": "",
+      "vdot": 44.0
+     },
+     {
+      "day": "kein Datum",
+      "vdot": 44.0
+     }
+    ]
+   },
+   "history": [
+    {
+     "activity_id": 2,
+     "applied": true,
+     "applied_vdot": 45.0,
+     "date": "2026-03-10",
+     "reliable": true,
+     "vdot": 45.0
+    },
+    {
+     "activity_id": 1,
+     "applied": false,
+     "applied_vdot": null,
+     "date": "2026-02-01",
+     "reliable": true,
+     "vdot": 40.0
+    },
+    {
+     "activity_id": 3,
+     "applied": true,
+     "applied_vdot": 47.0,
+     "date": "2026-05-05",
+     "reliable": true,
+     "vdot": 49.0
+    },
+    {
+     "activity_id": 4,
+     "applied": true,
+     "applied_vdot": null,
+     "date": "2026-07-07",
+     "reliable": true,
+     "vdot": 47.5
+    }
+   ],
+   "name": "schnelles Rennen",
+   "race_date": "2026-04-01",
+   "race_vdot": 46.0,
+   "test_runs": {
+    "1": {
+     "applied": false,
+     "appliedVdot": null,
+     "date": "2026-02-01",
+     "reliable": true,
+     "text": "VDOT 40.0",
+     "vdot": 40.0
+    },
+    "2": {
+     "applied": true,
+     "appliedVdot": 45.0,
+     "date": "2026-03-10",
+     "reliable": true,
+     "text": "VDOT 45.0",
+     "vdot": 45.0
+    },
+    "3": {
+     "applied": true,
+     "appliedVdot": 47.0,
+     "date": "2026-05-05",
+     "reliable": true,
+     "text": "VDOT 49.0",
+     "vdot": 49.0
+    },
+    "4": {
+     "applied": true,
+     "appliedVdot": 47.5,
+     "date": "2026-07-07",
+     "reliable": true,
+     "text": "VDOT 47.5",
+     "vdot": 47.5
+    }
+   }
+  },
+  {
+   "expected": {
+    "anchors": [
+     {
+      "date": "2026-03-10",
+      "vdot": 45.0
+     },
+     {
+      "date": "2026-05-05",
+      "vdot": 47.0
+     },
+     {
+      "date": "2026-07-07",
+      "vdot": 47.5
+     }
+    ],
+    "at": [
+     {
+      "day": "2026-01-01",
+      "vdot": 45.0
+     },
+     {
+      "day": "2026-03-09",
+      "vdot": 45.0
+     },
+     {
+      "day": "2026-03-10",
+      "vdot": 45.0
+     },
+     {
+      "day": "2026-05-04",
+      "vdot": 45.0
+     },
+     {
+      "day": "2026-05-05T07:00:00Z",
+      "vdot": 47.0
+     },
+     {
+      "day": "2026-06-15",
+      "vdot": 47.0
+     },
+     {
+      "day": "2026-07-07",
+      "vdot": 47.5
+     },
+     {
+      "day": "2026-12-31",
+      "vdot": 47.5
+     },
+     {
+      "day": "",
+      "vdot": 44.0
+     },
+     {
+      "day": "kein Datum",
+      "vdot": 44.0
+     }
+    ]
+   },
+   "history": [
+    {
+     "activity_id": 2,
+     "applied": true,
+     "applied_vdot": 45.0,
+     "date": "2026-03-10",
+     "reliable": true,
+     "vdot": 45.0
+    },
+    {
+     "activity_id": 1,
+     "applied": false,
+     "applied_vdot": null,
+     "date": "2026-02-01",
+     "reliable": true,
+     "vdot": 40.0
+    },
+    {
+     "activity_id": 3,
+     "applied": true,
+     "applied_vdot": 47.0,
+     "date": "2026-05-05",
+     "reliable": true,
+     "vdot": 49.0
+    },
+    {
+     "activity_id": 4,
+     "applied": true,
+     "applied_vdot": null,
+     "date": "2026-07-07",
+     "reliable": true,
+     "vdot": 47.5
+    }
+   ],
+   "name": "Rennen unter Test",
+   "race_date": "2026-04-01",
+   "race_vdot": 44.0,
+   "test_runs": {
+    "1": {
+     "applied": false,
+     "appliedVdot": null,
+     "date": "2026-02-01",
+     "reliable": true,
+     "text": "VDOT 40.0",
+     "vdot": 40.0
+    },
+    "2": {
+     "applied": true,
+     "appliedVdot": 45.0,
+     "date": "2026-03-10",
+     "reliable": true,
+     "text": "VDOT 45.0",
+     "vdot": 45.0
+    },
+    "3": {
+     "applied": true,
+     "appliedVdot": 47.0,
+     "date": "2026-05-05",
+     "reliable": true,
+     "text": "VDOT 49.0",
+     "vdot": 49.0
+    },
+    "4": {
+     "applied": true,
+     "appliedVdot": 47.5,
+     "date": "2026-07-07",
+     "reliable": true,
+     "text": "VDOT 47.5",
+     "vdot": 47.5
+    }
+   }
+  },
+  {
+   "expected": {
+    "anchors": [
+     {
+      "date": "2026-04-01",
+      "vdot": 46.0
+     }
+    ],
+    "at": [
+     {
+      "day": "2026-01-01",
+      "vdot": 46.0
+     },
+     {
+      "day": "2026-03-09",
+      "vdot": 46.0
+     },
+     {
+      "day": "2026-03-10",
+      "vdot": 46.0
+     },
+     {
+      "day": "2026-05-04",
+      "vdot": 46.0
+     },
+     {
+      "day": "2026-05-05T07:00:00Z",
+      "vdot": 46.0
+     },
+     {
+      "day": "2026-06-15",
+      "vdot": 46.0
+     },
+     {
+      "day": "2026-07-07",
+      "vdot": 46.0
+     },
+     {
+      "day": "2026-12-31",
+      "vdot": 46.0
+     },
+     {
+      "day": "",
+      "vdot": 44.0
+     },
+     {
+      "day": "kein Datum",
+      "vdot": 44.0
+     }
+    ]
+   },
+   "history": [],
+   "name": "nur Rennen",
+   "race_date": "2026-04-01",
+   "race_vdot": 46.0,
+   "test_runs": {}
+  },
+  {
+   "expected": {
+    "anchors": [],
+    "at": [
+     {
+      "day": "2026-01-01",
+      "vdot": 44.0
+     },
+     {
+      "day": "2026-03-09",
+      "vdot": 44.0
+     },
+     {
+      "day": "2026-03-10",
+      "vdot": 44.0
+     },
+     {
+      "day": "2026-05-04",
+      "vdot": 44.0
+     },
+     {
+      "day": "2026-05-05T07:00:00Z",
+      "vdot": 44.0
+     },
+     {
+      "day": "2026-06-15",
+      "vdot": 44.0
+     },
+     {
+      "day": "2026-07-07",
+      "vdot": 44.0
+     },
+     {
+      "day": "2026-12-31",
+      "vdot": 44.0
+     },
+     {
+      "day": "",
+      "vdot": 44.0
+     },
+     {
+      "day": "kein Datum",
+      "vdot": 44.0
+     }
+    ]
+   },
+   "history": [],
+   "name": "ohne Anker",
+   "race_date": null,
+   "race_vdot": null,
+   "test_runs": {}
+  }
  ]
 }
