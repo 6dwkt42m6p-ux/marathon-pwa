@@ -1,6 +1,6 @@
 {
  "fixtures": {
-  "TWINS.json": "6cd218bebc957df768ccdbb20b94ca84aabde793845b0361d5e90259bd623d1b",
+  "TWINS.json": "a0d47b44a8a491d55a0adcb90b7e71e48941db6f4bb32bb7e4165e6835de2572",
   "analyze_run_golden.json": "c520eb406c9e477d148b9ddbc08aa0a82541ea5d823ad1e814ee5a960db224b5",
   "edge_empty.json": "b186175af8bc1c15b74db148c99e80bb54a1fe2fb122f14caf45cd841d5ccc12",
   "real_5km_test_zone_bug.json": "67af5d99ca703b911dd475547b5e2787e3b5388af9cc769b74d95a08512efa32",

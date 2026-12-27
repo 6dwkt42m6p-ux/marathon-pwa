@@ -2,27 +2,17 @@
 // Einstieg: default export Settings.
 // Regeln: Aktions-Buttons persistieren sofort (saveSettings + onUpdate im selben Handler).
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import type { AppSettings } from '../lib/storage'
 import { saveSettings, resolvePreRaceEnabled } from '../lib/storage'
 import { vdotFromRace, buildPaceTable } from '../lib/vdot'
-import {
-  isAuthenticated, getAuthUrl, exchangeCode, clearTokens, parseOAuthCallback, STRAVA_REAUTH_KEY,
-  syncActivities, loadTokens, getCachedActivities, REDIRECT_URI,
-  loadLastSyncTimestamp, localISODate,
-} from '../lib/strava'
-import { getToken, setToken, clearToken, hasToken, fetchSync, SyncAccessError, SYNC_REPO } from '../lib/githubSync'
-import { pushInjuryMutation, pushSettings, flushPendingSync } from '../lib/syncActions'
-import {
-  activeInjuryBreak, effectiveWindow, buildStartMutation, buildEndMutation,
-  loadPendingMutation, clearPendingMutation,
-  resolvePendingMutation,
-  type RawInjuryBreak, type InjuryBreakMutation, type InjurySeverity,
-} from '../lib/injury'
+import { REDIRECT_URI, localISODate } from '../lib/strava'
+import { hasToken, SYNC_REPO } from '../lib/githubSync'
+import { pushSettings } from '../lib/syncActions'
+import { activeInjuryBreak, effectiveWindow, type InjurySeverity } from '../lib/injury'
 import { GLOSSARY, label as glossaryLabel } from '../lib/glossary'
-
-// T-297 FL1: pushInjuryMutation → false (kein Token, auch wenn er während des Fetch entfernt wurde).
-const INJ_NOT_SENT = 'Kein GitHub-Token — Eingabe nicht gesendet.'
+import { useGeraeteSync } from './useGeraeteSync'
+import { useStravaVerbindung } from './useStravaVerbindung'
 
 interface Props {
   settings: AppSettings
@@ -37,248 +27,15 @@ export default function Settings({ settings, onUpdate }: Props) {
   // saved state, not live widget variables").
   const [settingsSaveErr, setSettingsSaveErr] = useState<string | null>(null)
 
-  // GitHub Sync state
-  const [ghToken,    setGhToken]   = useState(getToken())
-  const [ghSyncing,  setGhSyncing] = useState(false)
-  const [ghMsg,      setGhMsg]     = useState<string | null>(null)
-  const [ghErr,      setGhErr]     = useState<string | null>(null)
-  const [_ghSha,     setGhSha]     = useState<string | null>(null)
-
-  // T-132: Verletzungspausen — synced state + pending optimistic overlay
-  const [injuryBreaks,  setInjuryBreaks]  = useState<RawInjuryBreak[]>([])
-  const [injuryPending, setInjuryPending] = useState<InjuryBreakMutation | null>(loadPendingMutation)
-  const [injStart,    setInjStart]    = useState(localISODate(new Date()))
-  const [injDays,     setInjDays]     = useState(9)
-  const [injSeverity, setInjSeverity] = useState<InjurySeverity>('minor')
-  const [injNote,     setInjNote]     = useState('')
-  const [injBusy,     setInjBusy]     = useState(false)
-  const [injErr,      setInjErr]      = useState<string | null>(null)
-  const [injMsg,      setInjMsg]      = useState<string | null>(null)
-
-  // T-182 Phase B: preRaceEnabled is now desktop-controlled via the sync `settings` block.
-  const [syncSettings, setSyncSettings] = useState<Record<string, unknown> | null>(null)
-
-  useEffect(() => {
-    if (!hasToken()) return
-    let mounted = true
-    fetchSync().then(result => {
-      if (!mounted || !result) return
-      setSyncSettings(result.data.settings ?? null)
-      const breaks = (result.data.plan?.injury_breaks ?? []) as RawInjuryBreak[]
-      setInjuryBreaks(breaks)
-      const pending = loadPendingMutation()
-      if (pending) {
-        const resolution = resolvePendingMutation(pending, breaks, result.data)
-        if (resolution === 'applied') {
-          clearPendingMutation()
-          setInjuryPending(null)
-        } else if (resolution === 'discarded') {
-          clearPendingMutation()
-          setInjuryPending(null)
-          setInjMsg('Eingabe vom Desktop verworfen (Pause existierte bereits).')
-        }
-      }
-    }).catch(e => {
-      // best-effort wie App.tsx — aber fehlender Token-Zugriff aufs private Repo (T-264) muss sichtbar sein
-      if (mounted && e instanceof SyncAccessError) setGhErr(e.message)
-    })
-    return () => { mounted = false }
-  }, [])
-
-  async function handleStartInjuryBreak() {
-    setInjBusy(true); setInjErr(null)
-    try {
-      const mutation = buildStartMutation(injStart, injDays, injSeverity, injNote)
-      // T-282: fetch(force) → push mit 409-Rebuild → Pending-Marker nach Erfolg; Fehler → injErr.
-      // T-297: Overlay nur, wenn wirklich gesendet (ohne Token false, Buttons sind dann ohnehin aus).
-      if (await pushInjuryMutation(mutation)) {
-        setInjuryPending(mutation)
-        setInjNote('')
-      } else setInjErr(INJ_NOT_SENT)
-    } catch (e) {
-      setInjErr(String(e))
-    } finally {
-      setInjBusy(false)
-    }
-  }
-
-  async function handleEndInjuryBreak(breakId: string) {
-    setInjBusy(true); setInjErr(null)
-    try {
-      const mutation = buildEndMutation(breakId, localISODate(new Date()))
-      if (await pushInjuryMutation(mutation)) setInjuryPending(mutation)
-      else setInjErr(INJ_NOT_SENT)
-    } catch (e) {
-      setInjErr(String(e))
-    } finally {
-      setInjBusy(false)
-    }
-  }
-
-  async function handleGhSync() {
-    setGhSyncing(true); setGhErr(null); setGhMsg(null)
-    try {
-      const result = await fetchSync(true)  // force: bypass TTL cache on explicit refresh
-      if (result) {
-        setGhSha(result.sha)
-        setGhMsg(`Synced — zuletzt geändert: ${result.data.lastDevice ?? '?'} ${result.data.lastModified ? new Date(result.data.lastModified).toLocaleString('de-DE') : ''}`)
-        // T-152: resolve any pending mutation against fresh sync data so a manual
-        // sync clears the overlay without requiring an app restart.
-        const pending = loadPendingMutation()
-        if (pending) {
-          const breaks = (result.data.plan?.injury_breaks ?? []) as RawInjuryBreak[]
-          const resolution = resolvePendingMutation(pending, breaks, result.data)
-          if (resolution === 'applied') {
-            clearPendingMutation()
-            setInjuryPending(null)
-            setInjuryBreaks(breaks)
-          } else if (resolution === 'discarded') {
-            clearPendingMutation()
-            setInjuryPending(null)
-            setInjuryBreaks(breaks)
-            setInjMsg('Eingabe vom Desktop verworfen (Pause existierte bereits).')
-          }
-        }
-        // T-156/T-260 P-04, D-070: re-push pending note mutations AND week swaps in one push
-        // (best-effort, fire-and-forget — flushPendingSync never rejects; SyncAccessError of the
-        // manual sync itself still surfaces via the catch below, T-264).
-        void flushPendingSync(result.data, result.sha)
-      } else {
-        setGhMsg('Noch keine Sync-Daten vorhanden.')
-      }
-    } catch (e) { setGhErr(e instanceof SyncAccessError ? e.message : String(e)) }
-    finally { setGhSyncing(false) }
-  }
-
-  function handleSaveToken() {
-    // T-170: setToken can fail on quota-exhaustion — don't claim success it didn't achieve.
-    if (setToken(ghToken)) {
-      setGhErr(null)
-      setGhMsg('Token gespeichert.')
-      setTimeout(() => setGhMsg(null), 2000)
-    } else {
-      setGhErr('Speicher voll — Token konnte nicht gespeichert werden.')
-    }
-  }
-
-  function handleClearToken() {
-    clearToken()
-    setGhToken('')
-    setGhMsg(null)
-  }
-
-  // Strava state
-  const [authed,    setAuthed]   = useState(isAuthenticated())
-  const [syncing,   setSyncing]  = useState(false)
-  const [syncMsg,   setSyncMsg]  = useState<string | null>(null)
-  const [stravaErr, setStravaErr] = useState<string | null>(() => {
-    try { return localStorage.getItem(STRAVA_REAUTH_KEY) && !isAuthenticated()
-      ? 'Strava-Verbindung abgelaufen oder widerrufen — bitte neu verbinden.' : null } catch { return null }
-  })
-  const [lastSyncTime, setLastSyncTime] = useState<Date | null>(loadLastSyncTimestamp)
-  const [online,    setOnline]   = useState(navigator.onLine)
-
-  useEffect(() => {
-    const up = () => setOnline(true)
-    const dn = () => setOnline(false)
-    window.addEventListener('online', up)
-    window.addEventListener('offline', dn)
-    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', dn) }
-  }, [])
-
-  // Handle OAuth redirect — exchange code, then auto-sync
-  useEffect(() => {
-    const cb = authed ? null : parseOAuthCallback(window.location.search)
-    if (cb) {
-      // T-259 P-09: URL sofort bereinigen (auch im Fehlerpfad) — sonst tauscht jeder Re-Mount
-      // denselben verbrauchten Code erneut.
-      window.history.replaceState({}, '', window.location.pathname)
-    }
-    if (cb && 'error' in cb) setStravaErr(cb.error)
-    else if (cb) {
-      exchangeCode(cb.code)
-        .then(async () => {
-          setAuthed(true)
-          setSyncing(true)
-          try {
-            await syncActivities(52)
-            setLastSyncTime(new Date())
-            setSyncMsg('Aktivitäten synchronisiert ✓')
-            setTimeout(() => setSyncMsg(null), 4000)
-          } catch (e) {
-            setStravaErr(`Sync fehlgeschlagen: ${String(e)}`)
-          } finally {
-            setSyncing(false)
-          }
-        })
-        .catch(e => {
-          const msg = String(e)
-          // T-170: exchangeCode() throws this specific marker when the login succeeded but
-          // the OAuth token could not be persisted (quota) — the "schlimmster Fall" from the
-          // ticket (silent logout). Distinct message so the user knows to free up storage,
-          // not retry the connection.
-          if (msg.includes('storage_quota'))
-            setStravaErr('Login erfolgreich, aber der Speicher ist voll — die Verbindung wurde NICHT gespeichert. Bitte Speicher leeren und erneut verbinden.')
-          else if (msg.includes('401'))
-            setStravaErr('Verbindung fehlgeschlagen — Client-Credentials ungültig. GitHub Secrets prüfen.')
-          else if (msg.includes('400'))
-            setStravaErr('Verbindung fehlgeschlagen — Redirect URI stimmt nicht überein.')
-          else
-            setStravaErr(`Verbindung fehlgeschlagen: ${msg}`)
-        })
-    }
-  }, [authed])
-
-  function handleStravaConnect() {
-    window.location.href = getAuthUrl()
-  }
-
-  function handleStravaDisconnect() {
-    clearTokens()
-    setAuthed(false)
-    setSyncMsg(null)
-    setStravaErr(null)
-  }
-
-  async function handleStravaSync() {
-    if (!online) { setStravaErr('Kein Internet — Sync nicht möglich.'); return }
-    setSyncing(true)
-    setStravaErr(null)
-    const timeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Timeout — Verbindung prüfen und erneut versuchen')), 30_000)
-    )
-    try {
-      const acts = await Promise.race([syncActivities(52), timeout])
-      setLastSyncTime(new Date())
-      setSyncMsg(`${acts.length} Aktivitäten synchronisiert`)
-      setTimeout(() => setSyncMsg(null), 3000)
-    } catch (e) {
-      // T-259 P-08: Refresh abgelehnt (400/401) -> getValidToken hat die Tokens gelöscht.
-      if (!isAuthenticated()) {
-        setAuthed(false)
-        setStravaErr('Strava-Verbindung abgelaufen oder widerrufen — bitte neu verbinden.')
-      } else setStravaErr(String(e))
-    } finally {
-      setSyncing(false)
-    }
-  }
-
-  const tokens     = loadTokens()
-  const athleteName = tokens?.athlete ? `${tokens.athlete.firstname} ${tokens.athlete.lastname}` : null
-  const tokenExpiry = tokens?.expires_at
-    ? new Date(tokens.expires_at * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-    : null
-  const cachedCount = getCachedActivities().length
-
-  function formatLastSync(d: Date): string {
-    const now   = new Date()
-    const today = now.toDateString() === d.toDateString()
-    const yesterday = new Date(now.getTime() - 86400 * 1000).toDateString() === d.toDateString()
-    const time = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
-    if (today)     return `heute ${time}`
-    if (yesterday) return `gestern ${time}`
-    return d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-  }
+  const {
+    ghToken, setGhToken, ghSyncing, ghMsg, ghErr, handleGhSync, handleSaveToken, handleClearToken, syncSettings,
+    injuryBreaks, injuryPending, injStart, setInjStart, injDays, setInjDays, injSeverity, setInjSeverity,
+    injNote, setInjNote, injBusy, injErr, injMsg, handleStartInjuryBreak, handleEndInjuryBreak,
+  } = useGeraeteSync()
+  const {
+    authed, syncing, syncMsg, stravaErr, lastSyncTime, online, athleteName, tokenExpiry, cachedCount,
+    formatLastSync, handleStravaConnect, handleStravaDisconnect, handleStravaSync,
+  } = useStravaVerbindung()
 
   function update<K extends keyof AppSettings>(key: K, val: AppSettings[K]) {
     setS(prev => ({ ...prev, [key]: val }))
@@ -296,8 +53,7 @@ export default function Settings({ settings, onUpdate }: Props) {
     setTimeout(() => setSaved(false), 2000)
     try {
       // T-182 Phase B: settings are MERGED into the fresh remote state (mergeSettingsForPush).
-      // T-297: Token-Policy in lib — false = nicht gesendet (kein Token), sha bleibt.
-      if (await pushSettings(s)) setGhSha(null)
+      await pushSettings(s)
     } catch { /* sync failure is non-critical */ }
   }
 

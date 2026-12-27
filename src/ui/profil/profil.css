@@ -1,0 +1,31 @@
+/* Bereich Profil: Einstellungszeilen, Formulare (T-351). */
+.mc-einstellung { display: flex; flex-direction: column; gap: 8px; }
+.mc-einstellung + .mc-einstellung { border-top: 1px solid var(--mc-line); padding-top: 10px; }
+.mc-einstellung-kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.mc-einstellung-kopf > div { min-width: 0; overflow-wrap: anywhere; }
+.mc-einstellung h3 { font-size: 16px; font-weight: 600; margin: 0; }
+.mc .mc-einstellung-kopf .mc-link { flex: none; min-width: 44px; min-height: 44px; }
+.mc-abgelehnt { font-size: 15px; font-weight: 600; color: var(--mc-acc); overflow-wrap: anywhere; }
+
+.mc-formular { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.mc-eingabe, .mc-eingabe > label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mc-eingabe > span, .mc-eingabe > label > span, .mc-schalter > span { font-size: 15px; font-weight: 600; }
+.mc-eingabe-zeile { display: flex; align-items: center; gap: 8px; }
+.mc .mc-eingabe :is(input, select) {
+  flex: 1; min-width: 0; width: 100%; box-sizing: border-box; min-height: 46px; padding: 0 12px; font-size: 16px; border-radius: 10px;
+  border: 1px solid var(--mc-mut); background: var(--mc-bg); color: var(--mc-ink); appearance: none; -webkit-appearance: none;
+}
+.mc .mc-eingabe select {
+  padding-right: 34px; background-repeat: no-repeat; background-position: right 18px center, right 12px center; background-size: 6px 6px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--mc-mut) 50%), linear-gradient(-45deg, transparent 50%, var(--mc-mut) 50%);
+}
+.mc .mc-eingabe [aria-invalid='true'] { border: 2px solid var(--mc-acc); }
+.mc-zeitteil { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 130px; }
+.mc-schalter { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.mc-schalter input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--mc-acc); }
+.mc-reise { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 12px 14px; border: 1px solid var(--mc-line); border-radius: 12px; }
+.mc-reise legend { padding: 0 6px; font-weight: 600; }
+.mc-begriffe { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.mc-begriffe dt { font-weight: 600; }
+.mc-begriffe dd { margin: 0; color: var(--mc-mut); font-size: 15px; }
+.mc-seite-profil a { color: var(--mc-acc); }
