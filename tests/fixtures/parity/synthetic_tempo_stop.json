@@ -100,6 +100,7 @@
    "zone": "T"
   },
   "match_blocks_to_plan": {
+   "ergebnis_status": "unsicher",
    "execution": {
     "color": "#2ECC71",
     "label": "Sauber ausgeführt",
@@ -114,6 +115,7 @@
    "label": "2×10 min · Ø 4:23 vs. 4:24 Soll (-1 s)",
    "matched": true,
    "planned_reps": 3,
+   "rejected": false,
    "reps": [
     {
      "avg_hr": 165.7,

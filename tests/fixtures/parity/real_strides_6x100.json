@@ -5,46 +5,46 @@
    "interval_blocks": [],
    "strides": [
     {
-     "avg_speed_ms": 4.126,
-     "distance_m": 112,
-     "duration_sec": 26,
-     "peak_speed_ms": 4.452,
-     "start_sec": 2413
+     "avg_speed_ms": 4.505,
+     "distance_m": 100,
+     "duration_sec": 23,
+     "peak_speed_ms": 5.329,
+     "start_sec": 2414
     },
     {
-     "avg_speed_ms": 4.178,
-     "distance_m": 119,
+     "avg_speed_ms": 4.34,
+     "distance_m": 124,
      "duration_sec": 29,
-     "peak_speed_ms": 4.448,
-     "start_sec": 2485
+     "peak_speed_ms": 5.724,
+     "start_sec": 2480
     },
     {
-     "avg_speed_ms": 4.103,
-     "distance_m": 114,
-     "duration_sec": 27,
-     "peak_speed_ms": 4.401,
-     "start_sec": 2564
+     "avg_speed_ms": 4.559,
+     "distance_m": 93,
+     "duration_sec": 21,
+     "peak_speed_ms": 5.141,
+     "start_sec": 2566
     },
     {
-     "avg_speed_ms": 4.152,
-     "distance_m": 114,
-     "duration_sec": 27,
-     "peak_speed_ms": 4.412,
-     "start_sec": 2633
-    },
-    {
-     "avg_speed_ms": 4.048,
-     "distance_m": 107,
+     "avg_speed_ms": 4.369,
+     "distance_m": 113,
      "duration_sec": 26,
-     "peak_speed_ms": 4.339,
-     "start_sec": 2716
+     "peak_speed_ms": 5.399,
+     "start_sec": 2629
     },
     {
-     "avg_speed_ms": 4.084,
-     "distance_m": 120,
+     "avg_speed_ms": 4.275,
+     "distance_m": 115,
+     "duration_sec": 27,
+     "peak_speed_ms": 5.159,
+     "start_sec": 2711
+    },
+    {
+     "avg_speed_ms": 4.363,
+     "distance_m": 125,
      "duration_sec": 29,
-     "peak_speed_ms": 4.483,
-     "start_sec": 2805
+     "peak_speed_ms": 5.249,
+     "start_sec": 2802
     }
    ],
    "tempo_blocks": [],
@@ -60,64 +60,64 @@
    "score": 100.0
   },
   "detect_strides": {
-   "avg_peak_pace_sec": 194,
-   "avg_recovery_sec": 61,
+   "avg_peak_pace_sec": 188,
+   "avg_recovery_sec": 52,
    "fastest_pace_sec": 175,
    "stride_count": 6,
    "strides": [
     {
-     "avg_pace_sec": 220,
-     "distance_m": 95,
-     "duration_sec": 21,
+     "avg_pace_sec": 222,
+     "distance_m": 100,
+     "duration_sec": 23,
      "n": 1,
      "peak_hr": 153,
      "peak_pace_sec": 188,
      "start_sec": 2414
     },
     {
-     "avg_pace_sec": 208,
-     "distance_m": 72,
-     "duration_sec": 15,
+     "avg_pace_sec": 230,
+     "distance_m": 124,
+     "duration_sec": 29,
      "n": 2,
-     "peak_hr": 159,
+     "peak_hr": 161,
      "peak_pace_sec": 175,
-     "start_sec": 2493
+     "start_sec": 2480
     },
     {
      "avg_pace_sec": 219,
-     "distance_m": 91,
-     "duration_sec": 20,
+     "distance_m": 93,
+     "duration_sec": 21,
      "n": 3,
      "peak_hr": 157,
      "peak_pace_sec": 195,
      "start_sec": 2566
     },
     {
-     "avg_pace_sec": 208,
-     "distance_m": 77,
-     "duration_sec": 16,
+     "avg_pace_sec": 229,
+     "distance_m": 113,
+     "duration_sec": 26,
      "n": 4,
      "peak_hr": 158,
      "peak_pace_sec": 185,
-     "start_sec": 2638
+     "start_sec": 2629
     },
     {
-     "avg_pace_sec": 218,
-     "distance_m": 60,
-     "duration_sec": 13,
-     "n": 5,
-     "peak_hr": 155,
-     "peak_pace_sec": 194,
-     "start_sec": 2724
-    },
-    {
-     "avg_pace_sec": 226,
+     "avg_pace_sec": 234,
      "distance_m": 115,
-     "duration_sec": 26,
+     "duration_sec": 27,
+     "n": 5,
+     "peak_hr": 156,
+     "peak_pace_sec": 194,
+     "start_sec": 2711
+    },
+    {
+     "avg_pace_sec": 229,
+     "distance_m": 125,
+     "duration_sec": 29,
      "n": 6,
      "peak_hr": 157,
-     "peak_pace_sec": 226,
-     "start_sec": 2803
+     "peak_pace_sec": 191,
+     "start_sec": 2802
     }
    ]
   },
@@ -140,6 +140,7 @@
    "zone": "R"
   },
   "match_blocks_to_plan": {
+   "ergebnis_status": "gefunden",
    "execution": {
     "color": "#2ECC71",
     "label": "Sauber ausgeführt",
@@ -154,6 +155,7 @@
    "label": "6×~0,1 km · Ø 3:49 vs. 3:45 Soll (+4 s)",
    "matched": true,
    "planned_reps": 6,
+   "rejected": false,
    "reps": [
     {
      "avg_hr": 143.3,

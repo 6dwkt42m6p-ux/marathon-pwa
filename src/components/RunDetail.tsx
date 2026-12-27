@@ -5,7 +5,7 @@
 // Regeln: nur UI; Streams/Laps via lib/strava, Analyse via lib/vdot + lib/analytics, Plan-Abgleich via
 //   lib/strava/planMatch (nicht im strava-Index, Zyklus-Gate).
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   fetchActivityStreams,
   fetchActivityLaps,
@@ -15,13 +15,14 @@ import {
   type WorkoutClassification,
   type ActivityStreams,
 } from '../lib/strava'
+import { testVdotAnchors, vdotAt } from '../lib/vdotAt'
 import { analyzeRun, analyzeWorkoutLaps, formatPace, type WorkoutLapAnalysis } from '../lib/vdot'
 import { loadNote, saveNote, deleteNote, type ActivityNote, type FuelLog } from '../lib/storage'
 import { canLogFuel, gelSize } from '../lib/fuelLog'
 import type { WorkoutSession, PlanDeviation, WorkoutStrukturDaten } from '../lib/plan'
 import { sessionExecutionQuality, executionBadgeParts, dataQualityScore } from '../lib/analytics'
 import {
-  matchBlocksToPlan, planMatchStatusText, planMatchHeaderSuffix, PLAN_KIND_HEADER_LABELS,
+  matchBlocksToPlan, planMatchStatusText, planMatchHeaderSuffix, PLAN_KIND_HEADER_LABELS, planMatchResultText, isOpenOutcome,
   type PlanMatchResult,
 } from '../lib/strava/planMatch'
 import { pyRound } from '../lib/pyRound'
@@ -275,8 +276,15 @@ export function PlanMatchPanel({ match, planned, totalKm }: { match: PlanMatchRe
       ) : statusText === null && (
         <div style={{ color: 'var(--text-2)', marginBottom: '4px' }}>{match.label}</div>
       )}
-      {statusText !== null ? (
-        <div style={{ color: SEG_MISSED, marginBottom: '4px' }}>⚠️ {statusText}</div>
+      {statusText !== null && isOpenOutcome(match) ? (
+        <div style={{ color: 'var(--text-2)', marginBottom: '4px' }}>{statusText}</div>
+      ) : statusText !== null ? (
+        <>
+          <div style={{ color: SEG_MISSED, marginBottom: '4px' }}>⚠️ {statusText}</div>
+          {match.ergebnisStatus === 'nicht_gelaufen' && (
+            <div style={{ color: 'var(--text-2)', fontSize: '11px', marginBottom: '4px' }}>{planMatchResultText(match)}</div>
+          )}
+        </>
       ) : match.status === 'found' && (
         <div style={{ color: 'var(--text-2)', fontSize: '11px', marginBottom: '4px' }}>
           ✅ Plan-Abgleich: {match.foundReps}/{match.plannedReps} gefunden
@@ -300,7 +308,7 @@ export function PlanMatchPanel({ match, planned, totalKm }: { match: PlanMatchRe
                 <td style={TD}>{formatPace(sg.paceSec)} /km</td>
                 <td style={{ ...TD, color: sg.deltaSec > 0 ? '#e53935' : '#4CAF50' }}>{deltaFmt(sg.deltaSec)}</td>
                 <td style={TD}>{sg.avgHr != null ? Math.round(sg.avgHr) : '—'}</td>
-                <td style={TD}>{sg.found ? '✅ gefunden' : '— verfehlt'}</td>
+                <td style={TD}>{sg.found ? '✅ gefunden' : isOpenOutcome(match) ? '— unklar' : '— verfehlt'}</td>
               </tr>
             ))}
           </tbody>
@@ -359,7 +367,6 @@ export default function RunDetail({
   testRuns,
   gelG,
 }: RunDetailProps) {
-  const [classification, setClassification] = useState<WorkoutClassification | null>(null)
   const [streams,        setStreams]        = useState<ActivityStreams | null>(null)
   const [loadingStream,  setLoadingStream]  = useState(false)
   const [streamErr,      setStreamErr]      = useState<string | null>(null)
@@ -446,6 +453,12 @@ export default function RunDetail({
     await enqueueMutationAndPush(buildDeleteNoteMutation(act.id))
   }
 
+  // T-344: Klassifikation, Plan-Abgleich und Auswertung mit dem VDOT des Lauftags (Python vdot_at).
+  const runVdot = vdotAt(localISODate(act.date), testVdotAnchors(testRuns), vdot)
+  const classification: WorkoutClassification | null = useMemo(() => streams
+    ? classifyWorkoutStructure(streams.time, streams.velocity_smooth, streams.heartrate, runVdot, streams.distance)
+    : null, [streams, runVdot])
+
   async function loadLaps(vdotVal: number) {
     setLoadingLaps(true); setLapErr(null)
     try {
@@ -469,13 +482,6 @@ export default function RunDetail({
         setStreamErr('Keine Stream-Daten verfügbar.')
       } else {
         setStreams(fetchedStreams)
-        setClassification(classifyWorkoutStructure(
-          fetchedStreams.time,
-          fetchedStreams.velocity_smooth,
-          fetchedStreams.heartrate,
-          vdot,
-          fetchedStreams.distance,
-        ))
       }
     } catch { setStreamErr('Fehler beim Laden der Stream-Daten.') }
     finally { setLoadingStream(false) }
@@ -495,7 +501,7 @@ export default function RunDetail({
   // auch bei partial/missed; generischer Block-Abgleich nur noch als Fallback (matched).
   const planMatch: PlanMatchResult | null =
     !testRun && classification && plannedStruktur
-      ? matchBlocksToPlan(classification, plannedStruktur, streams, vdot)
+      ? matchBlocksToPlan(classification, plannedStruktur, streams, runVdot)
       : null
   const usePlanMatch = showPlanMatch(planMatch)
   const planSentence = usePlanMatch && plannedStruktur ? planMatchSentence(planMatch, plannedStruktur, act.paceFmt) : null
@@ -604,7 +610,7 @@ export default function RunDetail({
       )}
 
       {!usePlanMatch && (() => {
-        const slot = executionSlot(classification, testRuns, act, vdot, streams)
+        const slot = executionSlot(classification, testRuns, act, runVdot, streams)
         if (!slot) return null
         if (slot.kind === 'testRun') {
           return (
@@ -637,7 +643,7 @@ export default function RunDetail({
             {!lapData && (
               <button
                 style={{ fontSize: '11px', padding: '10px 12px', minHeight: '44px', borderRadius: '8px', border: '1px solid #FFC107', background: 'transparent', color: '#FFC107', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-                onClick={() => loadLaps(vdot)}
+                onClick={() => loadLaps(runVdot)}
                 disabled={loadingLaps}
               >
                 {loadingLaps ? '⏳ Lädt…' : '📊 Laps laden'}

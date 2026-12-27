@@ -31,7 +31,7 @@ export interface StrideDataEntry {
 export const ANALYTICS_RESULT_KEY = (id: number): string => `_analytics_run_${id}`
 // Bump when detectStrides/analyzeWorkoutLaps change semantics — older persisted entries then
 // count as "not computed" and are refetched (Fix-Loop 1).
-export const ANALYTICS_ALGO_VERSION = 1
+export const ANALYTICS_ALGO_VERSION = 2   // T-344: neue Stride-Suche
 const ANALYTICS_RESULT_PREFIX = '_analytics_run_'
 
 interface PersistedRunAnalytics {

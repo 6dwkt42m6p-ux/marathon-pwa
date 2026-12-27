@@ -54,7 +54,7 @@ export type { AtlCtlResult, SyncedThreshold } from './strava/load'
 export { ANALYTICS_RESULT_KEY, ANALYTICS_ALGO_VERSION, loadAnalyticsStreams } from './strava/bulk'
 export type { StrideDataEntry, BulkAnalyticsResult } from './strava/bulk'
 
-export { classifyWorkoutStructure, detectStrides } from './strava/classify'
+export { classifyWorkoutStructure, detectStrides, CLS_VERSION } from './strava/classify'
 export type {
   WorkoutStrideSegment, IntervalBlock, TempoBlock, WorkoutClassification, StrideSegment,
   StrideAnalysis,

@@ -45,12 +45,14 @@
    "zone": "M"
   },
   "match_blocks_to_plan": {
+   "ergebnis_status": "unsicher",
    "execution": null,
    "fastest_pace_sec": null,
    "found_reps": 0,
    "label": "0×~9,0 km · kein Fenster in Rep-Länge",
    "matched": false,
    "planned_reps": 1,
+   "rejected": false,
    "reps": [],
    "segments": [],
    "source": "plan",

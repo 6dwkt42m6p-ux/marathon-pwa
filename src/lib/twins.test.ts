@@ -4,6 +4,7 @@
 // Absicherung; twin_goldens.json traegt Eingaben + Erwartungswerte aus der Python-Referenz
 // (Desktop: tests/parity_generate_twins.py, geprueft in tests/test_t283_twins.py). Beide
 // Dateien gehoeren dem Desktop-Repo und sind per MANIFEST.json gekoppelt (parity.test.ts).
+import { testVdotAnchors, vdotAt } from './vdotAt'
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -87,6 +88,16 @@ function materialize(acts: Record<string, unknown>[]): StravaActivity[] {
 
 type Acts = Record<string, unknown>[]
 type Thr = { lthr: number; threshold_pace_sec: number; rest_hr: number } | null
+
+describe('T-344 Golden-Paritaet: testVdotAnchors / vdotAt', () => {
+  for (const c of gold.vdot_at) {
+    it(c.name, () => {
+      const anchors = testVdotAnchors(c.test_runs, c.race_date, c.race_vdot)
+      expect(anchors).toEqual(c.expected.anchors)
+      for (const q of c.expected.at) expect(vdotAt(q.day, anchors, 44), q.day).toBe(q.vdot)
+    })
+  }
+})
 
 describe('T-283 Golden-Paritaet: rTSS / hrTSS / bikeTss', () => {
   const fns: Record<string, (...a: number[]) => number | null> = {
