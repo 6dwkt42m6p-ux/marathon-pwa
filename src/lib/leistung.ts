@@ -94,7 +94,7 @@ export function intervallZeiten(vdot: number) {
 
 export interface PulsZeile { name: string; bereich: string; zusatz: string }
 
-/** Friel-Zonen aus der Schwelle; ohne Schwelle (`lthr` null) Karvonen. */
+/** LTHR-Zonen aus der Schwelle; ohne Schwelle (`lthr` null) Karvonen. */
 export function pulsZeilen(lthr: number | null | undefined, maxHr: number, restHr: number): PulsZeile[] {
   const name = (z: string) => z.replace(/^Z\d — /, '')
   if (lthr && lthr > 0) {

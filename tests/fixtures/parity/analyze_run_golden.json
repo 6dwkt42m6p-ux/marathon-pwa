@@ -676,12 +676,150 @@
  "description": "T-218: VDOT {40,49,55} x Zonengrenze (I/T/M/E, +-1s) x Phase (Basis, Aufbau) -> zone_code + Verdikt-Klasse aus coach.analyze_run.",
  "hr_cases": [
   {
-   "case_id": "hr_E_avg143.5_lthr170",
+   "case_id": "hr_E_avg126.8_lthr170",
    "expected": {
     "hr_basis": "LTHR",
     "hr_zone": "Z1",
-    "max_hr_pct": 88,
+    "max_hr_pct": 78,
     "max_hr_zone": "Z2",
+    "stride_detected": false,
+    "verdict_class": "✅",
+    "zone_code": "E"
+   },
+   "input": {
+    "activity_max_hr": 133.0,
+    "avg_hr": 126.8,
+    "distance_km": 12.0,
+    "lthr": 170,
+    "max_hr": 190,
+    "pace_sec_km": 321.051313,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_E_avg126.8_karvonen",
+   "expected": {
+    "hr_basis": "HFR",
+    "hr_zone": "Z1",
+    "max_hr_pct": 59,
+    "max_hr_zone": "Z1",
+    "stride_detected": false,
+    "verdict_class": "✅",
+    "zone_code": "E"
+   },
+   "input": {
+    "activity_max_hr": 133.0,
+    "avg_hr": 126.8,
+    "distance_km": 12.0,
+    "lthr": null,
+    "max_hr": 190,
+    "pace_sec_km": 321.051313,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_E_avg127.5_lthr170",
+   "expected": {
+    "hr_basis": "LTHR",
+    "hr_zone": "Z2",
+    "max_hr_pct": 79,
+    "max_hr_zone": "Z2",
+    "stride_detected": false,
+    "verdict_class": "✅",
+    "zone_code": "E"
+   },
+   "input": {
+    "activity_max_hr": 133.7,
+    "avg_hr": 127.5,
+    "distance_km": 12.0,
+    "lthr": 170,
+    "max_hr": 190,
+    "pace_sec_km": 321.051313,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_E_avg127.5_karvonen",
+   "expected": {
+    "hr_basis": "HFR",
+    "hr_zone": "Z1",
+    "max_hr_pct": 60,
+    "max_hr_zone": "Z1",
+    "stride_detected": false,
+    "verdict_class": "✅",
+    "zone_code": "E"
+   },
+   "input": {
+    "activity_max_hr": 133.7,
+    "avg_hr": 127.5,
+    "distance_km": 12.0,
+    "lthr": null,
+    "max_hr": 190,
+    "pace_sec_km": 321.051313,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_E_avg128.2_lthr170",
+   "expected": {
+    "hr_basis": "LTHR",
+    "hr_zone": "Z2",
+    "max_hr_pct": 79,
+    "max_hr_zone": "Z2",
+    "stride_detected": false,
+    "verdict_class": "✅",
+    "zone_code": "E"
+   },
+   "input": {
+    "activity_max_hr": 134.39999999999998,
+    "avg_hr": 128.2,
+    "distance_km": 12.0,
+    "lthr": 170,
+    "max_hr": 190,
+    "pace_sec_km": 321.051313,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_E_avg128.2_karvonen",
+   "expected": {
+    "hr_basis": "HFR",
+    "hr_zone": "Z1",
+    "max_hr_pct": 60,
+    "max_hr_zone": "Z2",
+    "stride_detected": false,
+    "verdict_class": "✅",
+    "zone_code": "E"
+   },
+   "input": {
+    "activity_max_hr": 134.39999999999998,
+    "avg_hr": 128.2,
+    "distance_km": 12.0,
+    "lthr": null,
+    "max_hr": 190,
+    "pace_sec_km": 321.051313,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_E_avg143.5_lthr170",
+   "expected": {
+    "hr_basis": "LTHR",
+    "hr_zone": "Z2",
+    "max_hr_pct": 88,
+    "max_hr_zone": "Z3",
     "stride_detected": false,
     "verdict_class": "✅",
     "zone_code": "E"
@@ -725,9 +863,9 @@
    "case_id": "hr_E_avg144.5_lthr170",
    "expected": {
     "hr_basis": "LTHR",
-    "hr_zone": "Z2",
+    "hr_zone": "Z3",
     "max_hr_pct": 89,
-    "max_hr_zone": "Z2",
+    "max_hr_zone": "Z3",
     "stride_detected": false,
     "verdict_class": "✅",
     "zone_code": "E"
@@ -771,9 +909,9 @@
    "case_id": "hr_E_avg145.5_lthr170",
    "expected": {
     "hr_basis": "LTHR",
-    "hr_zone": "Z2",
+    "hr_zone": "Z3",
     "max_hr_pct": 89,
-    "max_hr_zone": "Z2",
+    "max_hr_zone": "Z3",
     "stride_detected": false,
     "verdict_class": "✅",
     "zone_code": "E"
@@ -804,144 +942,6 @@
    "input": {
     "activity_max_hr": 151.7,
     "avg_hr": 145.5,
-    "distance_km": 12.0,
-    "lthr": null,
-    "max_hr": 190,
-    "pace_sec_km": 321.051313,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_E_avg152.0_lthr170",
-   "expected": {
-    "hr_basis": "LTHR",
-    "hr_zone": "Z2",
-    "max_hr_pct": 93,
-    "max_hr_zone": "Z3",
-    "stride_detected": false,
-    "verdict_class": "✅",
-    "zone_code": "E"
-   },
-   "input": {
-    "activity_max_hr": 158.2,
-    "avg_hr": 152.0,
-    "distance_km": 12.0,
-    "lthr": 170,
-    "max_hr": 190,
-    "pace_sec_km": 321.051313,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_E_avg152.0_karvonen",
-   "expected": {
-    "hr_basis": "HFR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 77,
-    "max_hr_zone": "Z3",
-    "stride_detected": false,
-    "verdict_class": "✅",
-    "zone_code": "E"
-   },
-   "input": {
-    "activity_max_hr": 158.2,
-    "avg_hr": 152.0,
-    "distance_km": 12.0,
-    "lthr": null,
-    "max_hr": 190,
-    "pace_sec_km": 321.051313,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_E_avg153.0_lthr170",
-   "expected": {
-    "hr_basis": "LTHR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 94,
-    "max_hr_zone": "Z3",
-    "stride_detected": false,
-    "verdict_class": "✅",
-    "zone_code": "E"
-   },
-   "input": {
-    "activity_max_hr": 159.2,
-    "avg_hr": 153.0,
-    "distance_km": 12.0,
-    "lthr": 170,
-    "max_hr": 190,
-    "pace_sec_km": 321.051313,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_E_avg153.0_karvonen",
-   "expected": {
-    "hr_basis": "HFR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 78,
-    "max_hr_zone": "Z3",
-    "stride_detected": false,
-    "verdict_class": "✅",
-    "zone_code": "E"
-   },
-   "input": {
-    "activity_max_hr": 159.2,
-    "avg_hr": 153.0,
-    "distance_km": 12.0,
-    "lthr": null,
-    "max_hr": 190,
-    "pace_sec_km": 321.051313,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_E_avg154.0_lthr170",
-   "expected": {
-    "hr_basis": "LTHR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 94,
-    "max_hr_zone": "Z3",
-    "stride_detected": false,
-    "verdict_class": "✅",
-    "zone_code": "E"
-   },
-   "input": {
-    "activity_max_hr": 160.2,
-    "avg_hr": 154.0,
-    "distance_km": 12.0,
-    "lthr": 170,
-    "max_hr": 190,
-    "pace_sec_km": 321.051313,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_E_avg154.0_karvonen",
-   "expected": {
-    "hr_basis": "HFR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 79,
-    "max_hr_zone": "Z3",
-    "stride_detected": false,
-    "verdict_class": "✅",
-    "zone_code": "E"
-   },
-   "input": {
-    "activity_max_hr": 160.2,
-    "avg_hr": 154.0,
     "distance_km": 12.0,
     "lthr": null,
     "max_hr": 190,
@@ -1228,10 +1228,148 @@
    }
   },
   {
-   "case_id": "hr_Estride_avg143.5_lthr170",
+   "case_id": "hr_Estride_avg126.8_lthr170",
    "expected": {
     "hr_basis": "LTHR",
     "hr_zone": "Z1",
+    "max_hr_pct": 90,
+    "max_hr_zone": "Z3",
+    "stride_detected": true,
+    "verdict_class": "⚡",
+    "zone_code": "E"
+   },
+   "input": {
+    "activity_max_hr": 152.6,
+    "avg_hr": 126.8,
+    "distance_km": 12.0,
+    "lthr": 170,
+    "max_hr": 190,
+    "pace_sec_km": 321.051313,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_Estride_avg126.8_karvonen",
+   "expected": {
+    "hr_basis": "HFR",
+    "hr_zone": "Z1",
+    "max_hr_pct": 73,
+    "max_hr_zone": "Z3",
+    "stride_detected": true,
+    "verdict_class": "⚡",
+    "zone_code": "E"
+   },
+   "input": {
+    "activity_max_hr": 152.6,
+    "avg_hr": 126.8,
+    "distance_km": 12.0,
+    "lthr": null,
+    "max_hr": 190,
+    "pace_sec_km": 321.051313,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_Estride_avg127.5_lthr170",
+   "expected": {
+    "hr_basis": "LTHR",
+    "hr_zone": "Z2",
+    "max_hr_pct": 90,
+    "max_hr_zone": "Z3",
+    "stride_detected": true,
+    "verdict_class": "⚡",
+    "zone_code": "E"
+   },
+   "input": {
+    "activity_max_hr": 153.3,
+    "avg_hr": 127.5,
+    "distance_km": 12.0,
+    "lthr": 170,
+    "max_hr": 190,
+    "pace_sec_km": 321.051313,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_Estride_avg127.5_karvonen",
+   "expected": {
+    "hr_basis": "HFR",
+    "hr_zone": "Z1",
+    "max_hr_pct": 74,
+    "max_hr_zone": "Z3",
+    "stride_detected": true,
+    "verdict_class": "⚡",
+    "zone_code": "E"
+   },
+   "input": {
+    "activity_max_hr": 153.3,
+    "avg_hr": 127.5,
+    "distance_km": 12.0,
+    "lthr": null,
+    "max_hr": 190,
+    "pace_sec_km": 321.051313,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_Estride_avg128.2_lthr170",
+   "expected": {
+    "hr_basis": "LTHR",
+    "hr_zone": "Z2",
+    "max_hr_pct": 91,
+    "max_hr_zone": "Z3",
+    "stride_detected": true,
+    "verdict_class": "⚡",
+    "zone_code": "E"
+   },
+   "input": {
+    "activity_max_hr": 154.0,
+    "avg_hr": 128.2,
+    "distance_km": 12.0,
+    "lthr": 170,
+    "max_hr": 190,
+    "pace_sec_km": 321.051313,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_Estride_avg128.2_karvonen",
+   "expected": {
+    "hr_basis": "HFR",
+    "hr_zone": "Z1",
+    "max_hr_pct": 74,
+    "max_hr_zone": "Z3",
+    "stride_detected": true,
+    "verdict_class": "⚡",
+    "zone_code": "E"
+   },
+   "input": {
+    "activity_max_hr": 154.0,
+    "avg_hr": 128.2,
+    "distance_km": 12.0,
+    "lthr": null,
+    "max_hr": 190,
+    "pace_sec_km": 321.051313,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_Estride_avg143.5_lthr170",
+   "expected": {
+    "hr_basis": "LTHR",
+    "hr_zone": "Z2",
     "max_hr_pct": 100,
     "max_hr_zone": "Z4",
     "stride_detected": true,
@@ -1277,7 +1415,7 @@
    "case_id": "hr_Estride_avg144.5_lthr170",
    "expected": {
     "hr_basis": "LTHR",
-    "hr_zone": "Z2",
+    "hr_zone": "Z3",
     "max_hr_pct": 100,
     "max_hr_zone": "Z5",
     "stride_detected": true,
@@ -1323,7 +1461,7 @@
    "case_id": "hr_Estride_avg145.5_lthr170",
    "expected": {
     "hr_basis": "LTHR",
-    "hr_zone": "Z2",
+    "hr_zone": "Z3",
     "max_hr_pct": 101,
     "max_hr_zone": "Z5",
     "stride_detected": true,
@@ -1356,144 +1494,6 @@
    "input": {
     "activity_max_hr": 171.3,
     "avg_hr": 145.5,
-    "distance_km": 12.0,
-    "lthr": null,
-    "max_hr": 190,
-    "pace_sec_km": 321.051313,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_Estride_avg152.0_lthr170",
-   "expected": {
-    "hr_basis": "LTHR",
-    "hr_zone": "Z2",
-    "max_hr_pct": 105,
-    "max_hr_zone": "Z5",
-    "stride_detected": true,
-    "verdict_class": "⚡",
-    "zone_code": "E"
-   },
-   "input": {
-    "activity_max_hr": 177.8,
-    "avg_hr": 152.0,
-    "distance_km": 12.0,
-    "lthr": 170,
-    "max_hr": 190,
-    "pace_sec_km": 321.051313,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_Estride_avg152.0_karvonen",
-   "expected": {
-    "hr_basis": "HFR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 91,
-    "max_hr_zone": "Z5",
-    "stride_detected": true,
-    "verdict_class": "⚡",
-    "zone_code": "E"
-   },
-   "input": {
-    "activity_max_hr": 177.8,
-    "avg_hr": 152.0,
-    "distance_km": 12.0,
-    "lthr": null,
-    "max_hr": 190,
-    "pace_sec_km": 321.051313,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_Estride_avg153.0_lthr170",
-   "expected": {
-    "hr_basis": "LTHR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 105,
-    "max_hr_zone": "Z5",
-    "stride_detected": true,
-    "verdict_class": "⚡",
-    "zone_code": "E"
-   },
-   "input": {
-    "activity_max_hr": 178.8,
-    "avg_hr": 153.0,
-    "distance_km": 12.0,
-    "lthr": 170,
-    "max_hr": 190,
-    "pace_sec_km": 321.051313,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_Estride_avg153.0_karvonen",
-   "expected": {
-    "hr_basis": "HFR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 92,
-    "max_hr_zone": "Z5",
-    "stride_detected": true,
-    "verdict_class": "⚡",
-    "zone_code": "E"
-   },
-   "input": {
-    "activity_max_hr": 178.8,
-    "avg_hr": 153.0,
-    "distance_km": 12.0,
-    "lthr": null,
-    "max_hr": 190,
-    "pace_sec_km": 321.051313,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_Estride_avg154.0_lthr170",
-   "expected": {
-    "hr_basis": "LTHR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 106,
-    "max_hr_zone": "Z5",
-    "stride_detected": true,
-    "verdict_class": "⚡",
-    "zone_code": "E"
-   },
-   "input": {
-    "activity_max_hr": 179.8,
-    "avg_hr": 154.0,
-    "distance_km": 12.0,
-    "lthr": 170,
-    "max_hr": 190,
-    "pace_sec_km": 321.051313,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_Estride_avg154.0_karvonen",
-   "expected": {
-    "hr_basis": "HFR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 93,
-    "max_hr_zone": "Z5",
-    "stride_detected": true,
-    "verdict_class": "⚡",
-    "zone_code": "E"
-   },
-   "input": {
-    "activity_max_hr": 179.8,
-    "avg_hr": 154.0,
     "distance_km": 12.0,
     "lthr": null,
     "max_hr": 190,
@@ -1780,12 +1780,150 @@
    }
   },
   {
-   "case_id": "hr_T_avg143.5_lthr170",
+   "case_id": "hr_T_avg126.8_lthr170",
    "expected": {
     "hr_basis": "LTHR",
     "hr_zone": "Z1",
-    "max_hr_pct": 90,
+    "max_hr_pct": 80,
     "max_hr_zone": "Z2",
+    "stride_detected": false,
+    "verdict_class": "✅",
+    "zone_code": "T"
+   },
+   "input": {
+    "activity_max_hr": 135.8,
+    "avg_hr": 126.8,
+    "distance_km": 12.0,
+    "lthr": 170,
+    "max_hr": 190,
+    "pace_sec_km": 259.404556,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_T_avg126.8_karvonen",
+   "expected": {
+    "hr_basis": "HFR",
+    "hr_zone": "Z1",
+    "max_hr_pct": 61,
+    "max_hr_zone": "Z2",
+    "stride_detected": false,
+    "verdict_class": "✅",
+    "zone_code": "T"
+   },
+   "input": {
+    "activity_max_hr": 135.8,
+    "avg_hr": 126.8,
+    "distance_km": 12.0,
+    "lthr": null,
+    "max_hr": 190,
+    "pace_sec_km": 259.404556,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_T_avg127.5_lthr170",
+   "expected": {
+    "hr_basis": "LTHR",
+    "hr_zone": "Z2",
+    "max_hr_pct": 80,
+    "max_hr_zone": "Z2",
+    "stride_detected": false,
+    "verdict_class": "✅",
+    "zone_code": "T"
+   },
+   "input": {
+    "activity_max_hr": 136.5,
+    "avg_hr": 127.5,
+    "distance_km": 12.0,
+    "lthr": 170,
+    "max_hr": 190,
+    "pace_sec_km": 259.404556,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_T_avg127.5_karvonen",
+   "expected": {
+    "hr_basis": "HFR",
+    "hr_zone": "Z1",
+    "max_hr_pct": 62,
+    "max_hr_zone": "Z2",
+    "stride_detected": false,
+    "verdict_class": "✅",
+    "zone_code": "T"
+   },
+   "input": {
+    "activity_max_hr": 136.5,
+    "avg_hr": 127.5,
+    "distance_km": 12.0,
+    "lthr": null,
+    "max_hr": 190,
+    "pace_sec_km": 259.404556,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_T_avg128.2_lthr170",
+   "expected": {
+    "hr_basis": "LTHR",
+    "hr_zone": "Z2",
+    "max_hr_pct": 81,
+    "max_hr_zone": "Z2",
+    "stride_detected": false,
+    "verdict_class": "✅",
+    "zone_code": "T"
+   },
+   "input": {
+    "activity_max_hr": 137.2,
+    "avg_hr": 128.2,
+    "distance_km": 12.0,
+    "lthr": 170,
+    "max_hr": 190,
+    "pace_sec_km": 259.404556,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_T_avg128.2_karvonen",
+   "expected": {
+    "hr_basis": "HFR",
+    "hr_zone": "Z1",
+    "max_hr_pct": 62,
+    "max_hr_zone": "Z2",
+    "stride_detected": false,
+    "verdict_class": "✅",
+    "zone_code": "T"
+   },
+   "input": {
+    "activity_max_hr": 137.2,
+    "avg_hr": 128.2,
+    "distance_km": 12.0,
+    "lthr": null,
+    "max_hr": 190,
+    "pace_sec_km": 259.404556,
+    "phase": "Aufbau",
+    "rest_hr": 50,
+    "vdot": 49
+   }
+  },
+  {
+   "case_id": "hr_T_avg143.5_lthr170",
+   "expected": {
+    "hr_basis": "LTHR",
+    "hr_zone": "Z2",
+    "max_hr_pct": 90,
+    "max_hr_zone": "Z3",
     "stride_detected": false,
     "verdict_class": "✅",
     "zone_code": "T"
@@ -1829,7 +1967,7 @@
    "case_id": "hr_T_avg144.5_lthr170",
    "expected": {
     "hr_basis": "LTHR",
-    "hr_zone": "Z2",
+    "hr_zone": "Z3",
     "max_hr_pct": 90,
     "max_hr_zone": "Z3",
     "stride_detected": false,
@@ -1875,7 +2013,7 @@
    "case_id": "hr_T_avg145.5_lthr170",
    "expected": {
     "hr_basis": "LTHR",
-    "hr_zone": "Z2",
+    "hr_zone": "Z3",
     "max_hr_pct": 91,
     "max_hr_zone": "Z3",
     "stride_detected": false,
@@ -1908,144 +2046,6 @@
    "input": {
     "activity_max_hr": 154.5,
     "avg_hr": 145.5,
-    "distance_km": 12.0,
-    "lthr": null,
-    "max_hr": 190,
-    "pace_sec_km": 259.404556,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_T_avg152.0_lthr170",
-   "expected": {
-    "hr_basis": "LTHR",
-    "hr_zone": "Z2",
-    "max_hr_pct": 95,
-    "max_hr_zone": "Z3",
-    "stride_detected": false,
-    "verdict_class": "✅",
-    "zone_code": "T"
-   },
-   "input": {
-    "activity_max_hr": 161.0,
-    "avg_hr": 152.0,
-    "distance_km": 12.0,
-    "lthr": 170,
-    "max_hr": 190,
-    "pace_sec_km": 259.404556,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_T_avg152.0_karvonen",
-   "expected": {
-    "hr_basis": "HFR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 79,
-    "max_hr_zone": "Z3",
-    "stride_detected": false,
-    "verdict_class": "✅",
-    "zone_code": "T"
-   },
-   "input": {
-    "activity_max_hr": 161.0,
-    "avg_hr": 152.0,
-    "distance_km": 12.0,
-    "lthr": null,
-    "max_hr": 190,
-    "pace_sec_km": 259.404556,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_T_avg153.0_lthr170",
-   "expected": {
-    "hr_basis": "LTHR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 95,
-    "max_hr_zone": "Z4",
-    "stride_detected": false,
-    "verdict_class": "✅",
-    "zone_code": "T"
-   },
-   "input": {
-    "activity_max_hr": 162.0,
-    "avg_hr": 153.0,
-    "distance_km": 12.0,
-    "lthr": 170,
-    "max_hr": 190,
-    "pace_sec_km": 259.404556,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_T_avg153.0_karvonen",
-   "expected": {
-    "hr_basis": "HFR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 80,
-    "max_hr_zone": "Z4",
-    "stride_detected": false,
-    "verdict_class": "✅",
-    "zone_code": "T"
-   },
-   "input": {
-    "activity_max_hr": 162.0,
-    "avg_hr": 153.0,
-    "distance_km": 12.0,
-    "lthr": null,
-    "max_hr": 190,
-    "pace_sec_km": 259.404556,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_T_avg154.0_lthr170",
-   "expected": {
-    "hr_basis": "LTHR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 96,
-    "max_hr_zone": "Z4",
-    "stride_detected": false,
-    "verdict_class": "✅",
-    "zone_code": "T"
-   },
-   "input": {
-    "activity_max_hr": 163.0,
-    "avg_hr": 154.0,
-    "distance_km": 12.0,
-    "lthr": 170,
-    "max_hr": 190,
-    "pace_sec_km": 259.404556,
-    "phase": "Aufbau",
-    "rest_hr": 50,
-    "vdot": 49
-   }
-  },
-  {
-   "case_id": "hr_T_avg154.0_karvonen",
-   "expected": {
-    "hr_basis": "HFR",
-    "hr_zone": "Z3",
-    "max_hr_pct": 81,
-    "max_hr_zone": "Z4",
-    "stride_detected": false,
-    "verdict_class": "✅",
-    "zone_code": "T"
-   },
-   "input": {
-    "activity_max_hr": 163.0,
-    "avg_hr": 154.0,
     "distance_km": 12.0,
     "lthr": null,
     "max_hr": 190,
@@ -2332,7 +2332,7 @@
    }
   }
  ],
- "hr_description": "T-271: Ø-HF an den Friel-Grenzen (LTHR 170) x {LTHR, Karvonen} x {E-Pace, E-Pace+Spike, T-Pace} -> HF-Zone, HF-Max-Zone, % (LTHR|HFR), Stride.",
+ "hr_description": "T-271: Ø-HF an den LTHR-Grenzen (LTHR 170) x {LTHR, Karvonen} x {E-Pace, E-Pace+Spike, T-Pace} -> HF-Zone, HF-Max-Zone, % (LTHR|HFR), Stride.",
  "kind": "analyze_run_golden",
  "name": "analyze_run_golden",
  "source": "coach.analyze_run (Referenz)"

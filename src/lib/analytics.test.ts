@@ -743,18 +743,18 @@ describe('T-269 Golden-Parität', () => {
   })
   const runs = [mk(0, 140, 60), mk(1, 152, 40), mk(2, 165, 40)]
 
-  it('LTHR-Faktoren 0.90/0.95', () => {
-    expect([LTHR_EASY_FRAC, LTHR_QUALITY_FRAC]).toEqual([0.90, 0.95])
+  it('LTHR-Faktoren 0.85/0.95', () => {
+    expect([LTHR_EASY_FRAC, LTHR_QUALITY_FRAC]).toEqual([0.85, 0.95])
   })
   it('intensityBounds', () => {
     const [e, q] = intensityBounds(190, 45, 171)
-    expect(e).toBeCloseTo(153.9, 6); expect(q).toBeCloseTo(162.45, 6)
+    expect(e).toBeCloseTo(145.35, 6); expect(q).toBeCloseTo(162.45, 6)
     expect(intensityBounds(190, 45)).toEqual([146.5, 161])
     expect(intensityBounds(190, 45, null)).toEqual([146.5, 161])
   })
-  it('mit LTHR 171', () => {
-    const t = intensityDistribution(runs, 190, 45, 12, 171).totals
-    expect([t.easyPct, t.greyPct, t.qualityPct]).toEqual([71.4, 0, 28.6])
+  it('mit LTHR 179', () => {
+    const t = intensityDistribution(runs, 190, 45, 12, 179).totals
+    expect([t.easyPct, t.greyPct, t.qualityPct]).toEqual([71.4, 28.6, 0])
   })
   it('ohne LTHR (Karvonen, unverändert)', () => {
     const t = intensityDistribution(runs, 190, 45, 12).totals
@@ -762,11 +762,11 @@ describe('T-269 Golden-Parität', () => {
     const tn = intensityDistribution(runs, 190, 45, 12, null).totals
     expect([tn.easyPct, tn.greyPct, tn.qualityPct]).toEqual([42.9, 28.6, 28.6])
   })
-  it('stagnationCheck reicht LTHR durch (152 bpm: Karvonen grau, LTHR 171 easy)', () => {
+  it('stagnationCheck reicht LTHR durch (152 bpm: Karvonen grau, LTHR 179 easy)', () => {
     const grey = [mk(0, 152, 60), mk(1, 152, 60), mk(2, 140, 60)]
     const trend = { delta: 0.0, insufficientEffortRuns: false }
     const old = stagnationCheck(grey, trend, 190, 45)!
-    const neu = stagnationCheck(grey, trend, 190, 45, 8, 0.3, null, null, 171)!
+    const neu = stagnationCheck(grey, trend, 190, 45, 8, 0.3, null, null, 179)!
     expect(old.causes.some(c => c.label === 'Zu viel Graue Zone')).toBe(true)
     expect(old.causes.find(c => c.label === 'Zu viel Graue Zone')!.detail).toContain('im Grau-Bereich')
     expect(neu.causes.some(c => c.label.includes('Graue Zone'))).toBe(false)
@@ -783,8 +783,8 @@ describe('T-270 durMin-Guard', () => {
 
 describe('T-270 Golden-Parität', () => {
   const GOLDEN_HIST = { '125': 599.5, '149': 599.5, '170': 1200 }
-  it('zoneMinutesFromHist mit LTHR 171', () => {
-    const r = zoneMinutesFromHist(GOLDEN_HIST, 45, 145, 171, 40)!
+  it('zoneMinutesFromHist mit LTHR 178', () => {
+    const r = zoneMinutesFromHist(GOLDEN_HIST, 45, 145, 178, 40)!
     expect(r[0]).toBeCloseTo(19.9917, 4); expect(r[1]).toBeCloseTo(0, 4); expect(r[2]).toBeCloseTo(20.0083, 4)
   })
   it('zoneMinutesFromHist Karvonen', () => {
@@ -807,7 +807,7 @@ describe('T-270 Golden-Parität', () => {
   const ih = { '1': { hist: GOLDEN_HIST, durMin: 40 } }
 
   it('intensityDistribution nutzt Histogramm vor Ø-HF und zählt Abdeckung', () => {
-    const r = intensityDistribution(runs, 190, 45, 12, 171, ih)
+    const r = intensityDistribution(runs, 190, 45, 12, 178, ih)
     expect(r.totals.easyMin).toBeCloseTo(80.0, 1)
     expect(r.totals.qualityMin).toBeCloseTo(20.0, 1)
     expect(r.totals.greyMin).toBe(0)
@@ -815,13 +815,13 @@ describe('T-270 Golden-Parität', () => {
     expect(r.totalCount).toBe(2)
   })
   it('ohne intensityHist unverändert (Ø-HF), histCount 0', () => {
-    // Ø-HF 155 ≥ 0.90·171 = 153.9 → ganzer Lauf grau
-    const r = intensityDistribution(runs, 190, 45, 12, 171)
+    // Ø-HF 155 ≥ 0.85·178 = 151.3 → ganzer Lauf grau
+    const r = intensityDistribution(runs, 190, 45, 12, 178)
     expect(r.totals.easyMin).toBe(60)
     expect(r.totals.greyMin).toBe(40)
     expect(r.histCount).toBe(0)
     expect(r.totalCount).toBe(2)
-    const e = intensityDistribution(runs, 190, 45, 12, 171, {})
+    const e = intensityDistribution(runs, 190, 45, 12, 178, {})
     expect(e.totals.greyMin).toBe(40)
   })
   it('stagnationCheck reicht intensityHist durch', () => {

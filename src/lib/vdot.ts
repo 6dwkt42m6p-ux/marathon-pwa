@@ -179,16 +179,16 @@ export function hrrZoneCode(pct: number): 'Z1' | 'Z2' | 'Z3' | 'Z4' | 'Z5' {
   return 'Z5'
 }
 
-// T-269/T-271: mirrors coach_activity.py LTHR_EASY_FRAC / LTHR_QUALITY_FRAC / FRIEL_Z2_FRAC
-export const LTHR_EASY_FRAC = 0.90
+// T-269/T-271: mirrors coach_activity.py LTHR_EASY_FRAC / LTHR_QUALITY_FRAC / LTHR_Z2_FRAC (T-362)
+export const LTHR_EASY_FRAC = 0.85
 export const LTHR_QUALITY_FRAC = 0.95
-export const FRIEL_Z2_FRAC = 0.85
+export const LTHR_Z2_FRAC = 0.75
 
-/** Friel-Laufzone relativ zur LTHR (Zwilling coach_activity.hr_zone_code_lthr, T-271):
- *  Z1 < 85 %, Z2 85–89, Z3 90–94, Z4 95–99, Z5 >= 100 % LTHR; null bei ungültigen Werten. */
+/** Laufzone relativ zur LTHR (Zwilling coach_activity.hr_zone_code_lthr, T-271):
+ *  Z1 < 75 %, Z2 75–84, Z3 85–94, Z4 95–99, Z5 >= 100 % LTHR; null bei ungültigen Werten. */
 export function hrZoneCodeLthr(bpm: number, lthr: number | null | undefined): string | null {
   if (!Number.isFinite(bpm) || bpm <= 0 || lthr == null || !Number.isFinite(lthr) || lthr <= 0) return null
-  if (bpm < FRIEL_Z2_FRAC * lthr) return 'Z1'
+  if (bpm < LTHR_Z2_FRAC * lthr) return 'Z1'
   if (bpm < LTHR_EASY_FRAC * lthr) return 'Z2'
   if (bpm < LTHR_QUALITY_FRAC * lthr) return 'Z3'
   return bpm < lthr ? 'Z4' : 'Z5'
@@ -202,14 +202,14 @@ export interface LthrZoneRow {
   pct:   string
 }
 
-/** Friel-Zonentabelle; Grenzen per ceil, damit jede Zeile exakt hrZoneCodeLthr entspricht (T-271). */
+/** LTHR-Zonentabelle; Grenzen per ceil, damit jede Zeile exakt hrZoneCodeLthr entspricht (T-271). */
 export function lthrZones(lthr: number): LthrZoneRow[] {
   if (!Number.isFinite(lthr) || lthr <= 0) return []
-  const fracs = [FRIEL_Z2_FRAC, LTHR_EASY_FRAC, LTHR_QUALITY_FRAC, 1.0]
+  const fracs = [LTHR_Z2_FRAC, LTHR_EASY_FRAC, LTHR_QUALITY_FRAC, 1.0]
   const lows = [0, ...fracs.map(f => Math.ceil(f * lthr))]
   const meta: Array<[string, string, string]> = [
-    ['Z1', 'Z1 — Regeneration', '< 85 %'], ['Z2', 'Z2 — Grundlage', '85–89 %'],
-    ['Z3', 'Z3 — Tempo / Marathon', '90–94 %'], ['Z4', 'Z4 — Schwelle', '95–99 %'],
+    ['Z1', 'Z1 — Regeneration', '< 75 %'], ['Z2', 'Z2 — Grundlage', '75–84 %'],
+    ['Z3', 'Z3 — Tempo / Marathon', '85–94 %'], ['Z4', 'Z4 — Schwelle', '95–99 %'],
     ['Z5', 'Z5 — VO2max', '≥ 100 %'],
   ]
   return meta.map(([code, zone, pct], i) => ({
@@ -241,7 +241,7 @@ export function analyzeRun(
   lthr?: number | null,
 ): RunAnalysis {
   const p = trainingPaces(vdot)
-  // T-271: mit LTHR Friel (% LTHR), sonst Karvonen (% HFR) — Zwilling coach.analyze_run(lthr=…)
+  // T-271: mit LTHR % LTHR, sonst Karvonen (% HFR) — Zwilling coach.analyze_run(lthr=…)
   const useLthr = lthr != null && Number.isFinite(lthr) && lthr > 0
   const hrBasis: 'LTHR' | 'HFR' = useLthr ? 'LTHR' : 'HFR'
 

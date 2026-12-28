@@ -272,7 +272,7 @@ describe('T-218 analyzeRun-Parität', () => {
   }
 })
 
-// T-271 — HF-Zonen-Raster: Ø-HF an den Friel-Grenzen (LTHR 170) mit LTHR (Friel) und ohne
+// T-271 — HF-Zonen-Raster: Ø-HF an den LTHR-Grenzen (LTHR 170) mit LTHR und ohne
 // (Karvonen). Golden-Werte aus coach.analyze_run(..., lthr=…), gleiche Datei wie oben.
 interface AnalyzeRunHrCase {
   case_id: string
@@ -288,7 +288,7 @@ interface AnalyzeRunHrCase {
 
 const hrCases = (analyzeRunFixture as unknown as { hr_cases?: AnalyzeRunHrCase[] }).hr_cases ?? []
 
-describe('T-271 analyzeRun-Parität: HF-Zonen (Friel/Karvonen)', () => {
+describe('T-271 analyzeRun-Parität: HF-Zonen (LTHR/Karvonen)', () => {
   it('Fixture enthält HF-Fälle mit und ohne LTHR', () => {
     expect(hrCases.length).toBeGreaterThan(0)
     expect(new Set(hrCases.map(c => c.expected.hr_basis))).toEqual(new Set(['LTHR', 'HFR']))

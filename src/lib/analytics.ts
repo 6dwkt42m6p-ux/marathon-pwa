@@ -101,7 +101,7 @@ export function intensityDistribution(
   maxHr  = 190,
   restHr = 50,
   weeks  = 12,
-  // T-269: >0 → Grenzen 0.90/0.95·LTHR (aerobe Schwelle), sonst Karvonen 70/80 % HRR.
+  // T-269: >0 → Grenzen 0.85/0.95·LTHR (aerobe Schwelle), sonst Karvonen 70/80 % HRR.
   lthr?: number | null,
   // T-270: Desktop-HF-Histogramme (id → Sekunden je bpm) haben Vorrang vor Ø-HF.
   intensityHist?: IntensityHist | null,
