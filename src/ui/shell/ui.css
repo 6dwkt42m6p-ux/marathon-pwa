@@ -19,6 +19,8 @@ html[data-mc-theme='light'] {
   color: var(--mc-ink); background: var(--mc-bg);
 }
 @media (display-mode: standalone) { .mc { --mc-hoehe: 100vh; } }
+/* html und body haben overflow: hidden (App.css) und würden den gewonnenen Rand wieder abschneiden. */
+@media (display-mode: standalone) { html[data-mc-theme], html[data-mc-theme] body { height: 100vh; } }
 .mc button, .mc input, .mc select, .mc textarea { font-family: inherit; }
 .mc :is(button, input, select, textarea, a, summary, [tabindex]):focus-visible { outline: 3px solid var(--mc-acc); outline-offset: 2px; }
 .mc [tabindex='-1']:focus-visible { outline: none; }
