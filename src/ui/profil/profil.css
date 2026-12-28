@@ -12,7 +12,7 @@
 .mc-eingabe > span, .mc-eingabe > label > span, .mc-schalter > span { font-size: 15px; font-weight: 600; }
 .mc-eingabe-zeile { display: flex; align-items: center; gap: 8px; }
 .mc .mc-eingabe :is(input, select) {
-  flex: 1; min-width: 0; width: 100%; box-sizing: border-box; min-height: 46px; padding: 0 12px; font-size: 16px; border-radius: 10px;
+  flex: 1; min-width: 0; width: 100%; box-sizing: border-box; min-height: 46px; padding: 0 12px; font-size: 16px; border-radius: var(--mc-r-innen);
   border: 1px solid var(--mc-mut); background: var(--mc-bg); color: var(--mc-ink); appearance: none; -webkit-appearance: none;
 }
 .mc .mc-eingabe select {
@@ -23,7 +23,7 @@
 .mc-zeitteil { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 130px; }
 .mc-schalter { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 .mc-schalter input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--mc-acc); }
-.mc-reise { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 12px 14px; border: 1px solid var(--mc-line); border-radius: 12px; }
+.mc-reise { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 12px 14px; border: 1px solid var(--mc-line); border-radius: var(--mc-r-innen); }
 .mc-reise legend { padding: 0 6px; font-weight: 600; }
 .mc-begriffe { display: flex; flex-direction: column; gap: 10px; margin: 0; }
 .mc-begriffe dt { font-weight: 600; }
