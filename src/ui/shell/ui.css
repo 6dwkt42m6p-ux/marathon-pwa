@@ -10,11 +10,15 @@ html[data-mc-theme='light'] {
   --mc-acc: #B23C0A; --mc-accbg: #FCE9DF; --mc-soft: #E3E9ED; --mc-seg: #FFFFFF;
 }
 
+/* T-359: 100dvh ist in der installierten iOS-App um die Statusleiste zu kurz. contain: feste Elemente (Blatt)
+   richten sich nach .mc statt nach dem ebenso zu kurzen Viewport. */
 .mc {
-  display: flex; flex-direction: column; height: 100dvh;
+  --mc-hoehe: 100dvh;
+  display: flex; flex-direction: column; height: var(--mc-hoehe); contain: layout;
   font-family: 'Barlow', system-ui, sans-serif; font-size: 16px; line-height: 1.4;
   color: var(--mc-ink); background: var(--mc-bg);
 }
+@media (display-mode: standalone) { .mc { --mc-hoehe: 100vh; } }
 .mc button, .mc input, .mc select, .mc textarea { font-family: inherit; }
 .mc :is(button, input, select, textarea, a, summary, [tabindex]):focus-visible { outline: 3px solid var(--mc-acc); outline-offset: 2px; }
 .mc [tabindex='-1']:focus-visible { outline: none; }
@@ -32,7 +36,7 @@ html[data-mc-theme='light'] .mc-statusleiste { background: #0D151A; }
   display: flex; flex-direction: column; gap: 12px; margin: 0 auto; max-width: 720px;
   padding: 0 calc(16px + env(safe-area-inset-right)) 24px calc(16px + env(safe-area-inset-left));
 }
-.mc-kopf { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 22px 4px 0; }
+.mc-kopf { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 34px 4px 0; }
 .mc-kopf-knoepfe { display: flex; gap: 8px; }
 .mc button.mc-rund {
   flex: none; width: 44px; height: 44px; border-radius: 22px; border: 0; cursor: pointer;
@@ -95,7 +99,7 @@ html[data-mc-theme='light'] .mc-statusleiste { background: #0D151A; }
 .mc-feld { position: sticky; top: 16px; max-height: calc(100dvh - 32px); }
 .mc-schleier { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .5); }
 .mc-blatt {
-  position: fixed; z-index: 21; left: 0; right: 0; bottom: 0; max-height: calc(100dvh - env(safe-area-inset-top) - 56px);
+  position: fixed; z-index: 21; left: 0; right: 0; bottom: 0; max-height: calc(var(--mc-hoehe) - env(safe-area-inset-top) - 56px);
   border-radius: 18px 18px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)) !important;
   animation: mc-hoch .2s ease;
 }
