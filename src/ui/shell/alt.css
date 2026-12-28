@@ -6,7 +6,7 @@
   --border: var(--mc-line); --text-1: var(--mc-ink); --text-2: var(--mc-mut);
   --accent: var(--mc-acc); --accent-1: var(--mc-acc); --accent-2: var(--mc-acc); --accent-light: var(--mc-acc);
   --accent-grd: linear-gradient(135deg, #B23C0A, #B23C0A);
-  --surface1: var(--mc-soft); --surface2: var(--mc-soft); --radius-card: 14px;
+  --surface1: var(--mc-soft); --surface2: var(--mc-soft); --radius-card: 22px;
 }
 .mc .mc-alt .tab-content { padding: 0; }
 .mc .mc-alt :is(button, select, input:not([type='checkbox'], [type='radio'], [type='range'])) { min-height: 44px; }
