@@ -5,7 +5,7 @@ import { useId, useState, type ReactNode } from 'react'
 import Knopf from '../bausteine/Knopf'
 import type { Grenzen, Werte } from '../../lib/appSettings'
 import { localISODate } from '../../lib/strava'
-import { entwurfAus, pruefe, sichtbar, type Entwurf, type Feld, type Pruefung } from './felder'
+import { entwurfAus, pruefe, sichtbar, TAGE, type Entwurf, type Feld, type Pruefung } from './felder'
 
 interface Props {
   felder: Feld[]
@@ -57,6 +57,24 @@ export default function Formular({ felder, werte, grenzen, onSpeichern, onZu, zu
           <input type="checkbox" checked={e[f.key] === true} onChange={x => setze(f.key, x.target.checked)} />
           <span>{f.text}</span>
         </label>
+      )
+    }
+    if (f.art === 'tage') {
+      const an = (e[f.key] as string).split(',')
+      return (
+        <div key={f.key} className="mc-eingabe" role="group" aria-label={f.text} aria-describedby={id + f.key}>
+          <span>{f.text}</span>
+          <div className="mc-tage">
+            {TAGE.map(t => (
+              <label key={t}>
+                <input type="checkbox" checked={an.includes(t)}
+                  onChange={x => setze(f.key, TAGE.filter(y => y === t ? x.target.checked : an.includes(y)).join(','))} />
+                <span>{t}</span>
+              </label>
+            ))}
+          </div>
+          <div id={id + f.key} className={fehler[f.key] ? 'mc-abgelehnt' : 'mc-m'}>{fehler[f.key] ?? f.hilfe}</div>
+        </div>
       )
     }
     if (f.art === 'zeit') {

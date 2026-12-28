@@ -16,7 +16,7 @@ vi.mock('../../lib/githubSync', async o => ({
 const VALUES = {
   age: 30, weight: 70, height: 180, max_hr_input: 190, rest_hr: 50, hr_note: false, ref_dist_label: '10 km', rh: 0, rm: 45, rs: 0, ref_date: null,
   e1_enabled: false, e1n: 'Testlauf', e1d: '5 km', e1dt: '2026-05-01', e1h: 0, e1m: 20, e1s: 0, e2n: 'Stadtlauf', e2d: '10 km', e2dt: '2026-09-20',
-  e2h: 0, e2m: 44, e2s: 0, runs_per_week: 5, current_weekly_km: 50, experience_level: 'mittel', fuel_gel_g: 25, fuel_max_gh: 75, ftp_watts: 0,
+  e2h: 0, e2m: 44, e2s: 0, runs_per_week: 5, run_days: ['Di', 'Mi', 'Fr', 'Sa', 'So'], current_weekly_km: 50, experience_level: 'mittel', fuel_gel_g: 25, fuel_max_gh: 75, ftp_watts: 0,
   ftp_test_date: null, active_profile: 'marathon', trips: [{ type: 'strand', start: '2026-07-01', end: '2026-07-08' }], race_result: null,
   threshold: null, css: null, roll_off: [], plan_event: 'e2',
 }

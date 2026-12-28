@@ -10,7 +10,7 @@ export interface Feld {
   /** Bei Zeiten der Wortstamm: Entwurf und Werte liegen unter key+h/m/s, mit `gesamt` ein Wert in Sekunden unter key. */
   key: string
   text: string
-  art: 'zahl' | 'schalter' | 'wahl' | 'datum' | 'text' | 'zeit'
+  art: 'zahl' | 'schalter' | 'wahl' | 'datum' | 'text' | 'zeit' | 'tage'
   einheit?: string
   schritt?: number
   optionen?: readonly (readonly [string, string])[]
@@ -28,6 +28,7 @@ export interface Pruefung { changes: Werte; alle: Werte; fehler: Record<string, 
 
 const gleich = (...w: string[]) => w.map(x => [x, x] as const)
 const DISTANZEN = gleich('5 km', '10 km', 'Halbmarathon', 'Marathon')
+export const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as const
 const TEILE = ['h', 'm', 's'] as const
 
 const rennen = (e: 'e1' | 'e2', wenn?: string): Feld[] => [
@@ -47,6 +48,8 @@ export const GRUPPEN: Gruppe[] = [
   ] },
   { id: 'training', titel: 'Umfang und Ziel', felder: [
     { key: 'runs_per_week', text: 'Läufe pro Woche', art: 'zahl' },
+    { key: 'run_days', text: 'Lauftage', art: 'tage',
+      hilfe: 'An diesen Tagen kann der Plan Läufe ansetzen. Der lange Lauf liegt am Sonntag, sonst am Samstag. Begonnene Wochen ändern sich nicht.' },
     { key: 'current_weekly_km', text: 'Aktuelle Wochenkilometer', art: 'zahl', einheit: 'km', schritt: 5 },
     { key: 'experience_level', text: 'Erfahrung', art: 'wahl',
       optionen: [['einsteiger', 'Einsteiger'], ['mittel', 'Mittel'], ['fortgeschritten', 'Fortgeschritten']] },
@@ -104,6 +107,7 @@ export function entwurfAus(felder: Feld[], werte: Werte): Entwurf {
   for (const f of felder) {
     const v = werte[f.key]
     if (f.art === 'schalter') out[f.key] = v === true
+    else if (f.art === 'tage') { if (Array.isArray(v)) out[f.key] = TAGE.filter(t => v.includes(t)).join(',') }
     else if (f.art === 'zeit') {
       const teile = f.gesamt
         ? typeof v === 'number' ? { h: Math.floor(v / 3600), m: Math.floor(v % 3600 / 60), s: v % 60 } : { h: null, m: null, s: null }
@@ -114,7 +118,8 @@ export function entwurfAus(felder: Feld[], werte: Werte): Entwurf {
   return out
 }
 
-export const sichtbar = (f: Feld, e: Entwurf) => !f.wenn || e[f.wenn] === true
+/** Lauftage fehlen, solange der Mac noch den Stand vor T-361 hat; er würde sie ablehnen. */
+export const sichtbar = (f: Feld, e: Entwurf) => (!f.wenn || e[f.wenn] === true) && (f.art !== 'tage' || e[f.key] !== undefined)
 
 const zahlAus = (roh: string) => /^\d+([.,]\d+)?$/.test(roh.trim()) ? Number(roh.trim().replace(',', '.')) : NaN
 
@@ -122,6 +127,10 @@ const zahlAus = (roh: string) => /^\d+([.,]\d+)?$/.test(roh.trim()) ? Number(roh
 function lies(f: Feld, e: Entwurf, grenzen: Grenzen, heute: string): Werte | string {
   const roh = e[f.key]
   if (f.art === 'schalter') return { [f.key]: roh === true }
+  if (f.art === 'tage') {
+    const tage = (roh as string).split(',').filter(Boolean), laeufe = Math.min(Number(e.runs_per_week) || 1, 7)
+    return tage.length >= laeufe ? { [f.key]: tage } : `Bitte mindestens ${laeufe} ${laeufe === 1 ? 'Tag' : 'Tage'} wählen, so viele wie Läufe pro Woche.`
+  }
   const bereich = f.bereich ?? grenzen[f.key]
   if (f.art === 'zeit') {
     const [h, m, s] = TEILE.map(t => (e[f.key + t] as string).trim() === '' ? 0 : zahlAus(e[f.key + t] as string))
@@ -157,6 +166,7 @@ export function pruefe(felder: Feld[], entwurf: Entwurf, werte: Werte, grenzen: 
     const teile = f.art === 'zeit' ? TEILE.map(t => f.key + t) : [f.key]
     const neu = lies(f, entwurf, grenzen, heute)
     const unberuehrt = teile.every(k => entwurf[k] === vorher[k]) && teile.some(k => entwurf[k] !== '')
+      && (f.art !== 'tage' || entwurf.runs_per_week === vorher.runs_per_week)
     if (typeof neu === 'string') {
       if (unberuehrt) for (const k of schluessel([f])) out.alle[k] = werte[k]
       else out.fehler[f.key] = neu
@@ -164,7 +174,7 @@ export function pruefe(felder: Feld[], entwurf: Entwurf, werte: Werte, grenzen: 
     }
     for (const [k, v] of Object.entries(neu)) {
       out.alle[k] = v
-      if (v !== (werte[k] ?? (f.art === 'schalter' ? false : null))) out.changes[k] = v
+      if (f.art === 'tage' ? entwurf[k] !== vorher[k] : v !== (werte[k] ?? (f.art === 'schalter' ? false : null))) out.changes[k] = v
     }
   }
   return out
