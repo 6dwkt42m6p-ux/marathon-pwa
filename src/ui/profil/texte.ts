@@ -25,7 +25,7 @@ const STUFE: Record<string, string> = { einsteiger: 'Einsteiger', mittel: 'Mitte
 export const KURZ: Record<string, (w: Werte) => string> = {
   hauptrennen: w => reihe(w.e2n, w.e2d !== w.e2n && w.e2d, tag(w.e2dt), ziel(w, 'e2')),
   vorbereitung: w => w.e1_enabled === true ? reihe(w.e1n, w.e1d !== w.e1n && w.e1d, tag(w.e1dt), ziel(w, 'e1')) : 'Ausgeschaltet',
-  training: w => reihe(zahl(w.runs_per_week, 'Läufe'), zahl(w.current_weekly_km, 'km je Woche'), STUFE[String(w.experience_level)],
+  training: w => reihe(zahl(w.runs_per_week, 'Läufe'), Array.isArray(w.run_days) ? w.run_days.join(' ') : '', zahl(w.current_weekly_km, 'km je Woche'), STUFE[String(w.experience_level)],
     w.active_profile === 'tri_70_3' && 'Triathlon 70.3'),
   verpflegung: w => reihe(zahl(w.fuel_gel_g, 'g je Gel'), zahl(w.fuel_max_gh, 'g je Stunde höchstens')),
   athlet: w => reihe(zahl(w.age, 'Jahre'), zahl(w.weight, 'kg'), zahl(w.height, 'cm'), w.max_hr_input && `Maximalpuls ${w.max_hr_input}`,

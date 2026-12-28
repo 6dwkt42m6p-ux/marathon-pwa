@@ -23,6 +23,9 @@
 .mc-zeitteil { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 130px; }
 .mc-schalter { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 .mc-schalter input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--mc-acc); }
+.mc-tage { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.mc-tage label { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 56px; cursor: pointer; font-size: 15px; }
+.mc .mc-eingabe .mc-tage input { flex: none; width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0; appearance: auto; -webkit-appearance: auto; accent-color: var(--mc-acc); }
 .mc-reise { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 12px 14px; border: 1px solid var(--mc-line); border-radius: var(--mc-r-innen); }
 .mc-reise legend { padding: 0 6px; font-weight: 600; }
 .mc-begriffe { display: flex; flex-direction: column; gap: 10px; margin: 0; }

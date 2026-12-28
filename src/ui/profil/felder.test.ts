@@ -14,7 +14,7 @@ describe('Einstellungsfelder', () => {
   it('decken jeden Schlüssel der Seitenleiste ab', () => {
     const erwartet = ['active_profile', 'age', 'current_weekly_km', 'e1_enabled', 'e1d', 'e1dt', 'e1h', 'e1m', 'e1n', 'e1s', 'e2d', 'e2dt', 'e2h',
       'e2m', 'e2n', 'e2s', 'experience_level', 'ftp_test_date', 'ftp_watts', 'fuel_gel_g', 'fuel_max_gh', 'height', 'hr_note', 'max_hr_input',
-      'plan_event', 'ref_date', 'ref_dist_label', 'rest_hr', 'rh', 'rm', 'rs', 'runs_per_week', 'weight']
+      'plan_event', 'ref_date', 'ref_dist_label', 'rest_hr', 'rh', 'rm', 'rs', 'run_days', 'runs_per_week', 'weight']
     expect(GRUPPEN.flatMap(g => schluessel(g.felder)).sort()).toEqual(erwartet)
   })
 
@@ -44,6 +44,22 @@ describe('Einstellungsfelder', () => {
     expect(teste('hauptrennen', E2, { e2n: '  ' }).fehler.e2n).toBe('Bitte 1 bis 60 Zeichen angeben.')
     expect(teste('ftp', { ftp_watts: 200, ftp_test_date: '2026-01-01' }, { ftp_test_date: '' }).changes).toEqual({ ftp_test_date: null })
     expect(teste('ftp', { ftp_watts: 200, ftp_test_date: null }, { ftp_test_date: '2026-03-11' }).fehler.ftp_test_date).toBe('Das Datum darf nicht in der Zukunft liegen.')
+  })
+
+  it('Lauftage: Liste in Wochenreihenfolge, mindestens so viele wie Läufe', () => {
+    const w = { runs_per_week: 5, run_days: ['Di', 'Mi', 'Fr', 'Sa', 'So'], current_weekly_km: 50, experience_level: 'mittel', active_profile: 'marathon' }
+    const GRUND = 'Bitte mindestens 5 Tage wählen, so viele wie Läufe pro Woche.'
+    expect(teste('training', w, {})).toMatchObject({ changes: {}, fehler: {} })
+    expect(teste('training', w, { run_days: 'Mo,Di,Mi,Fr,So' }).changes).toEqual({ run_days: ['Mo', 'Di', 'Mi', 'Fr', 'So'] })
+    expect(teste('training', w, { run_days: 'Di,Mi' }).fehler.run_days).toBe(GRUND)
+    expect(teste('training', w, { runs_per_week: '6' }).fehler.run_days).toContain('mindestens 6 Tage')
+    // schon zu wenige Tage gespeichert: andere Felder lassen sich trotzdem ändern
+    expect(teste('training', { ...w, runs_per_week: 6 }, { current_weekly_km: '55' })).toMatchObject({ changes: { current_weekly_km: 55 }, fehler: {} })
+  })
+
+  it('Lauftage fehlen, solange der Mac sie nicht kennt', () => {
+    const w = { runs_per_week: 5, current_weekly_km: 50, experience_level: 'mittel', active_profile: 'marathon' }
+    expect(teste('training', w, { runs_per_week: '4' })).toMatchObject({ changes: { runs_per_week: 4 }, fehler: {} })
   })
 
   it('stören sich nicht an einem alten, unveränderten Renndatum', () => {
