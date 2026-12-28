@@ -46,7 +46,7 @@ export function Pulszonen({ threshold, maxHr, restHr }: { threshold: SyncedThres
     <Karte titel="Pulszonen">
       {liste(pulsZeilen(lthr, maxHr, restHr))}
       <p className="mc-m">{lthr
-        ? `Aus deinem Schwellenpuls ${Math.round(lthr)} (Friel).${threshold.is_fallback ? ' Er ist nur geschätzt; ein Testlauf macht die Zonen genauer.' : ''}`
+        ? `Aus deinem Schwellenpuls ${Math.round(lthr)}.${threshold.is_fallback ? ' Er ist nur geschätzt; ein Testlauf macht die Zonen genauer.' : ''}`
         : 'Nach Karvonen aus Maximal- und Ruhepuls.'}</p>
       {!!lthr && <Mehr text="Zonen nach Karvonen">{liste(pulsZeilen(null, maxHr, restHr))}</Mehr>}
     </Karte>

@@ -101,7 +101,7 @@ describe('Tempi, Zonen, Rennen', () => {
     const p = buildPaceTable(45)
     expect(tempoZeilen(45).map(z => z.wert)).toEqual([`${p.E_high} – ${p.E_low}`, p.M, p.T, p.I, p.R])
   })
-  it('Pulszonen nach Friel, offene Ränder ausgeschrieben', () => {
+  it('Pulszonen nach LTHR, offene Ränder ausgeschrieben', () => {
     const z = pulsZeilen(160, 190, 60)
     const l = lthrZones(160)
     expect(z[0].bereich).toBe(`bis ${l[0].bpmHi}`)

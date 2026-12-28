@@ -1,4 +1,4 @@
-// Inhalt: Paces-Tab — Pace-Tabelle, HF-Zonen (Friel/Karvonen), Prognose, Machbarkeit, Last.
+// Inhalt: Paces-Tab — Pace-Tabelle, HF-Zonen (LTHR/Karvonen), Prognose, Machbarkeit, Last.
 // Einstieg: default export VdotPaces; Unterkomponenten PredictorCard, PaceSection, FeasCard,
 //   LthrZonesTable, HrZonesTable.
 
@@ -123,8 +123,8 @@ export default function VdotPaces({ settings, effectiveVdot, syncedFtp, syncedTh
 
       {syncedThreshold?.lthr ? (
         <>
-          {/* T-271: Friel ist das eine Zonenmodell (Aktivitätskarten, 80/20); Karvonen nur als Alternative */}
-          <div className="section-title">Herzfrequenzzonen (LTHR {Math.round(syncedThreshold.lthr)} bpm, Friel)</div>
+          {/* T-271/T-362: % LTHR ist das eine Zonenmodell (Aktivitätskarten, 80/20); Karvonen nur als Alternative */}
+          <div className="section-title">Herzfrequenzzonen (LTHR {Math.round(syncedThreshold.lthr)} bpm)</div>
           {syncedThreshold.is_fallback && (
             <p style={{ fontSize: 12, color: 'var(--text-2)', margin: '0 0 6px' }}>
               LTHR ist nur eine Formel-Schätzung (0,90 × HFmax) — ein Testlauf macht die Zonen genauer.

@@ -5,10 +5,10 @@ import {
 } from './vdot'
 import { LTHR_EASY_FRAC, LTHR_QUALITY_FRAC } from './analytics'
 
-// T-271: Friel-Zonen (LTHR 170: Grenzen 144.5 | 153 | 161.5 | 170)
+// T-271: LTHR-Zonen (T-362; LTHR 170: Grenzen 127.5 | 144.5 | 161.5 | 170)
 describe('hrZoneCodeLthr (T-271)', () => {
   const cases: Array<[number, string]> = [
-    [143.5, 'Z1'], [144.5, 'Z2'], [152, 'Z2'], [153, 'Z3'], [161, 'Z3'],
+    [126.5, 'Z1'], [127.5, 'Z2'], [143.5, 'Z2'], [144.5, 'Z3'], [161, 'Z3'],
     [161.5, 'Z4'], [169, 'Z4'], [170, 'Z5'], [171, 'Z5'],
   ]
   for (const [bpm, z] of cases) {
@@ -37,10 +37,10 @@ describe('analyzeRun mit LTHR (T-271)', () => {
   const p = trainingPaces(49)
   const eMid = (p.E_high + p.E_low) / 2
 
-  it('Trail: Zone nach Friel statt Karvonen', () => {
-    // 150 bpm: Karvonen (150-50)/140 = 71 % → M/Z3; Friel 150/170 = 88 % → E/Z2
+  it('Trail: Zone nach LTHR statt Karvonen', () => {
+    // 150 bpm: Karvonen (150-50)/140 = 71 % → M/Z3; 150/178 = 84 % LTHR → E/Z2
     const k = analyzeRun(eMid, 12, 150, 155, 49, 190, 50, 'Aufbau', false, true)
-    const f = analyzeRun(eMid, 12, 150, 155, 49, 190, 50, 'Aufbau', false, true, undefined, 170)
+    const f = analyzeRun(eMid, 12, 150, 155, 49, 190, 50, 'Aufbau', false, true, undefined, 178)
     expect(k.hrZone).toBe('Z3')
     expect(f.hrZone).toBe('Z2')
     expect(f.zoneCode).toBe('E')
@@ -49,10 +49,10 @@ describe('analyzeRun mit LTHR (T-271)', () => {
   })
 
   it('Hinweistext zeigt % LTHR statt % HFR', () => {
-    // T-Pace mit Ø 140 bpm: Friel 82 % → Z1 → "niedriger als Pace andeutet"
-    const r = analyzeRun(p.T, 8, 140, 148, 49, 190, 50, 'Aufbau', false, false, undefined, 170)
+    // T-Pace mit Ø 125 bpm: 74 % LTHR → Z1 → "niedriger als Pace andeutet"
+    const r = analyzeRun(p.T, 8, 125, 133, 49, 190, 50, 'Aufbau', false, false, undefined, 170)
     expect(r.hrZone).toBe('Z1')
-    expect(r.hrNote).toContain(`HF ${Math.round(140 / 170 * 100)}% LTHR`)
+    expect(r.hrNote).toContain(`HF ${Math.round(125 / 170 * 100)}% LTHR`)
     expect(r.hrNote).not.toContain('HFR')
   })
 
@@ -67,8 +67,8 @@ describe('analyzeRun mit LTHR (T-271)', () => {
 describe('lthrZones (T-271)', () => {
   it('Untergrenzen = kleinste ganze bpm der Zone (ceil, wie hrZoneCodeLthr)', () => {
     const z = lthrZones(170)
-    expect(z.map(r => r.bpmLo)).toEqual([0, 145, 153, 162, 170])
-    expect(z.map(r => r.bpmHi)).toEqual([144, 152, 161, 169, null])
+    expect(z.map(r => r.bpmLo)).toEqual([0, 128, 145, 162, 170])
+    expect(z.map(r => r.bpmHi)).toEqual([127, 144, 161, 169, null])
     for (const r of z.slice(1)) expect(hrZoneCodeLthr(r.bpmLo, 170)).toBe(r.code)
     for (const r of z.slice(0, 4)) expect(hrZoneCodeLthr(r.bpmHi!, 170)).toBe(r.code)
   })

@@ -162,7 +162,7 @@ export function useAnalysisData({ settings, effectiveVdot, syncedFtp, syncedThre
 
   // T-124: four new analytics — each independent signal with its own guard
   const intDist = useMemo(
-    // T-269: LTHR verschiebt die Easy-Grenze auf die aerobe Schwelle (0.90·LTHR).
+    // T-269: LTHR verschiebt die Easy-Grenze auf die aerobe Schwelle (0.85·LTHR).
     () => hasStrava ? intensityDistribution(runs, settings.maxHr, settings.restHr, 12, syncedThreshold?.lthr ?? null, syncedIntensityHist) : null,
     [hasStrava, runs, settings.maxHr, settings.restHr, syncedThreshold, syncedIntensityHist],
   )

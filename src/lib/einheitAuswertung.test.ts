@@ -34,7 +34,7 @@ describe('abschnitte', () => {
 
 describe('zonenZeit', () => {
   it('Sekunden je Pulszone nach Schwellenpuls, sonst Pulsreserve; ohne Puls null', () => {
-    const s = lauf([{ sek: 100, ms: 3, hr: 120 }, { sek: 50, ms: 3, hr: 170 }])
+    const s = lauf([{ sek: 100, ms: 3, hr: 110 }, { sek: 50, ms: 3, hr: 170 }])
     expect(zonenZeit(s, { lthr: 160, maxHr: 190, restHr: 60 })).toEqual([100, 0, 0, 0, 50])
     expect(zonenZeit(s, { lthr: null, maxHr: 180, restHr: 60 })).toEqual([100, 0, 0, 0, 50])
     expect(zonenZeit(lauf([{ sek: 10, ms: 3 }]), { lthr: 160, maxHr: 190, restHr: 60 })).toBeNull()

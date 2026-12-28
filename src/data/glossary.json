@@ -56,7 +56,7 @@
   },
   "Graue Zone": {
     "name": "Graue Zone",
-    "short": "Z3 = 90–95 % LTHR (Friel; ohne LTHR 70–80 % HRR): weder klar locker noch klar hart. Laut 80/20-Prinzip möglichst gering halten."
+    "short": "Z3 = 85–95 % LTHR (ohne LTHR 70–80 % HRR): weder klar locker noch klar hart. Laut 80/20-Prinzip möglichst gering halten."
   },
   "HF": {
     "name": "Herzfrequenz (HF)",
@@ -171,23 +171,23 @@
   },
   "Z1": {
     "name": "Z1 — Regeneration",
-    "short": "< 85 % LTHR (Friel; ohne LTHR < 60 % HRR). Lockere Regeneration, sehr niedrige Belastung."
+    "short": "< 75 % LTHR (ohne LTHR < 60 % HRR). Lockere Regeneration, sehr niedrige Belastung."
   },
   "Z2": {
     "name": "Z2 — Grundlage",
-    "short": "85–89 % LTHR (Friel; ohne LTHR 60–70 % HRR). Aerobe Grundlagenzone, Easy-Läufe."
+    "short": "75–84 % LTHR (ohne LTHR 60–70 % HRR). Aerobe Grundlagenzone, Easy-Läufe."
   },
   "Z3": {
     "name": "Z3 — Tempo / Marathon",
-    "short": "90–94 % LTHR (Friel; ohne LTHR 70–80 % HRR). Graue Zone — weder klar Easy noch klar Quality, möglichst gering halten (80/20-Prinzip)."
+    "short": "85–94 % LTHR (ohne LTHR 70–80 % HRR). Graue Zone — weder klar Easy noch klar Quality, möglichst gering halten (80/20-Prinzip)."
   },
   "Z4": {
     "name": "Z4 — Schwelle",
-    "short": "95–99 % LTHR (Friel; ohne LTHR 80–90 % HRR). Schwellenbereich, Tempoläufe (T)."
+    "short": "95–99 % LTHR (ohne LTHR 80–90 % HRR). Schwellenbereich, Tempoläufe (T)."
   },
   "Z5": {
     "name": "Z5 — Maximal",
-    "short": "≥ 100 % LTHR (Friel; ohne LTHR ≥ 90 % HRR). Maximale Anstrengung, Intervalle/Repetitions."
+    "short": "≥ 100 % LTHR (ohne LTHR ≥ 90 % HRR). Maximale Anstrengung, Intervalle/Repetitions."
   },
   "Zonen": {
     "name": "Trainingszonen",

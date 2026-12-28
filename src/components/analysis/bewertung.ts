@@ -61,7 +61,7 @@ export function bewerteAktivitaet({ act, syncedPlan, mitAbweichung, tsb: tsbNow,
       isWorkout,
       act.isTrail,
       act.tempC,
-      syncedThreshold?.lthr ?? null,  // T-271: Friel-Zonen, sobald der Desktop eine LTHR synct
+      syncedThreshold?.lthr ?? null,  // T-271: LTHR-Zonen, sobald der Desktop eine LTHR synct
     )
     const ra = analysis as ReturnType<typeof analyzeRun>
     zoneBadgeColor = ra.zoneColor
