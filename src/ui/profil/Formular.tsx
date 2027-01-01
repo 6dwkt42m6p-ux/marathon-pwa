@@ -64,7 +64,7 @@ export default function Formular({ felder, werte, grenzen, onSpeichern, onZu, zu
       return (
         <div key={f.key} className="mc-eingabe" role="group" aria-label={f.text} aria-describedby={id + f.key}>
           <span>{f.text}</span>
-          <div className="mc-tage">
+          <div className="mc-lauftage">
             {TAGE.map(t => (
               <label key={t}>
                 <input type="checkbox" checked={an.includes(t)}
