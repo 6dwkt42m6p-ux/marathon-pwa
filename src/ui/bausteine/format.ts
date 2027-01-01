@@ -5,12 +5,14 @@ import type { Eintrag } from '../../lib/planAnsicht'
 import type { ActivitySummary } from '../../lib/strava'
 
 export const datum = (d: Date, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => d.toLocaleDateString('de-DE', o)
-export const vonBis = (montag: string) => {
-  const a = new Date(`${montag}T00:00:00`)
-  const b = new Date(a)
-  b.setDate(b.getDate() + 6)
-  return `${datum(a)} – ${datum(b)}`
+const sonntag = (montag: string) => {
+  const d = new Date(`${montag}T00:00:00`)
+  d.setDate(d.getDate() + 6)
+  return d
 }
+export const vonBis = (montag: string) => `${datum(new Date(`${montag}T00:00:00`))} – ${datum(sonntag(montag))}`
+/** Mit Jahr des Sonntags, auch über den Jahreswechsel (T-364). */
+export const vonBisJahr = (montag: string) => `${vonBis(montag)} ${sonntag(montag).getFullYear()}`
 
 export const dauer = (sek: number) => {
   const min = Math.round(sek / 60)

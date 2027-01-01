@@ -9,7 +9,7 @@ import Detailfeld from '../bausteine/Detailfeld'
 import Verschieben from '../bausteine/Verschieben'
 import TauschStatus from '../bausteine/TauschStatus'
 import TestHinweise from '../bausteine/TestHinweise'
-import { datum, vonBis, STATUS_TEXT } from '../bausteine/format'
+import { datum, vonBisJahr, STATUS_TEXT } from '../bausteine/format'
 import { usePlanDaten } from '../shell/usePlanDaten'
 import { useTausch } from '../shell/useTausch'
 import { useMedia, AB_BREIT } from '../shell/useMedia'
@@ -85,7 +85,7 @@ export default function Plan(props: BereichProps) {
                     onClick={() => zeige(wochen[index - 1].montag)}><Icon name="links" /></button>
                   <div>
                     <h2>{woche.plan ? `Woche ${woche.plan.week_nr} · ${phase}` : 'Ohne Plan'}</h2>
-                    <div className="mc-m">{vonBis(woche.montag)} {woche.montag.slice(0, 4)}</div>
+                    <div className="mc-m">{vonBisJahr(woche.montag)}</div>
                   </div>
                   <button type="button" className="mc-rund" aria-label="Nächste Woche" disabled={index === wochen.length - 1}
                     onClick={() => zeige(wochen[index + 1].montag)}><Icon name="rechts" /></button>
