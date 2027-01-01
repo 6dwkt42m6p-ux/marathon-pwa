@@ -1,7 +1,7 @@
 // Inhalt: Bereich Plan — Saisonverlauf, eine Woche mit geplant/gelaufen, Übersicht nach Phasen, Einheit.
 // Regeln: nur Anzeige; Adresse `#/plan/<Woche>[.<Tag>-<Nr>]` bzw. `#/plan/uebersicht`.
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import Segment from '../bausteine/Segment'
 import Icon from '../bausteine/Icon'
@@ -23,6 +23,7 @@ import Wochenansicht from './Wochenansicht'
 import { zeilenTexte } from './texte'
 import Rollenwoche from './Rollenwoche'
 import Uebersicht from './Uebersicht'
+import { useFeldInSicht } from './useFeldInSicht'
 import Einheit from '../einheiten/Einheit'
 
 export default function Plan(props: BereichProps) {
@@ -32,7 +33,6 @@ export default function Plan(props: BereichProps) {
   const breit = useMedia(AB_BREIT)
   const [platz, setPlatz] = useState<HTMLDivElement | null>(null)
   const [, setStand] = useState(0)
-  const feldRef = useRef<HTMLDivElement | null>(null)
 
   const uebersicht = route.detail === 'uebersicht'
   const [adrWoche, key] = uebersicht ? [] : (route.detail?.split('.') ?? [])
@@ -44,8 +44,7 @@ export default function Plan(props: BereichProps) {
   const eintrag = tage.flatMap(t => t.eintraege).find(e => e.key === key)
   const tausch = useTausch(daten, woche?.plan ?? null)
 
-  // Feld unter den Spalten (wenig Platz): in Sicht holen.
-  useEffect(() => { if (eintrag && breit) feldRef.current?.scrollIntoView?.({ block: 'nearest' }) }, [eintrag?.key, breit, platz])  // eslint-disable-line react-hooks/exhaustive-deps
+  useFeldInSicht(platz, breit ? eintrag?.key : undefined)
 
   if (loading) return <div className="mc-m" role="status">Plan wird geladen…</div>
   if (!plan && !acts.length) {
@@ -132,7 +131,7 @@ export default function Plan(props: BereichProps) {
           <Detailfeld key={`${woche.montag}.${eintrag.key}`} titel={zeilenTexte(eintrag, !!woche.plan).titel}
             unter={`${datum(eintrag.datum, { weekday: 'long', day: 'numeric', month: 'short' })} · ${STATUS_TEXT[eintrag.status]}${eintrag.session && istOptional(eintrag.session) && eintrag.status !== 'optional' ? ' · Optional' : ''}`}
             onZu={zu}>
-            <div ref={feldRef}>
+            <>
               <div className="mc-m">{woche.plan ? `Woche ${woche.plan.week_nr} · ${phase}` : 'Ohne gespeicherten Plan'}</div>
               <Einheit {...props} eintrag={eintrag} daten={daten} onGespeichert={() => setStand(n => n + 1)}
                 verschieben={regel && (
@@ -144,7 +143,7 @@ export default function Plan(props: BereichProps) {
                     <TauschStatus tausch={tausch} tage={tage} />
                   </>
                 )} />
-            </div>
+            </>
           </Detailfeld>
         )
         return breit ? platz && createPortal(feld, platz) : feld

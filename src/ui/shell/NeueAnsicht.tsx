@@ -38,7 +38,8 @@ export default function NeueAnsicht(daten: AppDaten) {
   const Inhalt = INHALT[bereich]
   const rennen = naechstesRennen(daten.settings)
 
-  useEffect(() => { if (rolle.current) rolle.current.scrollTop = 0 }, [bereich])
+  // Auch beim Wechsel schmal/breit: die Seite ist dann anders aufgebaut, die alte Position passt nicht mehr (T-365).
+  useEffect(() => { if (rolle.current) rolle.current.scrollTop = 0 }, [bereich, breit])
 
   const flip = () => waehle(theme === 'dark' ? 'hell' : 'dunkel')
   const flipText = theme === 'dark' ? 'Heller Modus' : 'Dunkler Modus'
