@@ -51,7 +51,7 @@ html[data-mc-theme='light'] {
 .mc-statusleiste { flex: none; height: env(safe-area-inset-top); background: var(--mc-bg); }
 html[data-mc-theme='light'] .mc-statusleiste { background: #0D151A; }
 
-.mc-rolle { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; scroll-padding-bottom: calc(var(--mc-leiste-h) + var(--mc-leiste-unten)); }
+.mc-rolle { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; scroll-padding-bottom: calc(var(--mc-leiste-h) + var(--mc-leiste-unten)); }
 .mc-seite {
   display: flex; flex-direction: column; gap: 12px; margin: 0 auto; max-width: 720px;
   padding: 0 calc(16px + env(safe-area-inset-right)) calc(var(--mc-leiste-h) + var(--mc-leiste-unten) + 20px) calc(16px + env(safe-area-inset-left));

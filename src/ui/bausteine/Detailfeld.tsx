@@ -1,6 +1,7 @@
 // Inhalt: Detail einer Einheit — unter 900 px Blatt von unten (Dialog), darüber festes Feld neben der Liste.
 
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useMedia, AB_BREIT } from '../shell/useMedia'
 import Icon from './Icon'
 
@@ -16,6 +17,8 @@ const FOKUSSIERBAR = 'button:not(:disabled), a[href], input, select, textarea, [
 export default function Detailfeld({ titel, unter, onZu, children }: Props) {
   const breit = useMedia(AB_BREIT)
   const feld = useRef<HTMLDivElement>(null)
+  // Das Blatt hängt am Rahmen: im Scrollbereich deckte die Leiste auf dem iPhone sein Ende zu (T-365).
+  const [rahmen] = useState(() => document.querySelector('.mc'))
 
   useEffect(() => {
     const davor = document.activeElement as HTMLElement | null
@@ -37,7 +40,7 @@ export default function Detailfeld({ titel, unter, onZu, children }: Props) {
     }
   }
 
-  return (
+  const inhalt = (
     <>
       {!breit && <div className="mc-schleier" onClick={onZu} />}
       <div ref={feld} className={breit ? 'mc-feld' : 'mc-blatt'} role={breit ? 'region' : 'dialog'}
@@ -53,4 +56,5 @@ export default function Detailfeld({ titel, unter, onZu, children }: Props) {
       </div>
     </>
   )
+  return !breit && rahmen ? createPortal(inhalt, rahmen) : inhalt
 }
