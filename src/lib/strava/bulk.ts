@@ -6,7 +6,7 @@
 // Regeln: importiert ./auth, ./cache, ./api, ./classify, ../vdot, ../durability, ../storage.
 // T-287: durability.ts importiert aus ./strava/parse (nicht dem Index) — kein Modulzyklus mehr.
 import { analyzeWorkoutLaps } from '../vdot'
-import { durabilityRecordForRun, upsertDurability } from '../durability'
+import { durabilityRecordForRun, hasDurability, upsertDurability } from '../durability'
 import { safeSetItem } from '../storage'
 import { getValidToken } from './auth'
 import { ACTS_KEY, capStreamLapsCaches, _loadCachedStream, _loadCachedLaps } from './cache'
@@ -26,8 +26,9 @@ export interface StrideDataEntry {
 // stream/laps caches — a run whose stream was evicted by capStreamLapsCaches is not re-fetched on
 // every Analyse visit. `strides`/`splits`: undefined = not computed yet, null = computed, nothing
 // found. `v` = VDOT at computation time; kept for older runs on purpose (historic entries keep the
-// state of their time, cf. gotchas "Persistierungs-Pfade"); recomputed whenever the stream is
-// still cached (free).
+// state of their time, cf. gotchas "Persistierungs-Pfade"). `sk`/`lk` = alle Eingaben der Rechnung:
+// gleich -> Ergebnis wiederverwenden; anders -> neu rechnen, solange Stream/Laps noch im Cache sind.
+// Korrekturen (strava/labels) gehören nicht dazu, sie wirken erst beim Lesen.
 export const ANALYTICS_RESULT_KEY = (id: number): string => `_analytics_run_${id}`
 // Bump when detectStrides/analyzeWorkoutLaps change semantics — older persisted entries then
 // count as "not computed" and are refetched (Fix-Loop 1).
@@ -39,7 +40,19 @@ interface PersistedRunAnalytics {
   v:        number
   strides?: StrideDataEntry | null
   splits?:  number[] | null
+  sk?:      string
+  lk?:      string
+  dur?:     boolean  // Lauf hat einen Durability-Wert geliefert
 }
+
+// Bump when durabilitySignals changes semantics.
+const DURABILITY_ALGO_VERSION = 1
+const strideKey = (run: RunSummary, vdot: number): string =>
+  [DURABILITY_ALGO_VERSION, vdot, run.paceSec, run.distanceKm, run.durationSec, run.date?.getTime(), run.tempC ?? ''].join('|')
+const lapsKey = (vdot: number): string => String(vdot)
+
+// Ein Lauf kostet auf dem iPhone leicht 50 ms; dazwischen kommen Eingaben und Rendern dran.
+const atempause = () => new Promise<void>(r => setTimeout(r, 0))
 
 function _loadRunAnalytics(id: number): PersistedRunAnalytics | null {
   try {
@@ -114,11 +127,13 @@ export async function loadAnalyticsStreams(
   // ── Phase 1: streams for all runs → stride detection ─────────────────────
   for (const run of allRuns) {
     if (signal?.aborted) { partial = true; break }
-    const cachedStream = _loadCachedStream(run.id)
+    const persisted = _loadRunAnalytics(run.id)
+    const key = strideKey(run, vdot)
+    const aktuell = persisted?.sk === key && (!persisted.dur || hasDurability(run.id))
+    const cachedStream = aktuell ? null : _loadCachedStream(run.id)
     let result = cachedStream as FetchStreamResult
     if (!cachedStream) {
       // T-260 P-03: stream evicted by the cache cap but result already persisted → no request.
-      const persisted = _loadRunAnalytics(run.id)
       if (persisted && persisted.strides !== undefined) {
         fetched++
         if (persisted.strides) strideDataById[String(run.id)] = persisted.strides
@@ -143,23 +158,25 @@ export async function loadAnalyticsStreams(
       }
       strideDataById[String(run.id)] = strideEntry
     }
-    _saveRunAnalytics(run.id, { v: vdot, strides: strideEntry })
-
+    let dur = false
     // T-142: Durability-Cache aus denselben Streams befüllen (Longrun-Gate).
     if (run.durationSec >= 4500 || run.distanceKm >= 18) {
       const drec = durabilityRecordForRun(run, result)
-      if (drec) upsertDurability(run.id, drec)
+      if (drec) { upsertDurability(run.id, drec); dur = true }
     }
+    _saveRunAnalytics(run.id, { v: vdot, strides: strideEntry, sk: key, dur })
+    await atempause()
   }
 
   // ── Phase 2: laps for quality sessions → work-splits ─────────────────────
   if (!partial) {
     for (const run of qualityRuns) {
       if (signal?.aborted) { partial = true; break }
-      const cachedLaps = _loadCachedLaps(run.id)
+      const persisted = _loadRunAnalytics(run.id)
+      const key = lapsKey(vdot)
+      const cachedLaps = persisted?.lk === key ? null : _loadCachedLaps(run.id)
       let laps = cachedLaps as FetchLapsResult
       if (!cachedLaps) {
-        const persisted = _loadRunAnalytics(run.id)
         if (persisted && persisted.splits !== undefined) {
           fetched++
           if (persisted.splits) workSplits[String(run.id)] = persisted.splits
@@ -185,7 +202,7 @@ export async function loadAnalyticsStreams(
           splitsEntry = intervalSplits
         }
       }
-      _saveRunAnalytics(run.id, { v: vdot, splits: splitsEntry })
+      _saveRunAnalytics(run.id, { v: vdot, splits: splitsEntry, lk: key })
     }
   }
 

@@ -54,9 +54,12 @@ function smooth(grid: number[], half: number): number[] {
 function surroundMedian(grid: number[]): number[] {
   const n = grid.length
   const out: number[] = new Array(n).fill(Infinity)
+  const puffer = new Float64Array(2 * STRIDE_MEDIAN_S + 1)  // sortiert ohne Vergleichsfunktion, um ein Vielfaches schneller
   for (let i = 0; i < n; i += STRIDE_MEDIAN_STEP_S) {
-    const w = grid.slice(Math.max(0, i - STRIDE_MEDIAN_S), i + STRIDE_MEDIAN_S + 1)
-      .filter(v => v > STRIDE_MOVING_MS).sort((a, b) => a - b)
+    let k = 0
+    const ende = Math.min(n, i + STRIDE_MEDIAN_S + 1)
+    for (let j = Math.max(0, i - STRIDE_MEDIAN_S); j < ende; j++) if (grid[j] > STRIDE_MOVING_MS) puffer[k++] = grid[j]
+    const w = puffer.subarray(0, k).sort()
     if (w.length > STRIDE_MEDIAN_MIN_N) out.fill(w[w.length >> 1], i, Math.min(n, i + STRIDE_MEDIAN_STEP_S))
   }
   return out

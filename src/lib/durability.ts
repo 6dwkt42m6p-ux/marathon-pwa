@@ -197,6 +197,10 @@ export function upsertDurability(id: number, rec: DurabilityRecord): void {
   try { localStorage.setItem(DURABILITY_CACHE_KEY(id), JSON.stringify(rec)) } catch { /* quota */ }
 }
 
+export function hasDurability(id: number): boolean {
+  try { return localStorage.getItem(DURABILITY_CACHE_KEY(id)) !== null } catch { return false }
+}
+
 export function loadAllDurability(): DurabilityRecord[] {
   const out: DurabilityRecord[] = []
   try {
