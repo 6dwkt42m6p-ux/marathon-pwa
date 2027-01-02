@@ -74,8 +74,8 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
   return (
     <div className="mc-zwei">
       <div>
-        {veraltet && <div className="mc-hinweis" role="status">Der Plan ist vielleicht veraltet. Bitte am Desktop aktualisieren.</div>}
-        {fehler && <div className="mc-hinweis" role="alert">Die Einheiten dieser Woche konnten nicht erzeugt werden. Bitte am Desktop prüfen.</div>}
+        {veraltet && <div className="mc-hinweis" role="status">Der Plan ist vielleicht veraltet. Dein Mac aktualisiert ihn, sobald er an ist.</div>}
+        {fehler && <div className="mc-hinweis" role="alert">Die Einheiten dieser Woche konnten nicht erzeugt werden. Bitte am Mac prüfen.</div>}
 
         {rennen && rennen.tage <= 6 && (
           <div className="mc-hinweis" role="status">
@@ -91,7 +91,7 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
         {pause && (
           <Karte titel="Verletzungspause">
             <p>Voraussichtlich bis {datum(effectiveWindow(pause).end, { day: 'numeric', month: 'long' })}.
-              {pause.id === 'ausstehend' && ' Die Übertragung an den Desktop steht noch aus.'}</p>
+              {pause.id === 'ausstehend' && ' Die Übertragung an den Mac steht noch aus.'}</p>
             <Knopf zweit onClick={() => gehe({ bereich: 'profil' })}>Pause im Profil ändern</Knopf>
           </Karte>
         )}

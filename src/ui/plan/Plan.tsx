@@ -51,7 +51,7 @@ export default function Plan(props: BereichProps) {
     return (
       <section className="mc-karte">
         <h2>Noch kein Trainingsplan</h2>
-        <p>Öffne die Trainingscoach-App am Desktop, erstelle deinen Plan und synchronisiere ihn. Er erscheint danach hier.</p>
+        <p>Dein Mac berechnet den Plan im Hintergrund, sobald er an ist. Er erscheint danach hier.</p>
       </section>
     )
   }
@@ -70,8 +70,8 @@ export default function Plan(props: BereichProps) {
           optionen={[{ wert: 'woche', text: 'Woche' }, { wert: 'uebersicht', text: 'Übersicht' }]}
           onWahl={w => gehe({ bereich: 'plan', detail: w === 'uebersicht' ? 'uebersicht' : undefined }, true)} />
       </div>
-      {!plan && <div className="mc-hinweis" role="status">Noch kein Trainingsplan vom Desktop. Angezeigt wird nur, was du gelaufen bist.</div>}
-      {veraltet && <div className="mc-hinweis" role="status">Der Plan ist vielleicht veraltet. Bitte am Desktop aktualisieren.</div>}
+      {!plan && <div className="mc-hinweis" role="status">Noch kein Trainingsplan vom Mac. Angezeigt wird nur, was du gelaufen bist.</div>}
+      {veraltet && <div className="mc-hinweis" role="status">Der Plan ist vielleicht veraltet. Dein Mac aktualisiert ihn, sobald er an ist.</div>}
 
       {uebersicht ? <Uebersicht wochen={wochen} onWahl={zeige} /> : (
         <>
@@ -106,7 +106,7 @@ export default function Plan(props: BereichProps) {
                 )}
                 {!woche.plan && plan && <div className="mc-m">Für diese Woche ist kein Plan gespeichert.</div>}
                 {woche.plan && weekHasSessionError(woche.plan) && (
-                  <div className="mc-hinweis" role="alert">Die Einheiten dieser Woche konnten nicht erzeugt werden. Bitte am Desktop prüfen.</div>
+                  <div className="mc-hinweis" role="alert">Die Einheiten dieser Woche konnten nicht erzeugt werden. Bitte am Mac prüfen.</div>
                 )}
                 {woche.plan && woche.zeit === 'vergangen' && (
                   <div className="mc-m">Vorgaben nach heutigem Rechenstand, sie können vom damals gezeigten Plan abweichen.</div>

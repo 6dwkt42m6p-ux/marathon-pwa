@@ -173,7 +173,7 @@ export default function Korrektur({ id, korrektur, vorschlag, bloecke, unsicher 
         </div>
       )}
       <div role="status" className="mc-m">
-        {ausstehend && !fehler && 'Ausstehend: gilt auf diesem Gerät schon, der Desktop übernimmt es beim nächsten Abgleich.'}
+        {ausstehend && !fehler && 'Ausstehend: gilt auf diesem Gerät schon, dein Mac übernimmt es beim nächsten Abgleich.'}
       </div>
       {fehler && <div role="alert" className="mc-hinweis">{fehler}</div>}
     </div>

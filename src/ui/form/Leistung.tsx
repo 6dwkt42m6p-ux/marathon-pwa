@@ -66,7 +66,7 @@ export default function Leistung({ performance: p, vdot, vdotSynchron, standardw
         {p?.trend ? RICHTUNG[p.trend].satz : 'Die Richtung kommt mit dem nächsten Plan-Update.'}
         {p?.test_recommended && ' Ein Test wird empfohlen.'}
       </p>
-      {p && korrekturOffen && <p className="mc-m">Deine letzten Korrekturen sind hier noch nicht eingerechnet. Das macht der Desktop beim nächsten Abgleich.</p>}
+      {p && korrekturOffen && <p className="mc-m">Deine letzten Korrekturen sind hier noch nicht eingerechnet. Das macht dein Mac beim nächsten Abgleich.</p>}
       <dl className="mc-zeilen">
         {p?.evidence.map((e, i) => (
           <div key={i}>

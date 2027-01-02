@@ -57,7 +57,7 @@ export function useGeraeteSync() {
         } else if (resolution === 'discarded') {
           clearPendingMutation()
           setInjuryPending(null)
-          setInjMsg('Eingabe vom Desktop verworfen (Pause existierte bereits).')
+          setInjMsg('Eingabe vom Mac verworfen (Pause existierte bereits).')
         }
       }
     }).catch(e => {
@@ -104,7 +104,7 @@ export function useGeraeteSync() {
       if (result) {
         setInjuryBreaks((result.data.plan?.injury_breaks ?? []) as RawInjuryBreak[])
         setPausenFrisch(true)
-        setGhMsg(`Synced — zuletzt geändert: ${result.data.lastDevice ?? '?'} ${result.data.lastModified ? new Date(result.data.lastModified).toLocaleString('de-DE') : ''}`)
+        setGhMsg(`Abgeglichen, zuletzt geändert: ${result.data.lastDevice === 'streamlit' ? 'Mac' : result.data.lastDevice ?? '?'} ${result.data.lastModified ? new Date(result.data.lastModified).toLocaleString('de-DE') : ''}`)
         // T-152: resolve any pending mutation against fresh sync data so a manual
         // sync clears the overlay without requiring an app restart.
         const pending = loadPendingMutation()
@@ -117,7 +117,7 @@ export function useGeraeteSync() {
           } else if (resolution === 'discarded') {
             clearPendingMutation()
             setInjuryPending(null)
-            setInjMsg('Eingabe vom Desktop verworfen (Pause existierte bereits).')
+            setInjMsg('Eingabe vom Mac verworfen (Pause existierte bereits).')
           }
         }
         // T-156/T-260 P-04, D-070: re-push pending note mutations AND week swaps in one push

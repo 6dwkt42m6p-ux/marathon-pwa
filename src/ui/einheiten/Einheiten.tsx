@@ -123,7 +123,7 @@ export default function Einheiten(props: BereichProps) {
       <div className="mc-umschalter mc-umschalter-vier">
         <Segment label="Sportart" optionen={FILTER} wert={filter} onWahl={f => { setFilter(f); setSeiten(1) }} />
       </div>
-      {!plan && <div className="mc-hinweis" role="status">Noch kein Trainingsplan vom Desktop, deshalb ohne Vergleich mit dem Plan.</div>}
+      {!plan && <div className="mc-hinweis" role="status">Noch kein Trainingsplan vom Mac, deshalb ohne Vergleich mit dem Plan.</div>}
       <div className="mc-neben">
         <div className="mc-einheitenliste">
           {filter === 'hike' && wandern}
