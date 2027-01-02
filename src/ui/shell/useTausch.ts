@@ -1,4 +1,4 @@
-// Inhalt: Verschieben/Tauschen einer Woche in der neuen Ansicht, mit Rückgängig.
+// Inhalt: Verschieben/Tauschen einer Woche, mit Rückgängig.
 // Regeln: Tausch-Logik aus lib/plan (applySwap), Schreibweg aus hooks/useWochenTausch (Warteschlange T-260);
 //   vergangene Wochen ändert nichts; Rückgängig nur auf dem selbst erzeugten Stand (undoWeekSwap).
 

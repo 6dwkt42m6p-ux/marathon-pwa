@@ -154,7 +154,7 @@ export async function exchangeCode(code: string): Promise<StravaTokens> {
   if (!saveTokens(tokens)) {
     // Login succeeded server-side, but the token could not be persisted — without this throw
     // the caller would show "connected" while isAuthenticated() lies false on next read.
-    // Settings.tsx's exchangeCode().catch() branch surfaces the "storage_quota" marker.
+    // useStravaVerbindung's exchangeCode().catch() branch surfaces the "storage_quota" marker.
     throw new Error('storage_quota: Login erfolgreich, aber Speicher voll — Token konnte nicht gespeichert werden.')
   }
   return tokens

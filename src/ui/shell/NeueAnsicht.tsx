@@ -1,13 +1,12 @@
-// Inhalt: Rahmen der neuen Ansicht (T-346) — Menü links ab 900 px, sonst Leiste unten; Kopf, Banner, Bereich.
-// Einstieg: default export NeueAnsicht (eigenes lazy Bundle, von App.tsx geladen).
+// Inhalt: Rahmen der Oberfläche (T-346) — Menü links ab 900 px, sonst Leiste unten; Kopf, Banner, Bereich.
+// Einstieg: default export NeueAnsicht (von App.tsx geladen). Form liegt in einem eigenen Bundle.
 // Regeln: nur Anzeige; Zustand und Sync kommen aus App.tsx.
 
-import { Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import Icon from '../bausteine/Icon'
 import Heute from '../heute/Heute'
 import Plan from '../plan/Plan'
 import Einheiten from '../einheiten/Einheiten'
-import Form from '../form/Form'
 import Profil from '../profil/Profil'
 import Fehlergrenze from './Fehlergrenze'
 import { BEREICHE, unterzeile, naechstesRennen, inTagen } from './kopf'
@@ -18,7 +17,8 @@ import type { Bereich, Route } from './route'
 import type { AppDaten, BereichProps } from './types'
 import './ui.css'
 import './bereiche.css'
-import './alt.css'
+
+const Form = lazy(() => import('../form/Form'))
 
 const INHALT: Record<Bereich, ComponentType<BereichProps>> = { heute: Heute, plan: Plan, einheiten: Einheiten, form: Form, profil: Profil }
 

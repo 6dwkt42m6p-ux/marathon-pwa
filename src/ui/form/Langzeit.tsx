@@ -15,8 +15,8 @@ import { formatPace } from '../../lib/vdot'
 import { wochenReihe } from '../../lib/verlauf'
 import { localISODate, MIN_TREND_EFFORT_RUNS } from '../../lib/strava'
 import type { DurabilitySignalTrend } from '../../lib/durability'
-import type { AnalysisData } from '../../components/analysis/useAnalysisData'
-import { isoWeek } from '../../components/analysis/helpers'
+import type { AnalysisData } from '../../hooks/useAnalysisData'
+import { isoWeek } from '../../lib/syncedSession'
 import { komma, kurz, vorzeichen } from './texte'
 
 type P = { d: AnalysisData }

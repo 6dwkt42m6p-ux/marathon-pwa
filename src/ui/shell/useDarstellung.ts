@@ -1,8 +1,8 @@
-// Inhalt: Darstellung laden, speichern und auf <html> anwenden; beim Verlassen der neuen Ansicht abräumen.
+// Inhalt: Darstellung laden, speichern und auf <html> anwenden.
 
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import {
-  ladeDarstellung, speichereDarstellung, wirksameDarstellung, wendeDarstellungAn, entferneDarstellung,
+  ladeDarstellung, speichereDarstellung, wirksameDarstellung, wendeDarstellungAn,
   HELL_QUERY, type Darstellung,
 } from '../../lib/ansicht'
 import { useMedia } from './useMedia'
@@ -12,7 +12,6 @@ export function useDarstellung() {
   const theme = wirksameDarstellung(darstellung, useMedia(HELL_QUERY))
 
   useLayoutEffect(() => { wendeDarstellungAn(theme) }, [theme])
-  useEffect(() => entferneDarstellung, [])
 
   function waehle(d: Darstellung) {
     speichereDarstellung(d)

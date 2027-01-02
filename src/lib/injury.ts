@@ -47,7 +47,7 @@ export function effectiveWindow(b: RawInjuryBreak): { start: Date; end: Date } {
 }
 
 export function activeInjuryBreak(breaks: RawInjuryBreak[], today: Date): RawInjuryBreak | null {
-  // today kommt in Settings.tsx als `new Date()` mit realer Uhrzeit, effectiveWindow()-Grenzen
+  // today kommt in useGeraeteSync als `new Date()` mit realer Uhrzeit, effectiveWindow()-Grenzen
   // sind aber immer lokale Mitternacht -> ohne Normalisierung faellt der letzte Kalendertag
   // eines offenen Breaks ab 00:00:01 Uhr faelschlich aus dem Fenster (T-132 Review-Fix).
   const t = new Date(today.getFullYear(), today.getMonth(), today.getDate())

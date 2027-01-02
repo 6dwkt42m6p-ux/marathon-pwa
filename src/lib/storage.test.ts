@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
   isUsingDefaultSettings, saveSettings, loadSettings,
   safeSetItem, saveNote, loadNote, registerEvictCallback, STORAGE_WARNING_KEY,
-  resolvePreRaceEnabled, mergeSettingsForPush, mergeRemoteSettings,
+  resolvePreRaceEnabled, mergeRemoteSettings,
   resolveRaceTargets,
 } from './storage'
 import { vdotFromRace } from './vdot'
@@ -154,46 +154,6 @@ describe('resolvePreRaceEnabled — T-182 Phase B', () => {
     // or be silently coerced (e.g. a stringly-typed "false" is truthy in JS).
     expect(resolvePreRaceEnabled(true, { preRaceEnabled: 'false' as unknown })).toBe(true)
     expect(resolvePreRaceEnabled(false, { preRaceEnabled: null })).toBe(false)
-  })
-})
-
-// ── mergeSettingsForPush — T-182 Phase B review fix (Bug 1) ─────────────────
-// Settings.tsx: handleSave() used to push the entire local `s` state as a full replacement
-// for the sync `settings` block. A stale local preRaceEnabled could silently overwrite a
-// fresh Desktop `false` — violating the "PWA checkbox is read-only, Desktop is SSoT" design
-// decision (User-Entscheidung #2). preRaceEnabled must always resolve from base.settings when
-// present; every other key (e.g. raceDate1/raceDate2 — still user-editable date pickers in the
-// PWA, NOT desktop-authoritative) must come from the local edit.
-describe('mergeSettingsForPush — T-182 Phase B review fix (Bug 1)', () => {
-  it('stale local preRaceEnabled=true does not overwrite fresh Desktop preRaceEnabled=false', () => {
-    const local = { ...loadSettings(), preRaceEnabled: true }
-    const base = { preRaceEnabled: false, raceDate1: null, raceDate2: '2027-04-25' }
-    const merged = mergeSettingsForPush(local, base)
-    expect(merged.preRaceEnabled).toBe(false)
-  })
-
-  it('stale local preRaceEnabled=false does not suppress a fresh Desktop preRaceEnabled=true', () => {
-    const local = { ...loadSettings(), preRaceEnabled: false }
-    const base = { preRaceEnabled: true }
-    const merged = mergeSettingsForPush(local, base)
-    expect(merged.preRaceEnabled).toBe(true)
-  })
-
-  it('no base.settings (older sync.json, no Phase A push yet) → local preRaceEnabled applies', () => {
-    const local = { ...loadSettings(), preRaceEnabled: false }
-    const merged = mergeSettingsForPush(local, null)
-    expect(merged.preRaceEnabled).toBe(false)
-  })
-
-  it('other locally edited fields (raceDate1/raceDate2/vdot) come from the local edit, not base', () => {
-    // raceDate1/raceDate2 remain PWA-user-editable date pickers (Settings.tsx renders them
-    // enabled, unlike the disabled preRaceEnabled checkbox) — only preRaceEnabled is
-    // desktop-authoritative per User-Entscheidung #2.
-    const local = { ...loadSettings(), raceDate1: '2026-11-01', vdot: 50 }
-    const base = { raceDate1: '2026-10-11', vdot: 47.9, preRaceEnabled: true }
-    const merged = mergeSettingsForPush(local, base)
-    expect(merged.raceDate1).toBe('2026-11-01')
-    expect(merged.vdot).toBe(50)
   })
 })
 

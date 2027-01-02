@@ -1,6 +1,6 @@
 // Inhalt: Zustand nach dem Verschieben: ausstehend/Fehler, Rückgängig, Zurücksetzen.
 
-import SaveStatus from '../../components/SaveStatus'
+import SaveStatus from './SaveStatus'
 import { darfZuruecksetzen, type PlanTag } from '../../lib/planAnsicht'
 import type { Tausch } from '../shell/useTausch'
 
@@ -8,7 +8,7 @@ export default function TauschStatus({ tausch, tage }: { tausch: Tausch; tage: P
   const zurueck = tausch.verschoben && darfZuruecksetzen(tage)
   return (
     <div className="mc-tauschstatus">
-      <SaveStatus weekKey={tausch.weekKey} onRetry={tausch.speichere} schlicht />
+      <SaveStatus weekKey={tausch.weekKey} onRetry={tausch.speichere} />
       {tausch.meldung && <div className="mc-m" role="status">{tausch.meldung}</div>}
       {(tausch.rueckgaengig || zurueck) && (
         <div className="mc-links">

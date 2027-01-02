@@ -1,4 +1,4 @@
-// T-275 AC3 / T-274: jede Quelldatei unter src/lib und src/components beginnt mit einem
+// T-275 AC3 / T-274: jede Quelldatei unter src/lib, src/hooks und src/ui beginnt mit einem
 // Inhalts-Kopf ("// Inhalt: ..."), dessen fuehrender Kommentarblock <= 20 nicht-leere Zeilen hat.
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -28,7 +28,7 @@ function leadingCommentBlock(text: string): string[] {
   return block
 }
 
-const files = [...sourceFiles(join(SRC, 'lib')), ...sourceFiles(join(SRC, 'components'))]
+const files = [...sourceFiles(join(SRC, 'lib')), ...sourceFiles(join(SRC, 'hooks')), ...sourceFiles(join(SRC, 'ui'))]
 
 describe('T-275 Inhalts-Koepfe', () => {
   it('findet die strava/*-Module (Gate greift auch im Unterordner)', () => {

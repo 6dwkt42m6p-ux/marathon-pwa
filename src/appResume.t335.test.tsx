@@ -6,6 +6,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import App from './App'
 import { loadSettings, saveSettings, markWeekOverridePending, isWeekOverridePending } from './lib/storage'
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
+// Geprüft wird, was App an die Oberfläche durchreicht, nicht deren Darstellung.
+vi.mock('./ui/shell/NeueAnsicht', () => ({ default: (p: { effectiveVdot: number }) => <div>VDOT {p.effectiveVdot.toFixed(1)}</div> }))
 
 const WK = '2026-12-14'
 let remote: any, sha: number, gets: number, puts: number

@@ -6,7 +6,7 @@ import {
   pushNoteMutations, flushPendingSync,
   pushInjuryMutation,
   pushWeekOverride,
-  pushSettings, pushPlanRecomputeRequest, buildSettingsPushPayload,
+  pushPlanRecomputeRequest, buildSettingsPushPayload,
 } from './syncActions'
 import { SyncAccessError, type SyncData } from './githubSync'
 import { readFileSync } from 'node:fs'
@@ -14,7 +14,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadPendingNoteMutations, appendPendingNoteMutation, type NoteMutation } from './notesSync'
 import { loadPendingMutation, type InjuryBreakMutation } from './injury'
-import { markWeekOverridePending, isWeekOverridePending, swapsToMap, applyRemoteWeekOverrides, type AppSettings } from './storage'
+import { markWeekOverridePending, isWeekOverridePending, swapsToMap, applyRemoteWeekOverrides } from './storage'
 import * as storage from './storage'
 
 // Fix-Loop 1: pendingWeekOverrideMaps fängt intern alles ab — um „wirft vor dem try" zu belegen,
@@ -73,12 +73,6 @@ const noteM = (id: number, ts: string, text = 'x'): NoteMutation =>
 
 const injM: InjuryBreakMutation = {
   type: 'start', ts: '2026-10-15T08:00:00.000Z', start: '2026-10-15', est_days: 7, severity: 'minor', note: '',
-}
-
-const SETTINGS: AppSettings = {
-  vdot: 50, maxHr: 190, restHr: 45, currentWeeklyKm: 60, runsPerWeek: 5,
-  raceType1: 'marathon', raceDate1: '2027-04-18', raceType2: 'hm', raceDate2: '2026-11-01',
-  preRaceEnabled: true, experience: 'fortgeschritten', name: 'P',
 }
 
 beforeEach(() => {
@@ -317,34 +311,7 @@ describe('flushPendingSync — Wochen-Anteil (T-297, vormals flushPendingWeekOve
   })
 })
 
-// ─── pushSettings (Settings.handleSave) ─────────────────────────────────────
-
-describe('pushSettings', () => {
-  it('Erfolg: fetch(force) → settings gemergt (Desktop-preRaceEnabled gewinnt), fremde Felder bleiben', async () => {
-    const gh = fakeGitHub({ remote: { settings: { preRaceEnabled: false, desktopOnly: 1 }, weekOverrides: { x: {} } } })
-    await pushSettings(SETTINGS)
-    expect(gh.gets).toHaveLength(1)
-    const s = gh.puts[0].data.settings as Record<string, unknown>
-    expect(s.vdot).toBe(50)
-    expect(s.desktopOnly).toBe(1)
-    expect(s.preRaceEnabled).toBe(false)
-    expect(gh.puts[0].data.weekOverrides).toEqual({ x: {} })
-  })
-
-  it('409: Rebuild merged gegen frische settings', async () => {
-    const gh = fakeGitHub({ remote: { settings: {} }, putStatuses: [409], concurrent: { settings: { neu: 2 }, plan: { generatedAt: 'g' } as unknown as SyncData['plan'] } })
-    await pushSettings(SETTINGS)
-    expect((gh.puts[1].data.settings as Record<string, unknown>).neu).toBe(2)
-    expect(gh.puts[1].data.plan).toEqual({ generatedAt: 'g' })
-  })
-
-  it('SyncAccessError wird durchgereicht', async () => {
-    fakeGitHub({ remote: {}, putStatuses: [403] })
-    await expect(pushSettings(SETTINGS)).rejects.toBeInstanceOf(SyncAccessError)
-  })
-})
-
-// ─── pushPlanRecomputeRequest (TodayWorkout Settings-Fingerprint) ───────────
+// ─── pushPlanRecomputeRequest (Settings-Fingerprint) ───────────
 
 describe('pushPlanRecomputeRequest', () => {
   it('buildSettingsPushPayload setzt nur planRecomputeRequested', () => {
@@ -418,10 +385,9 @@ describe('T-297 AC2: eine Token-Policy — ohne Token kein Netz, kein Marker/Ove
     expect(loadPendingNoteMutations()[0].pushed).toBeFalsy()
   })
 
-  it('pushSettings / pushWeekOverride / pushPlanRecomputeRequest: false, kein Netz', async () => {
+  it('pushWeekOverride / pushPlanRecomputeRequest: false, kein Netz', async () => {
     const gh = fakeGitHub({ remote: {} })
     const stamp = markWeekOverridePending('2026-10-12')
-    await expect(pushSettings(SETTINGS)).resolves.toBe(false)
     await expect(pushWeekOverride('2026-10-12', { Di: 'Mi' }, stamp)).resolves.toBe(false)
     await expect(pushPlanRecomputeRequest()).resolves.toBe(false)
     expect(gh.gets.length + gh.puts.length).toBe(0)
@@ -443,12 +409,11 @@ describe('T-297 AC2: eine Token-Policy — ohne Token kein Netz, kein Marker/Ove
     localStorage.setItem('github_sync_token', 'test-token')
     fakeGitHub({ remote: {} })
     await expect(pushInjuryMutation(injM)).resolves.toBe(true)
-    await expect(pushSettings(SETTINGS)).resolves.toBe(true)
   })
 
   it('Komponenten prüfen den Token nicht mehr selbst vor Push-Aktionen', () => {
-    expect(src('components/TodayWorkout.tsx')).not.toMatch(/\bhasToken\b/)
-    const settings = src('components/useGeraeteSync.ts')
+    expect(src('ui/shell/useTausch.ts')).not.toMatch(/\bhasToken\b/)
+    const settings = src('hooks/useGeraeteSync.ts')
     const save = settings.slice(settings.indexOf('async function handleStartInjuryBreak'))
     expect(save.slice(0, save.indexOf('\n  }\n'))).not.toMatch(/hasToken\(\)/)
     // Overlay nur bei tatsächlich gesendeter Mutation
@@ -524,7 +489,7 @@ describe('T-297 AC3/AC5 (D-070): kombinierter Flush Notizen + Wochen-Tausche', (
   })
 
   it('App-Start UND Settings-Sync nutzen flushPendingSync (je genau ein Aufruf, keine Einzel-Flushes)', () => {
-    for (const f of ['App.tsx', 'components/useGeraeteSync.ts']) {
+    for (const f of ['App.tsx', 'hooks/useGeraeteSync.ts']) {
       const code = src(f)
       expect(count(code, /\bflushPendingSync\(/g)).toBe(1)
       expect(code).not.toMatch(/flushPendingNoteMutations|flushPendingWeekOverrides/)
@@ -532,15 +497,15 @@ describe('T-297 AC3/AC5 (D-070): kombinierter Flush Notizen + Wochen-Tausche', (
   })
 })
 
-describe('T-297 AC4: swapsToMap exportiert, TodayWorkout ohne eigene Map-Logik', () => {
+describe('T-297 AC4: swapsToMap exportiert, Wochen-Tausch ohne eigene Map-Logik', () => {
   it('nur getauschte Tage, Remote-Shape originalDay → currentDay', () => {
     expect(swapsToMap([
       { originalDay: 'Di', currentDay: 'Mi' }, { originalDay: 'Mi', currentDay: 'Di' }, { originalDay: 'Fr', currentDay: 'Fr' },
     ])).toEqual({ Di: 'Mi', Mi: 'Di' })
   })
 
-  it('TodayWorkout baut die Map nicht mehr inline', () => {
-    const tw = src('components/TodayWorkout.tsx')
+  it('die Oberfläche baut die Map nicht inline', () => {
+    const tw = src('ui/shell/useTausch.ts')
     expect(tw).toMatch(/applySwap\(/)  // T-333: Map kommt direkt aus plan.applySwap
     expect(tw).not.toMatch(/originalDay !== a\.currentDay\) map\[/)
   })
@@ -640,5 +605,31 @@ describe('T-297 FL1 Punkt 3: Notiz-Mutationen, die remote schon in der Queue lie
     expect(gh.puts).toHaveLength(1)
     expect(gh.puts[0].data.noteMutations?.map(x => x.ts)).toEqual([a.ts, b.ts])
     expect(loadPendingNoteMutations().every(x => x.pushed)).toBe(true)
+  })
+})
+
+// ── buildSettingsPushPayload (T-221): planRecomputeRequested ist das einzige Signal an den Desktop ──
+describe('buildSettingsPushPayload (T-221)', () => {
+  const base: import('./githubSync').SyncData = { settings: { name: 'Test' }, lastDevice: 'streamlit' }
+
+  it('sets planRecomputeRequested: true', () => {
+    expect(buildSettingsPushPayload(base).planRecomputeRequested).toBe(true)
+  })
+
+  it('does not add a settings.vdot key', () => {
+    const payload = buildSettingsPushPayload(base)
+    expect(payload.settings).not.toHaveProperty('vdot')
+  })
+
+  it('does not add a settings.event1 or settings.event2 key', () => {
+    const payload = buildSettingsPushPayload(base)
+    expect(payload.settings).not.toHaveProperty('event1')
+    expect(payload.settings).not.toHaveProperty('event2')
+  })
+
+  it('leaves the rest of base untouched (spread, not a full replacement)', () => {
+    const payload = buildSettingsPushPayload(base)
+    expect(payload.settings).toEqual({ name: 'Test' })
+    expect(payload.lastDevice).toBe('streamlit')
   })
 })

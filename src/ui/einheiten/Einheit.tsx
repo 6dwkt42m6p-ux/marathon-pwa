@@ -1,11 +1,10 @@
 // Inhalt: Inhalt einer Einheit — „Überblick“ (Vergleich, Ablauf, Notiz) und, wenn gelaufen, „Auswertung“.
 // Genutzt von den Bereichen Plan und Einheiten.
 
-import { useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import Ablauf from '../bausteine/Ablauf'
 import Segment from '../bausteine/Segment'
 import { dauer } from '../bausteine/format'
-import Auswertung from './Auswertung'
 import Notiz from './Notiz'
 import { ablaufSegmente, klartext, schritte, zahl } from '../../lib/einheitText'
 import { rolleVorgabeText } from '../../lib/plan'
@@ -20,6 +19,9 @@ interface Props extends Pick<BereichProps, 'settings' | 'effectiveVdot' | 'synce
   onGespeichert: () => void
   verschieben?: ReactNode
 }
+
+// Eigenes Bundle: die Auswertung (Verlauf, Runden, Plan-Abgleich) braucht nicht jeder Start.
+const Auswertung = lazy(() => import('./Auswertung'))
 
 const GEMACHT = { run: 'Gelaufen', ride: 'Gefahren', hike: 'Gewandert' }
 
@@ -56,11 +58,13 @@ export default function Einheit({ eintrag, daten, onGespeichert, verschieben, se
           optionen={[{ wert: 'ueberblick', text: 'Überblick' }, { wert: 'auswertung', text: 'Auswertung' }]} />
       )}
       {akt && teil === 'auswertung' ? (
-        <Auswertung key={akt.id} act={akt} syncedPlan={daten.plan} testRuns={daten.data?.testRuns}
-          // Der Kommentar nennt die heutige Frische und passt deshalb nur zu den jüngsten Einheiten.
-          mitAbweichung={daten.acts.slice(0, 7).some(a => a.id === akt.id)}
-          tsb={computeAtlCtl(daten.cached, syncedFtp ?? undefined, syncedThreshold ?? undefined).tsb}
-          effectiveVdot={effectiveVdot} settings={settings} syncedThreshold={syncedThreshold} />
+        <Suspense fallback={<div className="mc-m" role="status">Lädt…</div>}>
+          <Auswertung key={akt.id} act={akt} syncedPlan={daten.plan} testRuns={daten.data?.testRuns}
+            // Der Kommentar nennt die heutige Frische und passt deshalb nur zu den jüngsten Einheiten.
+            mitAbweichung={daten.acts.slice(0, 7).some(a => a.id === akt.id)}
+            tsb={computeAtlCtl(daten.cached, syncedFtp ?? undefined, syncedThreshold ?? undefined).tsb}
+            effectiveVdot={effectiveVdot} settings={settings} syncedThreshold={syncedThreshold} />
+        </Suspense>
       ) : (
         <>
           {s && <Ablauf segmente={ablaufSegmente(s)} />}

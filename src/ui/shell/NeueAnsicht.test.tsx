@@ -19,7 +19,7 @@ import type { AppDaten } from './types'
 const daten = (): AppDaten => ({
   settings: loadSettings(), onUpdate: () => {}, activitiesVersion: 0, effectiveVdot: 50, vdotSynchron: true,
   usingDefaultVdot: false, syncedFtp: null, syncedThreshold: null, online: true, speicherWarnung: null,
-  onWarnungZu: () => {}, onAlteAnsicht: () => {},
+  onWarnungZu: () => {},
 })
 
 let box: HTMLDivElement
@@ -94,14 +94,6 @@ describe('Neue Ansicht: Rahmen', () => {
     await klick('Form')
     expect(box.textContent).toContain('Inhalt Form')
     expect(box.querySelector('[role="alert"]')).toBeNull()
-  })
-
-  it('Verlassen räumt die Darstellung wieder ab', async () => {
-    await zeige()
-    expect(document.documentElement.dataset.mcTheme).toBe('dark')
-    act(() => root.unmount())
-    expect(document.documentElement.dataset.mcTheme).toBeUndefined()
-    root = createRoot(box)
   })
 
   it('Detailfeld: schmal ein Dialog mit Escape, breit eine Region', async () => {

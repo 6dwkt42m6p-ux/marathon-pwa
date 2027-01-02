@@ -2,10 +2,9 @@
 // Regeln: Einstellungen gehören dem Mac; hier Stand und Änderungswünsche über lib/appSettings.
 
 import Karte from '../bausteine/Karte'
-import Knopf from '../bausteine/Knopf'
 import Mehr from '../bausteine/Mehr'
 import Segment from '../bausteine/Segment'
-import { useGeraeteSync } from '../../components/useGeraeteSync'
+import { useGeraeteSync } from '../../hooks/useGeraeteSync'
 import { useAppSettings, type Grenzen, type Werte } from '../../lib/appSettings'
 import { hasToken } from '../../lib/githubSync'
 import { GLOSSARY, label } from '../../lib/glossary'
@@ -28,7 +27,7 @@ function Gruppen({ ids, werte, grenzen }: { ids: string[]; werte: Werte; grenzen
   ))
 }
 
-export default function Profil({ darstellung, waehleDarstellung, onAlteAnsicht }: BereichProps) {
+export default function Profil({ darstellung, waehleDarstellung }: BereichProps) {
   const { values, limits } = useAppSettings()
   const sync = useGeraeteSync()
   return (
@@ -71,10 +70,6 @@ export default function Profil({ darstellung, waehleDarstellung, onAlteAnsicht }
             {Object.entries(GLOSSARY).map(([k, g]) => <div key={k}><dt>{label(k)}</dt><dd>{g.short}</dd></div>)}
           </dl>
         </Mehr>
-      </Karte>
-      <Karte titel="Neue Ansicht">
-        <p className="mc-m">Beide Ansichten nutzen dieselben Daten.</p>
-        <Knopf zweit onClick={onAlteAnsicht}>Zur alten Ansicht</Knopf>
       </Karte>
     </>
   )

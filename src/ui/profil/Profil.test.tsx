@@ -25,7 +25,7 @@ const stand = (results: unknown[] = []) => adoptSettings({ profile: { values: VA
 
 let c: HTMLDivElement, root: Root
 const props = {
-  settings: { raceDate1: '', raceDate2: '' }, onUpdate: vi.fn(), darstellung: 'auto', waehleDarstellung: vi.fn(), onAlteAnsicht: vi.fn(),
+  settings: { raceDate1: '', raceDate2: '' }, onUpdate: vi.fn(), darstellung: 'auto', waehleDarstellung: vi.fn(),
   activitiesVersion: 0, syncedFtp: null, syncedThreshold: null, route: { bereich: 'profil' }, gehe: vi.fn(), schliesse: vi.fn(), online: true,
 } as unknown as BereichProps
 const zeige = () => act(async () => root.render(<Profil {...props} />))
@@ -163,7 +163,6 @@ describe('Profil', () => {
     expect(c.textContent).toContain('sind keine Läufe der letzten 52 Wochen gespeichert')
     expect(c.textContent).toContain('Trainingsdaten')
     expect(c.textContent).toContain('Begriffe')
-    expect(c.textContent).toContain('Zur alten Ansicht')
   })
 
   it('lädt die Läufe als CSV herunter', async () => {

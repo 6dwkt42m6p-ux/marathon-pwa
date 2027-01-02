@@ -32,8 +32,8 @@ export const DAY_TAGS: Record<number, string> = { 0: 'So', 1: 'Mo', 2: 'Di', 3: 
 // Components memoize parseAllActivities/parseRuns on `useMemo(..., [cached])` — a mutation to
 // a store outside that dependency array is invisible to React, so the UI kept showing
 // temperature-less values until the NEXT unrelated Strava sync bumped `cached`. Fix: no hidden
-// state — activityTemps is an explicit parameter. Callers (Analysis.tsx, TrainingPlan.tsx,
-// TodayWorkout.tsx) hold the fetched map in component state and include it in their useMemo
+// state — activityTemps is an explicit parameter. Callers (useAnalysisData,
+// usePlanDaten) hold the fetched map in component state and include it in their useMemo
 // deps, so a resolved sync now correctly triggers a re-parse.
 //
 // Nullish-coalescing (not `||`): a real 0 °C reading on either source must survive.

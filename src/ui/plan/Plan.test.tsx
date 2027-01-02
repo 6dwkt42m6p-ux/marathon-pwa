@@ -207,6 +207,14 @@ describe('Reisewoche mit optionalen Läufen (T-354)', () => {
     expect([...c.querySelectorAll('.mc-phase h2')].map(h => h.textContent)).toEqual(['Reise, Laufen optional'])
   })
 
+  it('Plan ohne optionale Einheit: kein Zusatz', async () => {
+    reise([s('Mo', 10)])
+    await zeige(Plan, '#/plan/2026-W52')
+    expect(c.textContent).toContain('von 25 km')
+    expect(c.textContent).not.toMatch(/dazu bis|km optional/)
+    expect(c.querySelector('.mc-marker')).toBeNull()
+  })
+
   it('Heute: nichts fehlt, freier Tag heißt Reise', async () => {
     reise([s('Mo', 10), opt('Di'), opt('So')])
     await zeige(Heute, '#/heute')

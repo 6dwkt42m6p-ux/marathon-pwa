@@ -20,6 +20,7 @@ import { wochenTage, verschiebeRegel, tsbStufe, WOCHENTAGE, type PlanTag } from 
 import { ablaufSegmente, einheitMass, einheitTitel, zahl } from '../../lib/einheitText'
 import { istOptional, letzterPlanCheck, optionalText, syncedSessionForTag, weekHasSessionError } from '../../lib/plan'
 import { computeAtlCtl, thisWeekKm, localISODate, DAY_TAGS } from '../../lib/strava'
+import { hasToken } from '../../lib/githubSync'
 import { activeInjuryBreak, effectiveWindow, loadPendingMutation, isPendingMutationApplied } from '../../lib/injury'
 import Heutekarte from './Heutekarte'
 
@@ -83,7 +84,7 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
         )}
         {!rennen && (
           <Karte titel="Alle Rennen sind vorbei">
-            <p>Trag im Profil den nächsten Termin ein, dann rechnet der Desktop einen neuen Plan.</p>
+            <p>Trag im Profil den nächsten Termin ein, dann rechnet dein Mac einen neuen Plan.</p>
             <Knopf onClick={() => gehe({ bereich: 'profil' })}>Zum Profil</Knopf>
           </Karte>
         )}
@@ -97,7 +98,9 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
 
         {!plan ? (
           <Karte titel="Noch kein Trainingsplan">
-            <p>Der Plan wird am Desktop berechnet. Öffne dort die Trainingscoach-App und verbinde GitHub, dann erscheint er hier.</p>
+            <p>{hasToken() ? 'Dein Mac hat noch keinen Plan gesendet. Er erscheint nach seinem nächsten Abgleich.'
+              : 'Der Plan wird auf deinem Mac berechnet. Richte im Profil den Geräte-Abgleich ein, dann erscheint er hier.'}</p>
+            <Knopf onClick={() => gehe({ bereich: 'profil' })}>Zum Profil</Knopf>
           </Karte>
         ) : !woche?.plan ? (
           <Karte titel="Kein Plan für diese Woche">

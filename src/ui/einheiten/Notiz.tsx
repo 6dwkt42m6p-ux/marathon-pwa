@@ -1,8 +1,8 @@
 // Inhalt: „Wie war’s?“ — Gefühl, Notiz und Verpflegung einer Einheit.
-// Regeln: Zustand und Speichern in components/useNotiz, Gel-Schritte in lib/fuelLog.
+// Regeln: Zustand und Speichern in hooks/useNotiz, Gel-Schritte in lib/fuelLog.
 
 import Knopf from '../bausteine/Knopf'
-import { useNotiz } from '../../components/useNotiz'
+import { useNotiz } from '../../hooks/useNotiz'
 import { canLogFuel, gelCountText, gelSize, stepCarbs } from '../../lib/fuelLog'
 import type { ActivitySummary } from '../../lib/strava'
 import type { SyncedPlan } from '../../lib/githubSync'

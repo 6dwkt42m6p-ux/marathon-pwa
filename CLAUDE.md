@@ -6,12 +6,12 @@ React + TypeScript + Vite PWA. GitHub Pages: `https://6dwkt42m6p-ux.github.io/ma
 
 ```
 src/
-  components/       UI only — no business logic
-    Analysis.tsx    Strava data, charts, coach analysis
-    TodayWorkout.tsx  Today tab + race countdown
-    TrainingPlan.tsx  Plan tab
-    VdotPaces.tsx   Paces tab
-    Settings.tsx    Settings + Strava OAuth + GitHub Sync
+  App.tsx           Rahmen: Geräte-Sync, Strava-Sync, Einstellungen, Fehlergrenze
+  ui/               nur Anzeige — eine Ansicht, fünf Bereiche (Hash-Adressen, ui/shell/route.ts)
+    shell/          NeueAnsicht (Navigation), Darstellung, ui.css/bereiche.css (--mc-*-Variablen)
+    heute/ plan/ einheiten/ form/ profil/   Bereiche
+    bausteine/      Knopf, Karte, Eingabe, SaveStatus, …
+  hooks/            Zustand mit React (Sync, Analyse, Notiz, Strava, Wochen-Tausch)
   lib/
     strava.ts       Re-Export-Index (T-275) — Importe bleiben `from './strava'`
     strava/         types · cache (localStorage) · auth (OAuth/Tokens) · api (Sync, Streams/Laps)
@@ -25,20 +25,24 @@ src/
     githubSync.ts   GitHub-based device sync
 ```
 
+`lib` importiert nie `ui` oder `hooks` (Gate `lib/importGraph.test.ts`). `ui/form` und `ui/einheiten/Auswertung`
+liegen in eigenen Bundles (`lazy`).
+
 ## Orientierung (T-222)
 
 `../Trainingscoach/docs/MODULES.md` (Zweck/Einstieg/Tests je Modul beider Repos: `grep -n -A3 "<modul>" …`) und
 `../Trainingscoach/docs/SYMBOLS.md` (`grep -n "symbol" …`) nur greppen, nie voll lesen (D-089) → gezielt `Read` mit
 offset/limit. Beide Dateien werden zentral im Trainingscoach-Repo gepflegt
 (`python3 tools/gen_symbol_index.py` dort ausführen; das dortige Test-Gate prüft Aktualität).
-Jede Datei unter `src/lib` + `src/components` beginnt mit einem `// Inhalt:`-Kopf (≤ 20 Zeilen:
+Jede Datei unter `src/lib`, `src/hooks` und `src/ui` beginnt mit einem `// Inhalt:`-Kopf (≤ 20 Zeilen:
 Zweck, Einstieg, Abschnitte, Regeln) — Gate `src/lib/orientation.test.ts` (T-275). Erst den Kopf
 lesen, dann gezielt springen.
 
 ## Coding Rules
 
-- **Logic in lib/, never inline in components** — new calculations → `vdot.ts`, `analytics.ts` / `durability.ts` (coach.py ports) or the matching `strava/*.ts` module (re-exported via `strava.ts`)
-- **No Plotly** — mobile-first, CSS bar charts only (`div` with percentage `width`)
+- **Logic in lib/, never inline in ui/hooks** — new calculations → `vdot.ts`, `analytics.ts` / `durability.ts` (coach.py ports) or the matching `strava/*.ts` module (re-exported via `strava.ts`)
+- **No Plotly** — mobile-first, eigene CSS-/SVG-Diagramme (`ui/bausteine`)
+- **Farben nur über `--mc-*`-Variablen** (hell und dunkel), Touch-Ziele ≥ 44 px
 - **No `any` without a comment explaining why**
 - **localStorage keys** — define as constants near usage or in `storage.ts`
 - **Action buttons persist immediately** — `saveSettings({...s, field: val})` + `onUpdate(next)` in the same handler. Never rely on a separate "Save" button to persist single actions. (Learned T-002)
@@ -63,4 +67,4 @@ Build must be clean before any commit. TypeScript errors are blockers.
 
 - Client ID: `246396` (in `.env` + GitHub Secrets)
 - Callback domain registered: `6dwkt42m6p-ux.github.io`
-- Auto-switch to Settings tab on `?code=` param, auto-sync after exchange
+- Rückkehr mit `?code=`/`?error=` öffnet das Profil (`shell/route.ts`), Austausch und Sync in `hooks/useStravaVerbindung`

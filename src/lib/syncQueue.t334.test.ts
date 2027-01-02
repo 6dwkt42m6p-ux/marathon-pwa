@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { fetchSync } from './githubSync'
-import { pushWeekOverride, pushSettings, flushPendingSync } from './syncActions'
+import { pushWeekOverride, pushPlanRecomputeRequest, flushPendingSync } from './syncActions'
 import { markWeekOverridePending, isWeekOverridePending, saveWeekMap, applyRemoteWeekOverrides } from './storage'
 
 const WK = '2026-12-14'
@@ -52,17 +52,17 @@ const snapshot = async () => (await fetchSync())!
 const A = { Di: 'Sa', Sa: 'Di' }
 
 describe('Warteschlange', () => {
-  it('Flush und Settings-Push laufen nie parallel zu einem Tausch-Push', async () => {
+  it('Flush und Neuberechnungs-Push laufen nie parallel zu einem Tausch-Push', async () => {
     const g = gate(); puts = [slowThen(g.wait)]
     const stale = await snapshot()
     const p1 = swapTo(A)
     const p2 = flushPendingSync(stale.data, stale.sha)
-    const p3 = pushSettings({ vdot: 50 } as any)
+    const p3 = pushPlanRecomputeRequest()
     await tick(); expect(log).toEqual(['PUT start'])
     g.open(); await Promise.all([p1, p2, p3])
     expect(log.filter((_, i) => i % 2 === 0).every(e => e === 'PUT start')).toBe(true)
     expect(log.filter((_, i) => i % 2 === 1).every(e => e === 'PUT end')).toBe(true)
-    expect(remote.weekOverrides[WK]).toEqual(A); expect(remote.settings).toBeDefined()
+    expect(remote.weekOverrides[WK]).toEqual(A); expect(remote.planRecomputeRequested).toBe(true)
   })
   it('Flush allein blockiert sich nicht selbst', async () => {
     saveWeekMap(WK, A); markWeekOverridePending(WK)
@@ -123,7 +123,7 @@ describe('veralteter Stand während eines laufenden Pushs', () => {
   it('Flush vor zwei wartenden Tauschen rührt deren Woche nicht an', async () => {
     const g = gate(); puts = [slowThen(g.wait), async ok => ok(), fail]
     const s = await snapshot()
-    const other = pushSettings({ vdot: 50 } as any)
+    const other = pushPlanRecomputeRequest()
     const flushed = flushPendingSync(s.data, s.sha)
     const p1 = swapTo(A); const p2 = swapTo({}); const p2Failed = expect(p2).rejects.toThrow()
     g.open(); await other; await flushed; await p1; await p2Failed

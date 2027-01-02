@@ -4,9 +4,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import Einheiten from './Einheiten'
-import RunDetail from '../../components/RunDetail'
-import { analyzeRun } from '../../lib/vdot'
-import { parseAllActivities, getCachedActivities } from '../../lib/strava'
 import { _cacheStream } from '../../lib/strava/cache'
 import { currentRunLabels, pendingRunLabels } from '../../lib/runLabels'
 import { withoutOtherKinds } from '../../lib/strava/labels'
@@ -62,7 +59,10 @@ const tippe = (name: string, wert: string) => act(async () => {
   feld.dispatchEvent(new Event('input', { bubbles: true }))
 })
 const titel = () => [...c.querySelectorAll('.mc-eintrag-titel')].map(x => x.textContent)
-const auswertung = async (id: number) => { await zeige(`#/einheiten/${id}`); await klick('Auswertung') }
+const auswertung = async (id: number) => {
+  await zeige(`#/einheiten/${id}`); await klick('Auswertung')
+  await act(async () => { await import('./Auswertung') })  // eigenes Bundle, erst dann steht der Inhalt
+}
 const ergebnis = () => c.querySelector('.mc-ergebnis')!.textContent
 
 beforeEach(() => {
@@ -203,7 +203,7 @@ describe('Einheiten: Auswertung', () => {
       lap_index: i + 1, average_speed: v, distance: km * 1000, moving_time: km * 1000 / v, average_heartrate: 150 }))))
   }
   const INTERVALLE: [number, number][] = [[2.6, 2.9], ...Array.from({ length: 5 }, () => [[1, 1000 / 255], [0.3, 2.2]] as [number, number][]).flat(), [1.7, 2.8]]
-  it('Runden ohne Plan und ohne Verlauf: Rollen, Ziel und Bewertung wie in der bisherigen Ansicht', async () => {
+  it('Runden ohne Plan und ohne Verlauf: Rollen, Ziel und Bewertung aus den Runden', async () => {
     mitRunden(11, INTERVALLE)
     await auswertung(11)
     await klick('Runden laden')
@@ -294,14 +294,7 @@ describe('Einheiten: Notiz', () => {
   })
 })
 
-describe('bisherige Ansicht und Auswertungen', () => {
-  it('RunDetail zeigt die Korrektur', async () => {
-    localStorage.setItem('run_labels', JSON.stringify({ 11: { art: 'schwelle', anzahl: 2, ts: '2030-06-14T08:00:00.000Z' } }))
-    const akt = parseAllActivities(getCachedActivities()).find(a => a.id === 11)!
-    const analyse = analyzeRun(akt.paceSec, akt.distanceKm, akt.avgHr, akt.maxHr, 45, 190, 60, 'Aufbau')
-    await act(async () => root.render(<RunDetail analysis={analyse} act={akt} phase="Aufbau" plannedSession={null} deviation={null} vdot={45} onNoteSaved={() => {}} />))
-    expect(c.textContent).toContain('Von dir korrigiert: Schwelle, 2 Belastungen')
-  })
+describe('Auswertungen', () => {
   it('withoutOtherKinds lässt nur Läufe ohne Korrektur oder mit passender Art', () => {
     const l = { 1: { art: 'locker', ts: '2030-06-14T08:00:00.000Z' }, 2: { art: 'strides', ts: '2030-06-14T08:00:00.000Z' }, 3: { art: null, ts: '2030-06-14T08:00:00.000Z' } } as any
     expect(Object.keys(withoutOtherKinds({ 1: [], 2: [], 3: [], 4: [] }, l, ['strides'])!)).toEqual(['2', '3', '4'])

@@ -2,11 +2,11 @@
 // Muster (T-297): jede Aktion ist nur ihr Builder; fetchAndPush übernimmt Token-Policy,
 //   fetchSync(force) bzw. übergebene data/sha, pushSync mit Builder als 409-Rebuild (T-151).
 //   Pending-Marker setzen/löschen erst nach Erfolg (Rückgabe true).
-// Einstieg: pushNoteMutations (RunDetail), saveRunLabel (Korrektur einer Einheit, T-348),
-//   saveAppSettings (Einstellungen der neuen Ansicht, T-351), pushInjuryMutation (Settings), saveWeekSwap +
-//   weekSaveStatus (TodayWorkout, über pushWeekOverride), pushSettings (Settings),
-//   pushPlanRecomputeRequest + buildSettingsPushPayload (TodayWorkout); undoWeekSwap (neue Ansicht); flushPendingSync
-//   (App-Start/-Rückkehr + Settings-Sync, Notizen + Wochen-Tausche + Korrekturen in EINEM Push, D-070).
+// Einstieg: pushNoteMutations (Notiz), saveRunLabel (Korrektur einer Einheit, T-348),
+//   saveAppSettings (Einstellungen, T-351), pushInjuryMutation, saveWeekSwap +
+//   weekSaveStatus (Wochen-Tausch, über pushWeekOverride),
+//   pushPlanRecomputeRequest + buildSettingsPushPayload; undoWeekSwap; flushPendingSync
+//   (App-Start/-Rückkehr + Geräte-Abgleich, Notizen + Wochen-Tausche + Korrekturen in EINEM Push, D-070).
 // Reihenfolge (T-334): alle Schreibaktionen laufen nacheinander durch `enqueue`; innerhalb eines Jobs
 //   nur doFetchAndPush aufrufen (fetchAndPush/enqueue dort würde sich selbst blockieren).
 // Token-Policy (T-297): ohne Token kein Netz, kein Marker/Overlay; push* liefern dann false.
@@ -24,9 +24,9 @@ import { adoptSettings, markSettingsSent, mergeSettingsQueue, pendingSettings, q
 import type { LabelAngaben, LabelArt, RunLabelMutation } from './strava/labels'
 import { savePendingMutation, type InjuryBreakMutation } from './injury'
 import {
-  mergeSettingsForPush, pendingWeekOverrideMaps, clearWeekOverridePending, sameMap,
+  pendingWeekOverrideMaps, clearWeekOverridePending, sameMap,
   holdWeekOverridePending, isWeekOverrideHeld, saveWeekMap, markWeekOverridePending,
-  isWeekOverridePending, weekOverridePendingStamp, notifyWeekState, type AppSettings,
+  isWeekOverridePending, weekOverridePendingStamp, notifyWeekState,
 } from './storage'
 
 type Builder = (base: SyncData) => SyncData
@@ -221,13 +221,7 @@ export async function undoWeekSwap(
   return 'ok'
 }
 
-// T-182 Phase B: settings are merged (mergeSettingsForPush), never replaced.
-export async function pushSettings(local: AppSettings): Promise<boolean> {
-  const r = await fetchAndPush(base => ({ ...base, settings: mergeSettingsForPush(local, base.settings) }))
-  return r.sent
-}
-
-// T-221: only the flag (Desktop reads nothing else here) — settings are pushed by pushSettings.
+// T-221: only the flag — Desktop reads nothing else here.
 // Immediate payload builder AND 409-rebuildFn.
 export function buildSettingsPushPayload(base: SyncData): SyncData {
   return { ...base, planRecomputeRequested: true }
@@ -243,7 +237,7 @@ export async function pushPlanRecomputeRequest(): Promise<boolean> {
 // already-fetched data in ONE push (two parallel PUTs on the same sha → guaranteed 409).
 // Only real work is pushed (FL1): mutations missing from data.noteMutations (the rest stays pending
 // until applied) and weeks whose remote map differs (equal ones are cleared without a push — the
-// Settings path has no applyRemoteWeekOverrides beforehand). Each part is read in its own try so
+// manual sync path has no applyRemoteWeekOverrides beforehand). Each part is read in its own try so
 // corrupt input of one does not block the other; whole body in try — callers `void`, never rejects.
 export function flushPendingSync(data: SyncData, sha: string): Promise<void> {
   return enqueue(() => doFlush(data, sha))

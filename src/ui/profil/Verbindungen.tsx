@@ -1,13 +1,13 @@
-// Inhalt: Verletzungspause, Strava und Geräte-Abgleich der neuen Ansicht (T-351).
-// Regeln: Zustand und Aktionen in components/useGeraeteSync und useStravaVerbindung (gemeinsam mit der alten Ansicht).
+// Inhalt: Verletzungspause, Strava und Geräte-Abgleich (T-351).
+// Regeln: Zustand und Aktionen in hooks/useGeraeteSync und hooks/useStravaVerbindung.
 
 import { useState } from 'react'
 import Karte from '../bausteine/Karte'
 import Knopf from '../bausteine/Knopf'
 import { Eingabe } from './Formular'
 import { tag } from './texte'
-import type { useGeraeteSync } from '../../components/useGeraeteSync'
-import { useStravaVerbindung } from '../../components/useStravaVerbindung'
+import type { useGeraeteSync } from '../../hooks/useGeraeteSync'
+import { useStravaVerbindung } from '../../hooks/useStravaVerbindung'
 import { hasToken, SYNC_REPO } from '../../lib/githubSync'
 import { activeInjuryBreak, effectiveWindow, type InjurySeverity } from '../../lib/injury'
 import { localISODate, REDIRECT_URI } from '../../lib/strava'

@@ -1,4 +1,4 @@
-// T-287: Schichten-Gate der PWA — keine Laufzeit-Importzyklen in src/lib, lib importiert nie components.
+// T-287: Schichten-Gate der PWA — keine Laufzeit-Importzyklen in src/lib, lib importiert nie die Oberfläche (ui, hooks).
 // Eigene kleine Import-Graph-Analyse (Regex, keine Dependency); `import type` zaehlt nicht (zur Laufzeit geloescht).
 // Selbsttests unten beweisen, dass Zyklus bzw. Schichtverletzung tatsaechlich erkannt werden.
 import { describe, it, expect } from 'vitest'
@@ -75,23 +75,21 @@ export function findCycles(g: Map<string, Set<string>>): string[][] {
   return out
 }
 
-/** Kanten lib -> components (verboten). */
-export function libToComponents(g: Map<string, Set<string>>): string[] {
-  const comps = join(SRC, 'components')
+/** Kanten lib -> ui/hooks (verboten). */
+export function libToOberflaeche(g: Map<string, Set<string>>): string[] {
+  const oben = [join(SRC, 'ui') + '/', join(SRC, 'hooks') + '/']
   const bad: string[] = []
   for (const [from, deps] of g) {
     if (!from.startsWith(LIB)) continue
-    for (const d of deps) if (d.startsWith(comps)) bad.push(`${relative(SRC, from)} -> ${relative(SRC, d)}`)
+    for (const d of deps) if (oben.some(o => d.startsWith(o))) bad.push(`${relative(SRC, from)} -> ${relative(SRC, d)}`)
   }
   return bad
 }
 
 function loadSources(): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const dir of [LIB, join(SRC, 'components')]) {
-    let list: string[] = []
-    try { list = files(dir) } catch { /* components fehlt */ }
-    for (const f of list) out[f.replace(/\.tsx?$/, '')] = readFileSync(f, 'utf8')
+  for (const dir of [LIB, join(SRC, 'ui'), join(SRC, 'hooks')]) {
+    for (const f of files(dir)) out[f.replace(/\.tsx?$/, '')] = readFileSync(f, 'utf8')
   }
   return out
 }
@@ -102,7 +100,7 @@ describe('Import-Schichten (T-287)', () => {
   const sources = loadSources()
   const graph = buildGraph(sources)
 
-  it('Graph deckt lib und components ab', () => {
+  it('Graph deckt lib und Oberfläche ab', () => {
     expect(graph.size).toBeGreaterThan(20)
     expect(graph.has(join(LIB, 'durability'))).toBe(true)
   })
@@ -111,8 +109,8 @@ describe('Import-Schichten (T-287)', () => {
     expect(rel(findCycles(graph))).toEqual([])
   })
 
-  it('lib importiert nie components', () => {
-    expect(libToComponents(graph)).toEqual([])
+  it('lib importiert nie ui oder hooks', () => {
+    expect(libToOberflaeche(graph)).toEqual([])
   })
 
   it('Selbsttest: Zyklus ueber Barrel wird erkannt', () => {
@@ -143,9 +141,9 @@ describe('Import-Schichten (T-287)', () => {
     expect(findCycles(g).length).toBeGreaterThan(0)
   })
 
-  it('Selbsttest: lib -> components wird erkannt', () => {
-    const a = join(LIB, 'a'), c = join(SRC, 'components', 'C')
-    const g = buildGraph({ [a]: "import C from '../components/C'", [c]: 'export default 1' })
-    expect(libToComponents(g)).toEqual(['lib/a -> components/C'])
+  it('Selbsttest: lib -> ui wird erkannt', () => {
+    const a = join(LIB, 'a'), c = join(SRC, 'ui', 'C')
+    const g = buildGraph({ [a]: "import C from '../ui/C'", [c]: 'export default 1' })
+    expect(libToOberflaeche(g)).toEqual(['lib/a -> ui/C'])
   })
 })

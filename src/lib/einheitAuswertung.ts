@@ -1,4 +1,4 @@
-// Inhalt: Auswertung einer Einheit für die neue Ansicht (T-348) — Verlauf in Abschnitten, Zeit je Pulszone, Ergebnis in Klartext.
+// Inhalt: Auswertung einer Einheit (T-348) — Verlauf in Abschnitten, Zeit je Pulszone, Ergebnis in Klartext.
 // Einstieg: abschnitte, zonenZeit, ergebnis, belege, runden, bloecke, einfach.
 // Regeln: reine Anzeige-Ableitungen; Erkennung und Plan-Abgleich kommen aus lib/strava, Bewertungen aus lib/vdot.
 

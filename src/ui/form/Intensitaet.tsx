@@ -3,7 +3,7 @@
 import Karte from '../bausteine/Karte'
 import Anteil from '../bausteine/Anteil'
 import Mehr from '../bausteine/Mehr'
-import type { AnalysisData } from '../../components/analysis/useAnalysisData'
+import type { AnalysisData } from '../../hooks/useAnalysisData'
 
 export default function Intensitaet({ intDist }: { intDist: AnalysisData['intDist'] }) {
   if (!intDist?.hasData) {

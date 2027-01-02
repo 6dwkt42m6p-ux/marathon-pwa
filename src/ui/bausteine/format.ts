@@ -1,4 +1,4 @@
-// Inhalt: Datums- und Werteformate der neuen Ansicht.
+// Inhalt: Datums- und Werteformate der Oberfläche.
 
 import { zahl } from '../../lib/einheitText'
 import type { Eintrag } from '../../lib/planAnsicht'

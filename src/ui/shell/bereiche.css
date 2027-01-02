@@ -4,7 +4,7 @@ html[data-mc-theme='light'] { --mc-z1: #A9BBC6; --mc-z2: #6C9BC4; --mc-z3: #2C68
 
 .mc h3 { font-size: 18px; font-weight: 600; margin: 6px 0 0; }
 .mc p { margin: 0; }
-.mc :where(.mc-seite button:not(.mc-btn, .mc-btn2, .mc-rund, .mc-segment button, .mc-alt button)) { color: inherit; font-size: 16px; cursor: pointer; border: 0; background: none; padding: 0; text-align: left; }
+.mc :where(.mc-seite button:not(.mc-btn, .mc-btn2, .mc-rund, .mc-segment button)) { color: inherit; font-size: 16px; cursor: pointer; border: 0; background: none; padding: 0; text-align: left; }
 
 .mc-z1 { background: var(--mc-z1); }
 .mc-z2 { background: var(--mc-z2); }
@@ -145,4 +145,5 @@ html[data-mc-theme='light'] { --mc-z1: #A9BBC6; --mc-z2: #6C9BC4; --mc-z3: #2C68
   .mc-woche { flex: 3 1 600px; }
   .mc-wochenbereich > .mc-platz { flex: 1 1 320px; }
 }
-.mc .mc-tauschstatus [role='status'] button { display: block; min-height: 44px; margin-left: 0 !important; padding: 0 !important; background: none; border: 0; color: var(--mc-acc); font-size: 14px !important; font-weight: 600; }
+.mc-warnung { color: var(--mc-acc); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.mc .mc-tauschstatus [role='status'] button { display: block; margin-top: 8px; }

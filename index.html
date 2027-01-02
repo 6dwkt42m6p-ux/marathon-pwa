@@ -1,28 +1,26 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-mc-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Marathon Coach" />
-    <meta name="theme-color" content="#1C2333" />
-    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <meta name="theme-color" content="#0D151A" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
     <title>Marathon Coach</title>
-    <!-- T-346: Darstellung der neuen Ansicht vor dem ersten Bild setzen (Spiegel von src/lib/ansicht.ts). -->
+    <!-- T-346: Darstellung vor dem ersten Bild setzen (Spiegel von src/lib/ansicht.ts). -->
     <style>
       html[data-mc-theme='dark'] body { background: #0D151A; }
       html[data-mc-theme='light'] body { background: #EDF1F3; }
     </style>
     <script>
       try {
-        if (localStorage.getItem('mc_neue_ansicht') === '1') {
-          var d = localStorage.getItem('mc_darstellung')
-          var hell = d === 'hell' || (d === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)
-          document.documentElement.dataset.mcTheme = hell ? 'light' : 'dark'
-          document.querySelector('meta[name="theme-color"]').content = hell ? '#EDF1F3' : '#0D151A'
-        }
-      } catch (e) { /* Speicher gesperrt: alte Ansicht */ }
+        var d = localStorage.getItem('mc_darstellung')
+        var hell = d === 'hell' || (d === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)
+        document.documentElement.dataset.mcTheme = hell ? 'light' : 'dark'
+        document.querySelector('meta[name="theme-color"]').content = hell ? '#EDF1F3' : '#0D151A'
+      } catch (e) { /* Speicher gesperrt: React setzt die Darstellung */ }
     </script>
   </head>
   <body>

@@ -1,4 +1,4 @@
-// Inhalt: Hash-Adressen der neuen Ansicht (#/plan/2026-W52[.So-0], #/plan/uebersicht, #/einheiten/<id>, #/form/tempo|prognose, #/profil).
+// Inhalt: Hash-Adressen (#/plan/2026-W52[.So-0], #/plan/uebersicht, #/einheiten/<id>, #/form/tempo|prognose, #/profil).
 // Einstieg: parseHash, buildHash, isoWoche.
 
 export type Bereich = 'heute' | 'plan' | 'einheiten' | 'form' | 'profil'

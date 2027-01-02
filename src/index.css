@@ -1,19 +1,17 @@
-/* Minimal global reset — all styling lives in App.css */
+/* Grundregeln außerhalb der Bereiche; alles Weitere in src/ui. Farben aus ui/shell/ui.css (html[data-mc-theme]). */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
+  background: var(--mc-bg, #0D151A); color: var(--mc-ink, #EDF3F6);
+  font-size: 15px; -webkit-font-smoothing: antialiased;
+}
 select { font-family: inherit; }
 
-/* ── Design Tokens (Glassmorphism / Premium Dark) ─── */
-:root {
-  --bg-base:     #0d0d0f;
-  --bg-surface:  rgba(255,255,255,0.06);
-  --bg-overlay:  rgba(255,255,255,0.10);
-  --blur:        blur(12px);
-  --accent-1:    #FF6B35;
-  --accent-2:    #FF9F6B;
-  --accent-grd:  linear-gradient(135deg, #FF6B35, #FF9F6B);
-  --border:      rgba(255,255,255,0.12);
-  --text-1:      #FAFAFA;
-  --text-2:      rgba(250,250,250,0.6);
-  --radius-card: 16px;
+/* Ersatz der Fehlergrenze um die ganze App (steht außerhalb von .mc). */
+.tab-loading { padding: 40px 16px; text-align: center; color: var(--mc-mut, #A3B5BF); font-size: 14px; }
+.btn-small {
+  margin-top: 12px; min-height: 44px; padding: 6px 20px; font: inherit; font-weight: 600; cursor: pointer;
+  background: var(--mc-soft, #22303A); color: var(--mc-ink, #EDF3F6); border: 0; border-radius: 14px;
 }

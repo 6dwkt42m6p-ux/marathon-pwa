@@ -1,4 +1,4 @@
-/* Neue Ansicht (T-346, Apple-Look T-360). Farben nur über Variablen; Umschalten über html[data-mc-theme].
+/* Oberfläche (T-346, Apple-Look T-360). Farben nur über Variablen; Umschalten über html[data-mc-theme].
    Glas nur auf Bedienelementen über dem Inhalt, Karten bleiben deckend. */
 html[data-mc-theme='dark'] {
   color-scheme: dark;
@@ -28,7 +28,7 @@ html[data-mc-theme='light'] {
   color: var(--mc-ink); background: var(--mc-bg);
 }
 @media (display-mode: standalone) { .mc { --mc-hoehe: 100vh; } }
-/* html und body haben overflow: hidden (App.css) und würden den gewonnenen Rand wieder abschneiden. */
+/* html und body haben overflow: hidden (index.css) und würden den gewonnenen Rand wieder abschneiden. */
 @media (display-mode: standalone) { html[data-mc-theme], html[data-mc-theme] body { height: 100vh; } }
 .mc button, .mc input, .mc select, .mc textarea { font-family: inherit; }
 .mc :is(button, input, select, textarea, a, summary, [tabindex]):focus-visible { outline: 3px solid var(--mc-acc); outline-offset: 2px; }
@@ -115,7 +115,6 @@ html[data-mc-theme='light'] .mc-statusleiste { background: #0D151A; }
 
 /* Liste links, festes Feld daneben; wird es zu schmal, rutscht das Feld darunter. */
 .mc-neben { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
-.mc-neben > .mc-alt { flex: 3 1 420px; min-width: 0; }
 .mc-platz { flex: 2 1 340px; min-width: 0; align-self: stretch; }
 .mc-platz:empty { display: none; }
 .mc-feld { position: sticky; top: 16px; max-height: calc(100dvh - 32px); }

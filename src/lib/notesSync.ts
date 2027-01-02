@@ -72,7 +72,7 @@ export function loadPendingNoteMutations(): NoteMutation[] {
   }
 }
 
-// T-170: return value MUST be consumed by the caller (RunDetail.tsx enqueueMutationAndPush) —
+// T-170: return value MUST be consumed by the caller (useNotiz enqueueMutationAndPush) —
 // a `false` means the mutation did NOT make it into the persisted queue. The caller must not
 // treat it as queued (it would silently vanish if the immediate best-effort push also fails).
 // T-260 P-04: a newer mutation for the same activity supersedes all older ones — an older one
@@ -112,7 +112,7 @@ export function compactNoteMutations(list: NoteMutation[]): NoteMutation[] {
 }
 
 // T-260 P-04: remote queue + local pending → payload queue (deduped by ts, compacted per id,
-// local-only `pushed` stripped). Used by every push path (RunDetail, App start, Settings sync).
+// local-only `pushed` stripped). Used by every push path (note, App start, manual sync).
 export function mergeNoteMutationQueue(
   remote: NoteMutation[] | null | undefined,
   local: NoteMutation[],

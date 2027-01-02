@@ -1,5 +1,5 @@
 // Inhalt: AppSettings + localStorage-Helfer (inkl. Notizen und weekOverrides).
-// Einstieg: safeSetItem (quota-sicher, T-170), loadSettings/saveSettings, mergeSettingsForPush,
+// Einstieg: safeSetItem (quota-sicher, T-170), loadSettings/saveSettings,
 //   mergeRemoteSettings, resolvePreRaceEnabled, resolveRaceTargets, load/save/deleteNote,
 //   applyRemoteWeekOverrides, subscribe/notifyWeekState, mark/clear/isWeekOverridePending, weekOverridePendingStamp, pendingWeekOverrideMaps, holdWeekOverridePending, isWeekOverrideHeld, swapsToMap, saveWeekMap, effectiveWeekOverrides, sameMap, STORAGE_WARNING_KEY.
 // Regeln: neutrale Basis — importiert KEINE andere lib-Datei (Evict per registerEvictCallback).
@@ -104,7 +104,7 @@ export function resolvePreRaceEnabled(
   return localValue
 }
 
-// T-220: `resolveRaceTargets` — VdotPaces.tsx used to evaluate the target VDOT/card titles
+// T-220: `resolveRaceTargets` — the old pace view used to evaluate the target VDOT/card titles
 // against hardcoded constants (89*60+59 / 179*60+59, i.e. 1:29:59 / 2:59:59) instead of the
 // athlete's actual Desktop profile target time. Desktop now writes `raceTargetSec1`/
 // `raceTargetSec2` (int seconds; raceTargetSec1: null when Event 1 is disabled) into the sync
@@ -114,7 +114,7 @@ export function resolvePreRaceEnabled(
 // older sync.json snapshots, and any malformed/non-number value on the untyped wire format).
 //
 // Whether the Event-1 card is shown at all is decided separately, by
-// `resolvePreRaceEnabled`/`preRaceActive` in VdotPaces.tsx — Desktop already signals "no Event
+// `resolvePreRaceEnabled`/`preRaceActive` in the pace view — Desktop already signals "no Event
 // 1" via `preRaceEnabled: false` there. This resolver's only job is producing a valid target
 // time + title for whichever cards ARE rendered, so it always falls back rather than
 // propagating `null` into `vdotFromRace()`.
@@ -169,30 +169,11 @@ export function resolveRaceTargets(
   }
 }
 
-// T-182 Phase B review fix (Bug 1): `handleSave()` in Settings.tsx used to push the entire
-// local `s` state as a full replacement for the sync `settings` block — a stale local
-// preRaceEnabled could silently overwrite a fresh Desktop `false`. Desktop is the SSoT for
-// preRaceEnabled (the checkbox is disabled/read-only in the UI); every OTHER settings key is
-// still PWA-user-editable (raceDate1/raceDate2 render as enabled date pickers in Settings.tsx —
-// only the preRaceEnabled checkbox is disabled) so those must come from the local edit, not get
-// frozen to whatever the Desktop last wrote. Pure so the merge semantics are unit-testable
-// without mounting Settings.tsx (this repo has no .tsx component tests — lib-level only).
-export function mergeSettingsForPush(
-  local: AppSettings,
-  baseSettings: Record<string, unknown> | null | undefined,
-): Record<string, unknown> {
-  return {
-    ...(baseSettings ?? {}),
-    ...local,
-    preRaceEnabled: resolvePreRaceEnabled(local.preRaceEnabled, baseSettings ?? null),
-  }
-}
-
 // T-221: allowlist of keys mergeRemoteSettings is permitted to adopt from the untyped remote
 // settings blob — mirrors the AppSettings interface field-for-field. `satisfies
 // Record<keyof AppSettings, true>` fails to compile if a future AppSettings field is added here
 // without also being added there (or vice versa), so the two can't silently drift. Without this,
-// ANY remote key spread onto local AppSettings (e.g. TodayWorkout.tsx used to push a nested
+// ANY remote key spread onto local AppSettings (e.g. the old today view used to push a nested
 // `event1`/`event2`/duplicate `vdot` before T-221 removed that) — foreign keys landed as extra
 // properties on the persisted `coach_settings` object.
 const APP_SETTINGS_KEYS = {
@@ -205,7 +186,7 @@ const APP_SETTINGS_KEYS = {
 // `data.settings` (untyped JSON from sync.json) over the local AppSettings and cast the
 // result — `raceDate1: null` (Event 1 disabled on the Desktop, T-182 Phase A) landed unchanged
 // in the non-nullable `AppSettings.raceDate1: string` and got persisted to localStorage, which
-// then fed `new Date(null)` = epoch in VdotPaces.tsx. Root-cause fix: strip null/undefined
+// then fed `new Date(null)` = epoch in the pace view. Root-cause fix: strip null/undefined
 // values from the remote object before merging — no AppSettings field is nullable by schema, so
 // a `null` from the Desktop means "no opinion, keep the local value", never "erase it".
 // T-221: additionally restricted to APP_SETTINGS_KEYS — a remote key outside the AppSettings
@@ -273,7 +254,7 @@ export function loadNote(activityId: number): ActivityNote | null {
   }
 }
 
-// T-170: return value MUST be consumed by callers (RunDetail.tsx) — a `false` means the note
+// T-170: return value MUST be consumed by callers (useNotiz) — a `false` means the note
 // was NOT persisted; showing a "gespeichert" confirmation regardless would silently lose data.
 export function saveNote(activityId: number, text: string, rating: number, fuel?: FuelLog | null): boolean {
   const note: ActivityNote = { text, rating, savedAt: new Date().toISOString() }

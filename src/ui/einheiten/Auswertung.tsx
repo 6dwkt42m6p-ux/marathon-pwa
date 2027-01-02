@@ -1,6 +1,6 @@
 // Inhalt: Auswertung einer Einheit — Ergebnis mit Belegen und Korrektur, Verlauf, Belastungen, Einteilung, Puls, Runden.
 // Einstieg: default export Auswertung (Lauf, Radfahrt, Wanderung).
-// Regeln: nur Anzeige; Rechnungen in lib/ und components/useLaufAnalyse, Texte in lib/einheitAuswertung.
+// Regeln: nur Anzeige; Rechnungen in lib/ und hooks/useLaufAnalyse, Texte in lib/einheitAuswertung.
 
 import type { ReactNode } from 'react'
 import Anteil from '../bausteine/Anteil'
@@ -9,9 +9,9 @@ import Linie from '../bausteine/Linie'
 import Mehr from '../bausteine/Mehr'
 import Korrektur from './Korrektur'
 import { dauer } from '../bausteine/format'
-import { useLaufAnalyse } from '../../components/useLaufAnalyse'
-import { executionSlot, planCheck, type TestRunResult } from '../../components/RunDetail'
-import { bewerteAktivitaet, type BewertungEingabe } from '../../components/analysis/bewertung'
+import { useLaufAnalyse } from '../../hooks/useLaufAnalyse'
+import { executionSlot, planCheck, type TestRunResult } from '../../lib/planCheck'
+import { bewerteAktivitaet, type BewertungEingabe } from '../../lib/bewertung'
 import { dataQualityScore, executionBadgeParts } from '../../lib/analytics'
 import { abschnitte, belege, bloecke, einfach, ergebnis, erkanntText, runden, zonenZeit } from '../../lib/einheitAuswertung'
 import { zahl } from '../../lib/einheitText'

@@ -1,11 +1,11 @@
-// Inhalt: Props, die App.tsx an die neue Ansicht durchreicht.
+// Inhalt: Props, die App.tsx an die Oberfläche durchreicht.
 
 import type { AppSettings } from '../../lib/storage'
 import type { SyncedThreshold } from '../../lib/strava'
 import type { Darstellung } from '../../lib/ansicht'
 import type { Route } from './route'
 
-/** Was App.tsx an die neue Ansicht durchreicht — Zustand und Sync bleiben dort. */
+/** Was App.tsx an die Oberfläche durchreicht — Zustand und Sync bleiben dort. */
 export interface AppDaten {
   settings: AppSettings
   onUpdate: (s: AppSettings) => void
@@ -18,7 +18,6 @@ export interface AppDaten {
   online: boolean
   speicherWarnung: string | null
   onWarnungZu: () => void
-  onAlteAnsicht: () => void
 }
 
 export interface BereichProps extends AppDaten {

@@ -1,4 +1,4 @@
-// Inhalt: Wochen und Tage der neuen Ansicht — Plan und Gelaufenes nebeneinander (T-347).
+// Inhalt: Wochen und Tage der Wochenansicht — Plan und Gelaufenes nebeneinander (T-347).
 // Einstieg: wochenListe (alle Wochen, auch ohne Plan), wochenTage (Einträge je Tag), verschiebeRegel, phasenGruppen.
 // Regeln: nur Zuordnung für die Anzeige und Sperren beim Verschieben, keine Trainingsrechnung; Wochen ohne Plan bleiben leer (plan = null).
 

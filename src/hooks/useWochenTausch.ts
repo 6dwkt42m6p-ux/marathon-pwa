@@ -1,4 +1,4 @@
-// Inhalt: Schreibwege von Heute (alte und neue Ansicht): Wochen-Tausch und Neuberechnungs-Wunsch.
+// Inhalt: Schreibwege von Heute und Plan: Wochen-Tausch und Neuberechnungs-Wunsch.
 // Einstieg: useWochenTausch(weekKey, setWeekMap) -> speichere(map); usePlanNeuberechnung(settings).
 
 import { useCallback, useEffect, useRef } from 'react'
