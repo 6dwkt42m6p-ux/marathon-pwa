@@ -56,21 +56,25 @@ export function evictAllStreamLapsCaches(): void {
 // errors — module-load side effect, see storage.ts registerEvictCallback doc comment.
 registerEvictCallback(evictAllStreamLapsCaches)
 
-// T-163: keep stream/laps caches only for the N most recent activities.
-// Called after the bulk analytics fetch so the cache never grows unboundedly.
-export function capStreamLapsCaches(maxActivities = STREAM_CACHE_MAX): void {
-  // Load activity list to determine recency order
+// Ids der neuesten Aktivitäten; null = Liste unlesbar, dann nichts löschen.
+export function neuesteAktivitaeten(max: number): Set<string> | null {
   let acts: StravaActivity[] = []
   try {
     const raw = localStorage.getItem(ACTS_KEY)
     acts = raw ? JSON.parse(raw) : []
-  } catch { return }
-
+  } catch { return null }
   // Sort descending by start_date (UTC ISO string compare is safe for lexicographic sort)
   const sorted = [...acts].sort((a, b) =>
     String(b.start_date).localeCompare(String(a.start_date))
   )
-  const keepIds = new Set(sorted.slice(0, maxActivities).map(a => String(a.id)))
+  return new Set(sorted.slice(0, max).map(a => String(a.id)))
+}
+
+// T-163: keep stream/laps caches only for the N most recent activities.
+// Called after the bulk analytics fetch so the cache never grows unboundedly.
+export function capStreamLapsCaches(maxActivities = STREAM_CACHE_MAX): void {
+  const keepIds = neuesteAktivitaeten(maxActivities)
+  if (!keepIds) return
 
   const keysToRemove: string[] = []
   for (let i = 0; i < localStorage.length; i++) {
@@ -130,7 +134,7 @@ export function getCachedActivities(): StravaActivity[] {
   return loadCachedActivities()
 }
 
-// ── Activity Streams — persistent localStorage cache + 429-safe fetch ────────
+// ── Activity Streams in localStorage: Altbestand und Ausweichablage für verlaufCache ────────
 
 // Cache key functions — exported so tests can pre-populate and verify cache behaviour.
 // Streams and laps for a completed activity are immutable → no TTL needed.

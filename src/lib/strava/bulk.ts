@@ -3,13 +3,14 @@
 //   -> Work-Splits; neueste zuerst, sequentiell, kein Abruf mehr nach 429/Netzfehler/Budget, danach Cache-Kappung.
 // Einstieg: loadAnalyticsStreams, abrufBudget, ANALYTICS_RESULT_KEY, ANALYTICS_ALGO_VERSION,
 //   StrideDataEntry, BulkAnalyticsResult.
-// Regeln: importiert ./auth, ./cache, ./api, ./classify, ../vdot, ../durability, ../storage.
+// Regeln: importiert ./auth, ./cache, ./verlaufCache, ./api, ./classify, ../vdot, ../durability, ../storage.
 // T-287: durability.ts importiert aus ./strava/parse (nicht dem Index) — kein Modulzyklus mehr.
 import { analyzeWorkoutLaps } from '../vdot'
 import { durabilityRecordForRun, hasDurability, upsertDurability } from '../durability'
 import { safeSetItem } from '../storage'
 import { getValidToken } from './auth'
-import { ACTS_KEY, capStreamLapsCaches, _loadCachedStream, _loadCachedLaps } from './cache'
+import { ACTS_KEY } from './cache'
+import { kappeVerlaeufe, liesRunden, liesVerlauf } from './verlaufCache'
 import { _fetchStreams429, _fetchLaps429 } from './api'
 import { detectStrides } from './classify'
 import type { StravaActivity, RunSummary } from './types'
@@ -23,7 +24,7 @@ export interface StrideDataEntry {
 }
 
 // T-260 P-03: compact per-run bulk-loader result, persisted independently of the (capped, large)
-// stream/laps caches — a run whose stream was evicted by capStreamLapsCaches is not re-fetched on
+// stream/laps caches — a run whose stream was evicted by kappeVerlaeufe is not re-fetched on
 // every Analyse visit. `strides`/`splits`: undefined = not computed yet, null = computed, nothing
 // found. `v` = VDOT at computation time; kept for older runs on purpose (historic entries keep the
 // state of their time, cf. gotchas "Persistierungs-Pfade"). `sk`/`lk` = alle Eingaben der Rechnung:
@@ -106,7 +107,7 @@ export interface BulkAnalyticsResult {
  * the provided run sets, newest first. Fetches sequentially to avoid rate-limit storms.
  * HTTP 429, a network error or an exhausted budget stop further requests (`partial:true`);
  * everything already on the device is still evaluated.
- * Cache-hits never trigger a fetch — the persistent localStorage cache means
+ * Cache-hits never trigger a fetch — the persistent device cache means
  * each activity is only fetched once across sessions.
  *
  * @param allRuns        All runs (used for stream fetch + stride detection)
@@ -153,7 +154,7 @@ export async function loadAnalyticsStreams(
     const persisted = _loadRunAnalytics(run.id)
     const key = strideKey(run, vdot)
     const aktuell = persisted?.sk === key && (!persisted.dur || hasDurability(run.id))
-    const cachedStream = aktuell ? null : _loadCachedStream(run.id)
+    const cachedStream = aktuell ? null : await liesVerlauf(run.id)
     let result = cachedStream
     if (!cachedStream) {
       // T-260 P-03: stream evicted by the cache cap but result already persisted → no request.
@@ -193,7 +194,7 @@ export async function loadAnalyticsStreams(
     if (signal?.aborted) { partial = true; break }
     const persisted = _loadRunAnalytics(run.id)
     const key = lapsKey(vdot)
-    const cachedLaps = persisted?.lk === key ? null : _loadCachedLaps(run.id)
+    const cachedLaps = persisted?.lk === key ? null : await liesRunden(run.id)
     let laps = cachedLaps
     if (!cachedLaps) {
       if (persisted && persisted.splits !== undefined) {
@@ -223,7 +224,7 @@ export async function loadAnalyticsStreams(
 
   // T-163: cap stream/laps caches after bulk fetch to prevent iOS quota exhaustion.
   // Streams are always re-fetchable; capping here keeps storage within ~5 MB iOS limit.
-  capStreamLapsCaches()
+  await kappeVerlaeufe()
   _pruneRunAnalytics()
 
   return { strideDataById, workSplits, partial, fetched, total }

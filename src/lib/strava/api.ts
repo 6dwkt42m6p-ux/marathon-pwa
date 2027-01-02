@@ -5,11 +5,12 @@
 //   secsSinceLastSync/SYNC_MIN_INTERVAL_SEC, fetchActivityStreams, fetchActivityLaps.
 // Abschnitte: Fehlerklasse · Sync-Zeitstempel · Aktivitaetsliste · Streams/Laps-Fetcher.
 // Intern (fuer bulk, nicht im Index): _fetchStreams429/_fetchLaps429, Fetch*Result.
-// Regeln: importiert ../netz, ../autoFehler, ./auth, ./cache, ./types. Basis-URL nur hier (STRAVA_API_BASE, T-117).
+// Regeln: importiert ../netz, ../autoFehler, ./auth, ./cache, ./verlaufCache, ./types. Basis-URL nur hier (STRAVA_API_BASE, T-117).
 import { loeseFehler } from '../autoFehler'
 import { fetchMitFrist } from '../netz'
 import { getValidToken } from './auth'
-import { loadCachedActivities, saveCachedActivities, _loadCachedStream, _cacheStream, _loadCachedLaps, _cacheLaps } from './cache'
+import { loadCachedActivities, saveCachedActivities } from './cache'
+import { liesRunden, liesVerlauf, merkeRunden, merkeVerlauf, verlaufStand } from './verlaufCache'
 import type { StravaActivity, ActivityStreams } from './types'
 
 // Thrown by fetchActivitiesAfter (and propagated through syncActivities) when Strava returns
@@ -137,7 +138,7 @@ export async function fetchActivityStreams(activityId: number): Promise<FetchStr
   // Delegiert an den 429-bewussten Fetcher: reicht den 'rate_limited'-Sentinel durch, statt
   // 429 (wie früher) still als null zu maskieren (T-129). Entfernt zugleich das Duplikat der
   // Fetch/Parse/Cache-Logik — war eine Kopie von _fetchStreams429.
-  const cached = _loadCachedStream(activityId)   // T-259 P-07: Cache vor Token (offline lesbar)
+  const cached = await liesVerlauf(activityId)   // T-259 P-07: Cache vor Token (offline lesbar)
   if (cached) return cached
   const token = await getValidToken()
   if (!token) return null
@@ -147,7 +148,7 @@ export async function fetchActivityStreams(activityId: number): Promise<FetchStr
 // Strava lap raw data — variable structure, parsed in analyzeWorkoutLaps()
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function fetchActivityLaps(activityId: number): Promise<FetchLapsResult> {
-  const cached = _loadCachedLaps(activityId)   // T-259 P-07: Cache vor Token
+  const cached = await liesRunden(activityId)   // T-259 P-07: Cache vor Token
   if (cached) return cached
   const token = await getValidToken()
   if (!token) return null
@@ -156,7 +157,8 @@ export async function fetchActivityLaps(activityId: number): Promise<FetchLapsRe
 
 // 429-aware internal fetchers — return 'rate_limited' sentinel on HTTP 429.
 export async function _fetchStreams429(id: number, token: string): Promise<FetchStreamResult> {
-  const cached = _loadCachedStream(id)
+  const stand = verlaufStand()
+  const cached = await liesVerlauf(id)
   if (cached) return cached
   const keys = 'time,velocity_smooth,heartrate,altitude,distance'
   const res = await fetchMitFrist(
@@ -175,12 +177,13 @@ export async function _fetchStreams429(id: number, token: string): Promise<Fetch
     altitude:        raw.altitude?.data,
     distance:        raw.distance?.data,
   }
-  _cacheStream(id, streams)
+  await merkeVerlauf(id, streams, stand)
   return streams
 }
 
 export async function _fetchLaps429(id: number, token: string): Promise<FetchLapsResult> {
-  const cached = _loadCachedLaps(id)
+  const stand = verlaufStand()
+  const cached = await liesRunden(id)
   if (cached) return cached
   const res = await fetchMitFrist(
     `${STRAVA_API_BASE}/activities/${id}/laps`,
@@ -190,6 +193,6 @@ export async function _fetchLaps429(id: number, token: string): Promise<FetchLap
   if (res.status === 404) return []
   if (!res.ok) return null
   const laps = await res.json()
-  _cacheLaps(id, laps)
+  await merkeRunden(id, laps, stand)
   return laps
 }

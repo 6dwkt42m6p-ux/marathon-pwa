@@ -7,7 +7,7 @@ import Fehlergrenze from './ui/shell/Fehlergrenze'
 import { hasToken, fetchSync, fetchSyncFresh, ladeSyncKopie, onAppResume, type SyncData } from './lib/githubSync'
 import { flushPendingSync } from './lib/syncActions'
 import { meldeFehler } from './lib/autoFehler'
-import { activitiesRevision, subscribeActivities, syncActivities, isAuthenticated, STRAVA_REAUTH_KEY, secsSinceLastSync, SYNC_MIN_INTERVAL_SEC, type SyncedThreshold, getStorageWarning, clearStorageWarning } from './lib/strava'
+import { activitiesRevision, subscribeActivities, syncActivities, isAuthenticated, loescheVerlaeufe, zieheVerlaeufeUm, STRAVA_REAUTH_KEY, secsSinceLastSync, SYNC_MIN_INTERVAL_SEC, type SyncedThreshold, getStorageWarning, clearStorageWarning } from './lib/strava'
 import { selectEffectiveVdot } from './lib/vdot'
 
 export default function App() {
@@ -32,6 +32,11 @@ export default function App() {
       window.removeEventListener('online',  handleOnline)
       window.removeEventListener('offline', handleOffline)
     }
+  }, [])
+
+  // Getrennt: ein beim Trennen gescheitertes Löschen nachholen. Sonst Altbestand nach IndexedDB übernehmen.
+  useEffect(() => {
+    void (isAuthenticated() || localStorage.getItem(STRAVA_REAUTH_KEY) ? zieheVerlaeufeUm() : loescheVerlaeufe())
   }, [])
 
   // App-level Strava activity sync: runs on mount and on visibility regain

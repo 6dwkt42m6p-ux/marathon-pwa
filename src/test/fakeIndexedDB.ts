@@ -1,4 +1,4 @@
-// Kleiner IndexedDB-Ersatz für jsdom: ein Objektspeicher je Name, get/put/delete/getAllKeys, Ergebnisse asynchron.
+// Kleiner IndexedDB-Ersatz für jsdom: ein Objektspeicher je Name, get/put/delete (auch Bereich {von, bis})/getAllKeys, Ergebnisse asynchron.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface FakeIDB { laeden: Map<string, Map<string, unknown>>; fehlerBeim: 'open' | 'put' | null; haengt: boolean; indexedDB: IDBFactory }
 
@@ -25,7 +25,9 @@ export function fakeIndexedDB(): FakeIDB {
       tx.objectStore = () => ({
         get: (k: string) => anfrage(() => structuredClone(laden.get(k))),
         put: (v: unknown, k: string) => { const kopie = structuredClone(v); return anfrage(() => { laden.set(k, kopie) }, 'put') },
-        delete: (k: string) => anfrage(() => { laden.delete(k) }),
+        delete: (k: string | { von: string; bis: string }) => anfrage(() => {
+          for (const x of [...laden.keys()]) if (typeof k === 'string' ? x === k : x >= k.von && x <= k.bis) laden.delete(x)
+        }),
         getAllKeys: () => anfrage(() => [...laden.keys()]),
       })
       return tx

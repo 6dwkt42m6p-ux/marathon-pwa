@@ -3,11 +3,12 @@
 //   Worker-Proxy (Secret nie im Bundle), Trennen inkl. Cache-Loeschung.
 // Einstieg: getAuthUrl, parseOAuthCallback, exchangeCode, getValidToken, clearTokens,
 //   isAuthenticated, loadTokens/saveTokens, REDIRECT_URI, STRAVA_REAUTH_KEY.
-// Regeln: importiert storage.ts, netz.ts, autoFehler.ts, ./cache, ./types; nie ./api oder ./bulk (zyklenfrei).
+// Regeln: importiert storage.ts, netz.ts, autoFehler.ts, ./cache, ./verlaufCache, ./types; nie ./api oder ./bulk (zyklenfrei).
 import { safeSetItem } from '../storage'
 import { loeseFehler } from '../autoFehler'
 import { fetchMitFrist } from '../netz'
 import { removeCachedActivities, evictAllStreamLapsCaches } from './cache'
+import { loescheVerlaeufe } from './verlaufCache'
 import type { StravaTokens } from './types'
 
 const CLIENT_ID     = import.meta.env.VITE_STRAVA_CLIENT_ID || ''
@@ -94,6 +95,7 @@ export function clearTokens(): void {
   removeCachedActivities()
   localStorage.removeItem(STRAVA_REAUTH_KEY)
   evictAllStreamLapsCaches()
+  void loescheVerlaeufe()
   if (typeof caches !== 'undefined' && caches) {
     try { void caches.delete('strava-api').catch(() => {}) } catch {}
   }

@@ -2,12 +2,11 @@
 // Einstieg: useLaufAnalyse({ act, vdot, testRuns, struktur, ausCache }) — genutzt von src/ui/einheiten.
 // Regeln: Abruf über lib/strava (Cache zuerst); eine Korrektur des Nutzers wirkt erst hier beim Lesen.
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
-  fetchActivityStreams, fetchActivityLaps, classifyWorkoutStructure, localISODate,
+  fetchActivityStreams, fetchActivityLaps, liesVerlauf, classifyWorkoutStructure, localISODate,
   type ActivitySummary, type WorkoutClassification, type ActivityStreams,
 } from '../lib/strava'
-import { _loadCachedStream } from '../lib/strava/cache'
 import { testVdotAnchors, vdotAt } from '../lib/vdotAt'
 import { analyzeWorkoutLaps, type WorkoutLapAnalysis } from '../lib/vdot'
 import type { WorkoutStrukturDaten } from '../lib/plan'
@@ -26,12 +25,23 @@ interface Args {
 }
 
 export function useLaufAnalyse({ act, vdot, testRuns, struktur, ausCache }: Args) {
-  const [streams,        setStreams]        = useState<ActivityStreams | null>(() => ausCache ? _loadCachedStream(act.id) : null)
-  const [loadingStream,  setLoadingStream]  = useState(false)
+  const [streams,        setStreams]        = useState<ActivityStreams | null>(null)
+  const [loadingStream,  setLoadingStream]  = useState(!!ausCache)
   const [streamErr,      setStreamErr]      = useState<string | null>(null)
   const [lapData,        setLapData]        = useState<WorkoutLapAnalysis | null>(null)
   const [loadingLaps,    setLoadingLaps]    = useState(false)
   const [lapErr,         setLapErr]         = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!ausCache) return
+    let da = true
+    void liesVerlauf(act.id).then(s => {
+      if (!da) return
+      if (s) setStreams(s)
+      setLoadingStream(false)
+    })
+    return () => { da = false }
+  }, [act.id, ausCache])
 
   // T-344: Klassifikation, Plan-Abgleich und Auswertung mit dem VDOT des Lauftags (Python vdot_at).
   const runVdot = vdotAt(localISODate(act.date), testVdotAnchors(testRuns), vdot)

@@ -1,5 +1,5 @@
 // Inhalt: Schlüssel-Wert-Ablage in IndexedDB für große Daten; localStorage ist auf dem iPhone auf rund 5 MB begrenzt.
-// Einstieg: liesAblage, schreibeAblage, loescheAblage (alle Promise, Schreiben gilt erst nach `complete`).
+// Einstieg: liesAblage, schreibeAblage, loescheAblage, schluesselAblage, loescheAblageBereich (alle Promise, Schreiben gilt erst nach `complete`).
 // Regeln: importiert keine andere lib-Datei. Fehlende oder hängende Datenbank lehnt ab, blockiert aber nie:
 //   Aufrufer behandeln die Ablage als verzichtbar.
 
@@ -58,3 +58,7 @@ async function vorgang<T>(modus: IDBTransactionMode, tu: (s: IDBObjectStore) => 
 export const liesAblage = (key: string): Promise<unknown> => vorgang('readonly', s => s.get(key))
 export const schreibeAblage = (key: string, wert: unknown): Promise<void> => vorgang('readwrite', s => s.put(wert, key))
 export const loescheAblage = (key: string): Promise<void> => vorgang('readwrite', s => s.delete(key))
+export const schluesselAblage = (): Promise<string[]> => vorgang('readonly', s => s.getAllKeys())
+/** Alles mit diesem Anfang in einem Zug löschen. */
+export const loescheAblageBereich = (anfang: string): Promise<void> =>
+  vorgang('readwrite', s => s.delete(IDBKeyRange.bound(anfang, `${anfang}\uffff`)))
