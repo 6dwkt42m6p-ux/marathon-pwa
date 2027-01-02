@@ -5,6 +5,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { liesAblage, loescheAblage, schreibeAblage } from './ablage'
+import { parseMacLauf, type MacLauf } from './macLauf'
 import type { SyncData } from './githubSync'
 
 const KEY = 'sync_kopie'
@@ -18,9 +19,11 @@ export interface Abgleich {
   zustand: 'unbekannt' | 'laedt' | 'frisch' | 'alt'
   geladenAm: number | null
   fehler: unknown
+  /** Zustand des Hintergrundlaufs aus demselben Stand (T-366) */
+  mac: MacLauf | null
 }
 
-const LEER: Abgleich = { zustand: 'unbekannt', geladenAm: null, fehler: null }
+const LEER: Abgleich = { zustand: 'unbekannt', geladenAm: null, fehler: null, mac: null }
 let _stand = LEER
 const _hoerer = new Set<() => void>()
 
@@ -37,7 +40,8 @@ export function useAbgleich(): Abgleich {
 export function meldeLaden(): void {
   if (_stand.geladenAm === null || Date.now() - _stand.geladenAm > ALT_AB_MS) setze({ zustand: 'laedt' })
 }
-export const meldeFrisch = (): void => setze({ zustand: 'frisch', geladenAm: Date.now(), fehler: null })
+export const meldeFrisch = (data: SyncData): void =>
+  setze({ zustand: 'frisch', geladenAm: Date.now(), fehler: null, mac: parseMacLauf(data.runner) })
 export const meldeAlt = (fehler: unknown): void => setze({ zustand: 'alt', fehler })
 
 const istObjekt = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -56,7 +60,7 @@ function pruefe(roh: unknown): Kopie | null {
 export async function liesKopie(): Promise<Kopie | null> {
   try {
     const kopie = pruefe(await liesAblage(KEY))
-    if (kopie && _stand.geladenAm === null) setze({ geladenAm: kopie.geladenAm })
+    if (kopie && _stand.geladenAm === null) setze({ geladenAm: kopie.geladenAm, mac: parseMacLauf(kopie.data.runner) })
     return kopie
   } catch { return null }
 }

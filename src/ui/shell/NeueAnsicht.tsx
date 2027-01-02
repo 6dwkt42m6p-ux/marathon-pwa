@@ -85,7 +85,7 @@ export default function NeueAnsicht(daten: AppDaten) {
             )}
           </header>
 
-          <Hinweise online={daten.online} />
+          <Hinweise online={daten.online} onProfil={bereich === 'profil' ? undefined : () => gehe({ bereich: 'profil' })} />
           {daten.speicherWarnung && (
             <div className="mc-hinweis" role="alert">
               <span>Speicher voll, Detaildaten aufgeräumt. Bitte Website-Daten bereinigen, falls das Problem anhält.</span>

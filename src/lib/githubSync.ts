@@ -128,6 +128,7 @@ export interface SyncData {
   // T-351: Stand der Einstellungen (Mac) und App→Mac-Warteschlange; `profile` ungeprüft, nur über appSettings lesen.
   profile?:               unknown
   settingsMutations?:     import('./appSettings').SettingsMutation[]
+  runner?:                unknown   // T-366: Zustand des Hintergrundlaufs; ungeprüft, nur über macLauf lesen
   lastModified?:          string
   lastDevice?:            'pwa' | 'streamlit'
   // T-184: Desktop-resolved per-activity weather (id-as-string → °C), same rolling 52-week
@@ -300,7 +301,7 @@ async function _fetchCurrent(): Promise<{ data: SyncData; sha: string } | null> 
 
 function _merkeStand(data: SyncData): void {
   _letzter = data
-  meldeFrisch()
+  meldeFrisch(data)
   void sichereKopie(data)
 }
 

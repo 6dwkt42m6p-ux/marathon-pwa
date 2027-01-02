@@ -11,6 +11,8 @@ import type { useGeraeteSync } from '../../hooks/useGeraeteSync'
 import { useStravaVerbindung } from '../../hooks/useStravaVerbindung'
 import { hasToken, SYNC_REPO } from '../../lib/githubSync'
 import { activeInjuryBreak, effectiveWindow, type InjurySeverity } from '../../lib/injury'
+import { zeitText } from '../../lib/macLauf'
+import { useAbgleich } from '../../lib/syncKopie'
 import { localISODate, REDIRECT_URI } from '../../lib/strava'
 
 type Sync = ReturnType<typeof useGeraeteSync>
@@ -91,11 +93,13 @@ export function Strava() {
 }
 
 export function Abgleich({ s }: { s: Sync }) {
+  const { mac } = useAbgleich()
   return (
     <Karte titel="Geräte-Abgleich">
       {hasToken() ? (
         <>
           <div className="mc-m">Eingerichtet. Änderungen gehen automatisch an deinen Mac.</div>
+          {mac && <div className="mc-m">Mac zuletzt gemeldet: {zeitText(mac.at)}</div>}
           <Rueckfrage knopf="Zugang entfernen" ja="Ja, entfernen" onJa={s.handleClearToken}
             frage="Zugang entfernen? Der Plan vom Mac wird von diesem Gerät gelöscht, und Änderungen werden nicht mehr gesendet. Für den Abgleich brauchst du dann wieder einen GitHub-Token.">
             <Knopf disabled={s.ghSyncing} onClick={() => void s.handleGhSync()}>{s.ghSyncing ? 'Prüft…' : 'Jetzt abgleichen'}</Knopf>
