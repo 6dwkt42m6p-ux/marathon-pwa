@@ -5,7 +5,7 @@
 //   isAuthenticated, loadTokens/saveTokens, REDIRECT_URI, STRAVA_REAUTH_KEY.
 // Regeln: importiert storage.ts, ./cache, ./types; nie ./api oder ./bulk (zyklenfrei).
 import { safeSetItem } from '../storage'
-import { ACTS_KEY, evictAllStreamLapsCaches } from './cache'
+import { removeCachedActivities, evictAllStreamLapsCaches } from './cache'
 import type { StravaTokens } from './types'
 
 const CLIENT_ID     = import.meta.env.VITE_STRAVA_CLIENT_ID || ''
@@ -86,7 +86,7 @@ export function saveTokens(t: StravaTokens): boolean {
 // Token, Aktivitätsliste, Stream/Laps-Caches und der Workbox-Cache 'strava-api'.
 export function clearTokens(): void {
   localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem(ACTS_KEY)
+  removeCachedActivities()
   localStorage.removeItem(STRAVA_REAUTH_KEY)
   evictAllStreamLapsCaches()
   if (typeof caches !== 'undefined' && caches) {

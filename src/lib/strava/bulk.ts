@@ -1,7 +1,7 @@
 // Inhalt: Bulk-Loader fuer Analyse-Streams/Laps mit persistierten Ergebnissen.
 // Zweck: Streams aller Laeufe -> Strides (+ Durability-Cache), Laps der Qualitaetslaeufe
-//   -> Work-Splits; sequentiell, Abbruch bei 429/AbortSignal, danach Cache-Kappung.
-// Einstieg: loadAnalyticsStreams, ANALYTICS_RESULT_KEY, ANALYTICS_ALGO_VERSION,
+//   -> Work-Splits; neueste zuerst, sequentiell, kein Abruf mehr nach 429/Netzfehler/Budget, danach Cache-Kappung.
+// Einstieg: loadAnalyticsStreams, abrufBudget, ANALYTICS_RESULT_KEY, ANALYTICS_ALGO_VERSION,
 //   StrideDataEntry, BulkAnalyticsResult.
 // Regeln: importiert ./auth, ./cache, ./api, ./classify, ../vdot, ../durability, ../storage.
 // T-287: durability.ts importiert aus ./strava/parse (nicht dem Index) — kein Modulzyklus mehr.
@@ -10,7 +10,7 @@ import { durabilityRecordForRun, hasDurability, upsertDurability } from '../dura
 import { safeSetItem } from '../storage'
 import { getValidToken } from './auth'
 import { ACTS_KEY, capStreamLapsCaches, _loadCachedStream, _loadCachedLaps } from './cache'
-import { _fetchStreams429, _fetchLaps429, type FetchStreamResult, type FetchLapsResult } from './api'
+import { _fetchStreams429, _fetchLaps429 } from './api'
 import { detectStrides } from './classify'
 import type { StravaActivity, RunSummary } from './types'
 
@@ -88,6 +88,11 @@ function _pruneRunAnalytics(): void {
   for (const k of toRemove) localStorage.removeItem(k)
 }
 
+/** Verbleibende Strava-Abrufe eines Besuchs; loadAnalyticsStreams zählt herunter. */
+export interface AbrufBudget { streams: number; laps: number }
+// Strava erlaubt 100 Abrufe je 15 Minuten; die übrigen bleiben für Aktivitätsliste und einzelne Einheiten.
+export const abrufBudget = (): AbrufBudget => ({ streams: 30, laps: 10 })
+
 export interface BulkAnalyticsResult {
   strideDataById: Record<string, StrideDataEntry>
   workSplits:     Record<string, number[]>
@@ -98,8 +103,9 @@ export interface BulkAnalyticsResult {
 
 /**
  * Bulk-loads streams (for stride detection) and laps (for VDOT adherence) for
- * the provided run sets. Fetches sequentially to avoid rate-limit storms.
- * On HTTP 429: stops immediately and returns a partial result with `partial:true`.
+ * the provided run sets, newest first. Fetches sequentially to avoid rate-limit storms.
+ * HTTP 429, a network error or an exhausted budget stop further requests (`partial:true`);
+ * everything already on the device is still evaluated.
  * Cache-hits never trigger a fetch — the persistent localStorage cache means
  * each activity is only fetched once across sessions.
  *
@@ -112,6 +118,7 @@ export async function loadAnalyticsStreams(
   qualityRuns:  RunSummary[],
   vdot:         number,
   signal?:      AbortSignal,  // T-260 P-03: effect cleanup aborts — no second parallel loop
+  budget:       AbrufBudget = { streams: Infinity, laps: Infinity },
 ): Promise<BulkAnalyticsResult> {
   const strideDataById: Record<string, StrideDataEntry> = {}
   const workSplits:     Record<string, number[]>        = {}
@@ -124,14 +131,30 @@ export async function loadAnalyticsStreams(
   let token: string | null | undefined
   const getToken = async () => (token === undefined ? (token = await getValidToken()) : token)
 
+  let netz = true
+  // null = nicht geladen; dann steht `partial`, außer Strava hat nur für diese eine Einheit abgelehnt.
+  async function hole<T>(art: keyof AbrufBudget, abruf: (t: string) => Promise<T | null | 'rate_limited'>): Promise<T | null> {
+    const t = netz && budget[art] > 0 ? await getToken() : null
+    if (!t) { partial = true; return null }
+    budget[art]--
+    try {
+      const r = await abruf(t)
+      if (r !== 'rate_limited') return r
+    } catch { /* offline oder Zeitüberschreitung */ }
+    netz = false; partial = true
+    return null
+  }
+  const neuesteZuerst = (runs: RunSummary[]) =>
+    [...runs].sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0))
+
   // ── Phase 1: streams for all runs → stride detection ─────────────────────
-  for (const run of allRuns) {
+  for (const run of neuesteZuerst(allRuns)) {
     if (signal?.aborted) { partial = true; break }
     const persisted = _loadRunAnalytics(run.id)
     const key = strideKey(run, vdot)
     const aktuell = persisted?.sk === key && (!persisted.dur || hasDurability(run.id))
     const cachedStream = aktuell ? null : _loadCachedStream(run.id)
-    let result = cachedStream as FetchStreamResult
+    let result = cachedStream
     if (!cachedStream) {
       // T-260 P-03: stream evicted by the cache cap but result already persisted → no request.
       if (persisted && persisted.strides !== undefined) {
@@ -139,11 +162,8 @@ export async function loadAnalyticsStreams(
         if (persisted.strides) strideDataById[String(run.id)] = persisted.strides
         continue
       }
-      const t = await getToken()
-      if (!t) continue
-      result = await _fetchStreams429(run.id, t)
+      result = await hole('streams', t => _fetchStreams429(run.id, t))
     }
-    if (result === 'rate_limited') { partial = true; break }
     if (!result) continue
     fetched++
 
@@ -169,41 +189,36 @@ export async function loadAnalyticsStreams(
   }
 
   // ── Phase 2: laps for quality sessions → work-splits ─────────────────────
-  if (!partial) {
-    for (const run of qualityRuns) {
-      if (signal?.aborted) { partial = true; break }
-      const persisted = _loadRunAnalytics(run.id)
-      const key = lapsKey(vdot)
-      const cachedLaps = persisted?.lk === key ? null : _loadCachedLaps(run.id)
-      let laps = cachedLaps as FetchLapsResult
-      if (!cachedLaps) {
-        if (persisted && persisted.splits !== undefined) {
-          fetched++
-          if (persisted.splits) workSplits[String(run.id)] = persisted.splits
-          continue
-        }
-        const t = await getToken()
-        if (!t) continue
-        laps = await _fetchLaps429(run.id, t)
+  for (const run of neuesteZuerst(qualityRuns)) {
+    if (signal?.aborted) { partial = true; break }
+    const persisted = _loadRunAnalytics(run.id)
+    const key = lapsKey(vdot)
+    const cachedLaps = persisted?.lk === key ? null : _loadCachedLaps(run.id)
+    let laps = cachedLaps
+    if (!cachedLaps) {
+      if (persisted && persisted.splits !== undefined) {
+        fetched++
+        if (persisted.splits) workSplits[String(run.id)] = persisted.splits
+        continue
       }
-      if (laps === 'rate_limited') { partial = true; break }
-      if (!laps) continue
-      fetched++
-
-      const lapAnalysis = analyzeWorkoutLaps(laps, vdot)
-      let splitsEntry: number[] | null = null
-      if (lapAnalysis) {
-        // Extract pace of interval laps as work-splits (sec/km)
-        const intervalSplits = lapAnalysis.laps
-          .filter(l => l.role === 'interval' && l.paceSec > 0)
-          .map(l => l.paceSec)
-        if (intervalSplits.length > 0) {
-          workSplits[String(run.id)] = intervalSplits
-          splitsEntry = intervalSplits
-        }
-      }
-      _saveRunAnalytics(run.id, { v: vdot, splits: splitsEntry, lk: key })
+      laps = await hole('laps', t => _fetchLaps429(run.id, t))
     }
+    if (!laps) continue
+    fetched++
+
+    const lapAnalysis = analyzeWorkoutLaps(laps, vdot)
+    let splitsEntry: number[] | null = null
+    if (lapAnalysis) {
+      // Extract pace of interval laps as work-splits (sec/km)
+      const intervalSplits = lapAnalysis.laps
+        .filter(l => l.role === 'interval' && l.paceSec > 0)
+        .map(l => l.paceSec)
+      if (intervalSplits.length > 0) {
+        workSplits[String(run.id)] = intervalSplits
+        splitsEntry = intervalSplits
+      }
+    }
+    _saveRunAnalytics(run.id, { v: vdot, splits: splitsEntry, lk: key })
   }
 
   // T-163: cap stream/laps caches after bulk fetch to prevent iOS quota exhaustion.

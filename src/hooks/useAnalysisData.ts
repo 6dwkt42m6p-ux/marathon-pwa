@@ -4,11 +4,16 @@
 // Regeln: UI-State (Aufklappen, Glossar, Notiz-Version) bleibt in src/ui; Rechenlogik in lib/.
 // Logik-Kandidaten fuer lib/ (bewusst nicht verschoben, hier ohne Testabdeckung rein): Wochen-Soll/Fortschritt (progressPct/-Color), maxChartKm.
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useSyncExternalStore } from 'react'
 import {
   getCachedActivities,
   syncActivities,
-  getValidToken,
+  activitiesRevision,
+  subscribeActivities,
+  secsSinceLastSync,
+  SYNC_MIN_INTERVAL_SEC,
+  isAuthenticated,
+  abrufBudget,
   parseRuns,
   parseAllActivities,
   computeWeeklyStats,
@@ -49,7 +54,10 @@ export interface AnalysisArgs {
 }
 
 export function useAnalysisData({ settings, effectiveVdot, syncedFtp, syncedThreshold, workSplitsProp, strideDataByIdProp }: AnalysisArgs) {
-  const [cached, setCached] = useState<StravaActivity[]>(getCachedActivities)
+  const revision = useSyncExternalStore(subscribeActivities, activitiesRevision)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const cached = useMemo<StravaActivity[]>(() => getCachedActivities(), [revision])
+  const [budget] = useState(abrufBudget)  // je Besuch, auch über erneute Läufe des Effekts hinweg
   // T-333: Sync-Plan mit effektiven Tagen (SSoT für die Abweichungs-Bewertung).
   const { data: syncData, plan: syncedPlan, loading: syncLoading } = useSyncData()
   // T-184: explicit useMemo dep below — a sync resolving after the first render must recompute.
@@ -68,14 +76,8 @@ export function useAnalysisData({ settings, effectiveVdot, syncedFtp, syncedThre
 
   // Stale-while-revalidate: show cache immediately, delta-sync in background
   useEffect(() => {
-    let mounted = true
-    getValidToken().then(token => {
-      if (!token) return
-      syncActivities(52).then(fresh => {
-        if (mounted && fresh && fresh.length > 0) setCached(fresh)
-      }).catch(() => {})
-    }).catch(() => {})
-    return () => { mounted = false }
+    if (!isAuthenticated() || secsSinceLastSync() < SYNC_MIN_INTERVAL_SEC) return
+    syncActivities(52).catch(() => {})
   }, [])
 
   const hasStrava   = cached.length > 0
@@ -104,7 +106,7 @@ export function useAnalysisData({ settings, effectiveVdot, syncedFtp, syncedThre
         )
         const qualityRuns = runs.filter(r => qualityIds.has(r.id))
 
-        const result = await loadAnalyticsStreams(runs, qualityRuns, effectiveVdot, ctrl.signal)
+        const result = await loadAnalyticsStreams(runs, qualityRuns, effectiveVdot, ctrl.signal, budget)
         if (!mounted) return
 
         setLocalStrideData(result.strideDataById)

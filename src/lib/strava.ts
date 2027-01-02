@@ -18,7 +18,7 @@ export type { StravaTokens, StravaActivity, RunSummary, ActivitySummary, Activit
 
 export {
   STREAM_CACHE_MAX, evictAllStreamLapsCaches, capStreamLapsCaches, saveCachedActivitiesExported,
-  getCachedActivities, STREAM_CACHE_KEY, LAPS_CACHE_KEY,
+  getCachedActivities, activitiesRevision, subscribeActivities, STREAM_CACHE_KEY, LAPS_CACHE_KEY,
 } from './strava/cache'
 
 export {
@@ -51,8 +51,8 @@ export {
 } from './strava/load'
 export type { AtlCtlResult, SyncedThreshold } from './strava/load'
 
-export { ANALYTICS_RESULT_KEY, ANALYTICS_ALGO_VERSION, loadAnalyticsStreams } from './strava/bulk'
-export type { StrideDataEntry, BulkAnalyticsResult } from './strava/bulk'
+export { ANALYTICS_RESULT_KEY, ANALYTICS_ALGO_VERSION, abrufBudget, loadAnalyticsStreams } from './strava/bulk'
+export type { StrideDataEntry, BulkAnalyticsResult, AbrufBudget } from './strava/bulk'
 
 export { classifyWorkoutStructure, detectStrides, CLS_VERSION } from './strava/classify'
 export type {

@@ -90,7 +90,15 @@ export function syncAnchorTs(latestTs: number, cutoffTs: number): number {
   return Math.max(cutoffTs, latestTs - OVERLAP_DAYS * 86400)
 }
 
-export async function syncActivities(weeksBack = 52): Promise<StravaActivity[]> {
+let _laufend: Promise<StravaActivity[]> | null = null
+
+// Gleichzeitige Aufrufe (App-Start, Bereich Form, „Jetzt laden“) teilen sich einen Abruf.
+export function syncActivities(weeksBack = 52): Promise<StravaActivity[]> {
+  _laufend ??= _syncActivities(weeksBack).finally(() => { _laufend = null })
+  return _laufend
+}
+
+async function _syncActivities(weeksBack: number): Promise<StravaActivity[]> {
   const token = await getValidToken()
   if (!token) throw new Error('Not authenticated')
 
@@ -152,6 +160,8 @@ export async function _fetchStreams429(id: number, token: string): Promise<Fetch
     { headers: { Authorization: `Bearer ${token}` } }
   )
   if (res.status === 429) return 'rate_limited'
+  // 404 = Einheit ohne Messdaten (von Hand eingetragen). Leer statt null, sonst fragt jeder Besuch erneut.
+  if (res.status === 404) return { time: [], velocity_smooth: [] }
   if (!res.ok) return null
   const raw = await res.json()
   const streams: ActivityStreams = {
@@ -173,6 +183,7 @@ export async function _fetchLaps429(id: number, token: string): Promise<FetchLap
     { headers: { Authorization: `Bearer ${token}` } }
   )
   if (res.status === 429) return 'rate_limited'
+  if (res.status === 404) return []
   if (!res.ok) return null
   const laps = await res.json()
   _cacheLaps(id, laps)

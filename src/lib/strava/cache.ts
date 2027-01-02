@@ -1,7 +1,7 @@
 // Inhalt: localStorage-Caches fuer Strava-Daten (Aktivitaetsliste, Streams, Laps).
 // Zweck: Lesen/Schreiben/Kappen der Caches; Quota-Fallback ueber storage.ts.
 // Einstieg: getCachedActivities, saveCachedActivitiesExported, capStreamLapsCaches,
-//   evictAllStreamLapsCaches, STREAM_CACHE_KEY/LAPS_CACHE_KEY.
+//   evictAllStreamLapsCaches, STREAM_CACHE_KEY/LAPS_CACHE_KEY, activitiesRevision/subscribeActivities.
 // Abschnitte: Konstanten · Aktivitaetsliste (load/save/evict/cap) · Stream-/Laps-Cache.
 // Seiteneffekt beim Laden: registerEvictCallback(evictAllStreamLapsCaches) (T-170).
 // Intern (fuer api/bulk/auth, nicht im Index): ACTS_KEY, loadCachedActivities,
@@ -11,6 +11,21 @@
 // importiert nie strava/* (siehe registerEvictCallback) — einseitige Kante, zyklenfrei.
 import { STORAGE_WARNING_KEY, clearStorageWarning, registerEvictCallback } from '../storage'
 import type { StravaActivity, ActivityStreams } from './types'
+
+// Zähler für die Oberfläche: steigt nur, wenn sich die Aktivitätsliste wirklich geändert hat.
+let _revision = 0
+const _hoerer = new Set<() => void>()
+export const activitiesRevision = (): number => _revision
+export function subscribeActivities(h: () => void): () => void {
+  _hoerer.add(h)
+  return () => { _hoerer.delete(h) }
+}
+function _neueRevision(): void { _revision++; _hoerer.forEach(h => h()) }
+
+export function removeCachedActivities(): void {
+  localStorage.removeItem(ACTS_KEY)
+  _neueRevision()
+}
 
 export const ACTS_KEY           = 'strava_activities'
 // T-163: cap on how many activities' stream/laps caches to keep (oldest beyond cap are evicted).
@@ -105,7 +120,10 @@ export function saveCachedActivitiesExported(acts: StravaActivity[]): boolean {
 
 // Internal alias used by syncActivities — keeps the rest of the file unchanged.
 export function saveCachedActivities(acts: StravaActivity[]): void {
+  let vorher: string | null = null
+  try { vorher = localStorage.getItem(ACTS_KEY) } catch { /* gilt als geändert */ }
   saveCachedActivitiesExported(acts)
+  if (vorher === null || localStorage.getItem(ACTS_KEY) !== vorher) _neueRevision()
 }
 
 export function getCachedActivities(): StravaActivity[] {

@@ -1,19 +1,19 @@
 // Inhalt: App-Rahmen — Geräte-Sync, Strava-Sync und Einstellungen; die Anzeige liegt in ui/shell/NeueAnsicht.
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useSyncExternalStore } from 'react'
 import { loadSettings, saveSettings, isUsingDefaultSettings, mergeRemoteSettings, applyRemoteWeekOverrides } from './lib/storage'
 import type { AppSettings } from './lib/storage'
 import NeueAnsicht from './ui/shell/NeueAnsicht'
 import Fehlergrenze from './ui/shell/Fehlergrenze'
 import { hasToken, fetchSync, fetchSyncFresh, ladeSyncKopie, onAppResume, type SyncData } from './lib/githubSync'
 import { flushPendingSync } from './lib/syncActions'
-import { syncActivities, getValidToken, secsSinceLastSync, SYNC_MIN_INTERVAL_SEC, type SyncedThreshold, getStorageWarning, clearStorageWarning } from './lib/strava'
+import { activitiesRevision, subscribeActivities, syncActivities, getValidToken, secsSinceLastSync, SYNC_MIN_INTERVAL_SEC, type SyncedThreshold, getStorageWarning, clearStorageWarning } from './lib/strava'
 import { selectEffectiveVdot } from './lib/vdot'
 
 export default function App() {
   const [settings, setSettings] = useState<AppSettings>(loadSettings)
   const [online, setOnline] = useState(navigator.onLine)
-  // Incremented after every successful syncActivities — signals Today/Plan to re-read the cache.
-  const [activitiesVersion, setActivitiesVersion] = useState(0)
+  // Steigt nur bei geänderter Aktivitätsliste — signals Today/Plan to re-read the cache.
+  const activitiesVersion = useSyncExternalStore(subscribeActivities, activitiesRevision)
   // T-123: VDOT from desktop sync.json plan (authoritative when present).
   // null = no sync yet; falls back to settings.vdot in effectiveVdot.
   const [syncedVdot, setSyncedVdot] = useState<number | null>(null)
@@ -45,9 +45,6 @@ export default function App() {
       getValidToken().then(token => {
         if (!token || !mounted) return
         syncActivities(52)
-          .then(fresh => {
-            if (mounted && fresh && fresh.length > 0) setActivitiesVersion(v => v + 1)
-          })
           .catch(() => { /* offline or 429 — keep existing cache, no crash */ })
       }).catch(() => {})
     }
