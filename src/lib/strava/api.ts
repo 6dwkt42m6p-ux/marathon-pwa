@@ -5,7 +5,8 @@
 //   secsSinceLastSync/SYNC_MIN_INTERVAL_SEC, fetchActivityStreams, fetchActivityLaps.
 // Abschnitte: Fehlerklasse · Sync-Zeitstempel · Aktivitaetsliste · Streams/Laps-Fetcher.
 // Intern (fuer bulk, nicht im Index): _fetchStreams429/_fetchLaps429, Fetch*Result.
-// Regeln: importiert ./auth, ./cache, ./types. Basis-URL nur hier (STRAVA_API_BASE, T-117).
+// Regeln: importiert ../netz, ./auth, ./cache, ./types. Basis-URL nur hier (STRAVA_API_BASE, T-117).
+import { fetchMitFrist } from '../netz'
 import { getValidToken } from './auth'
 import { loadCachedActivities, saveCachedActivities, _loadCachedStream, _cacheStream, _loadCachedLaps, _cacheLaps } from './cache'
 import type { StravaActivity, ActivityStreams } from './types'
@@ -28,6 +29,7 @@ export class StravaRateLimitError extends Error {
 export const STRAVA_LAST_SYNC_KEY = 'strava_last_sync'
 // T-117: Cutover auf www.api-v3.strava.com erst ab 4.1.2027 — nur diese Zeile ändern
 const STRAVA_API_BASE    = 'https://www.strava.com/api/v3'
+const FRIST_MS = 15_000
 export function saveLastSyncTimestamp(): void {
   try { localStorage.setItem(STRAVA_LAST_SYNC_KEY, new Date().toISOString()) } catch {}
 }
@@ -61,9 +63,9 @@ async function fetchActivitiesAfter(token: string, afterTs: number): Promise<Str
   const all: StravaActivity[] = []
   let page = 1
   while (true) {
-    const r = await fetch(
+    const r = await fetchMitFrist(
       `${STRAVA_API_BASE}/athlete/activities?after=${afterTs}&page=${page}&per_page=200`,
-      { headers: { Authorization: `Bearer ${token}` } }
+      { headers: { Authorization: `Bearer ${token}` } }, FRIST_MS
     )
     if (r.status === 429) {
       const retryAfterRaw = r.headers.get('Retry-After')
@@ -155,9 +157,9 @@ export async function _fetchStreams429(id: number, token: string): Promise<Fetch
   const cached = _loadCachedStream(id)
   if (cached) return cached
   const keys = 'time,velocity_smooth,heartrate,altitude,distance'
-  const res = await fetch(
+  const res = await fetchMitFrist(
     `${STRAVA_API_BASE}/activities/${id}/streams?keys=${keys}&key_by_type=true`,
-    { headers: { Authorization: `Bearer ${token}` } }
+    { headers: { Authorization: `Bearer ${token}` } }, FRIST_MS
   )
   if (res.status === 429) return 'rate_limited'
   // 404 = Einheit ohne Messdaten (von Hand eingetragen). Leer statt null, sonst fragt jeder Besuch erneut.
@@ -178,9 +180,9 @@ export async function _fetchStreams429(id: number, token: string): Promise<Fetch
 export async function _fetchLaps429(id: number, token: string): Promise<FetchLapsResult> {
   const cached = _loadCachedLaps(id)
   if (cached) return cached
-  const res = await fetch(
+  const res = await fetchMitFrist(
     `${STRAVA_API_BASE}/activities/${id}/laps`,
-    { headers: { Authorization: `Bearer ${token}` } }
+    { headers: { Authorization: `Bearer ${token}` } }, FRIST_MS
   )
   if (res.status === 429) return 'rate_limited'
   if (res.status === 404) return []

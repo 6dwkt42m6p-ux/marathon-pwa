@@ -70,10 +70,11 @@ describe('T-259 P-08: Refresh-Fehler', () => {
       if (call === 1) return { ok: true, status: 200, json: async () => fresh }
       return { ok: false, status: 400 }
     }))
-    // Beide Refreshes starten mit dem alten Token; der erste speichert, der zweite scheitert mit 400
+    // Gleichzeitige Aufrufe teilen sich eine Erneuerung; der Fall über Tabs steht in stravaErneuerung.test.ts
     const [a, b] = await Promise.all([getValidToken(), getValidToken()])
     expect(a).toBe('new')
-    expect(b).toBeNull()
+    expect(b).toBe('new')
+    expect(call).toBe(1)
     expect(loadTokens()?.refresh_token).toBe('r2')
     expect(localStorage.getItem(STRAVA_REAUTH_KEY)).toBeNull()
   })

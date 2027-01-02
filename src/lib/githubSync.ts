@@ -4,9 +4,10 @@
 // Einstieg: fetchSync, fetchSyncFresh + onAppResume (T-335), refreshIfOutdated, pushSync, SyncData, SyncedPlan/SyncedPlanWeek/SyncedPlanSession,
 //   getToken/setToken/clearToken/hasToken (GitHub-PAT).
 //   letzterStand/ladeSyncKopie: nur für die Anzeige (Sitzung bzw. Gerätekopie), nie für Schreibwege.
-// Regeln: importiert ./storage (safeSetItem), ./syncKopie und Typen aus ./plan; Write-back-Queues
+// Regeln: importiert ./netz, ./storage (safeSetItem), ./syncKopie und Typen aus ./plan; Write-back-Queues
 //   (Injury/Notes/weekOverrides) sind PWA->Desktop, Desktop bleibt SSoT.
 
+import { fetchMitFrist } from './netz'
 import { safeSetItem } from './storage'
 import { liesKopie, loescheKopie, meldeAlt, meldeFrisch, meldeLaden, sichereKopie, type Kopie } from './syncKopie'
 import type { WorkoutStrukturDaten } from './plan'
@@ -171,28 +172,8 @@ function headers() {
 
 // T-334: ein hängender Request würde sonst die Schreib-Warteschlange (syncActions) dauerhaft blockieren.
 const REQUEST_TIMEOUT_MS = 15_000
-async function request(url: string, init: RequestInit = {}): Promise<Response> {
-  const req = { ...init, headers: headers() }
-  if (typeof AbortSignal.timeout === 'function') {
-    return fetch(url, { ...req, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
-  }
-  // T-335: iOS < 16. Der Timer deckt auch das Lesen des Bodys ab und endet erst danach.
-  const ctl = new AbortController()
-  const timer = setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS)
-  const done = () => clearTimeout(timer)
-  let res: Response
-  try {
-    res = await fetch(url, { ...req, signal: ctl.signal })
-  } catch (e) {
-    done()
-    throw e
-  }
-  if (!res.ok) done()  // Fehlerantworten werden nicht gelesen
-  else {
-    const json = res.json.bind(res)
-    res.json = () => json().finally(done)
-  }
-  return res
+function request(url: string, init: RequestInit = {}): Promise<Response> {
+  return fetchMitFrist(url, { ...init, headers: headers() }, REQUEST_TIMEOUT_MS)
 }
 
 // Module-level cache for fetchSync — deduplicates parallel calls and avoids

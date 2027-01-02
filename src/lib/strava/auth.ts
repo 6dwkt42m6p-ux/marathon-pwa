@@ -3,8 +3,9 @@
 //   Worker-Proxy (Secret nie im Bundle), Trennen inkl. Cache-Loeschung.
 // Einstieg: getAuthUrl, parseOAuthCallback, exchangeCode, getValidToken, clearTokens,
 //   isAuthenticated, loadTokens/saveTokens, REDIRECT_URI, STRAVA_REAUTH_KEY.
-// Regeln: importiert storage.ts, ./cache, ./types; nie ./api oder ./bulk (zyklenfrei).
+// Regeln: importiert storage.ts, netz.ts, ./cache, ./types; nie ./api oder ./bulk (zyklenfrei).
 import { safeSetItem } from '../storage'
+import { fetchMitFrist } from '../netz'
 import { removeCachedActivities, evictAllStreamLapsCaches } from './cache'
 import type { StravaTokens } from './types'
 
@@ -16,6 +17,8 @@ const TOKEN_PROXY   = import.meta.env.VITE_STRAVA_TOKEN_PROXY || ''
 export const REDIRECT_URI  = import.meta.env.VITE_STRAVA_REDIRECT_URI ||
   (window.location.origin + import.meta.env.BASE_URL)
 const TOKEN_KEY          = 'strava_tokens'
+// Länger als bei Datenabrufen: geht die Antwort verloren, kann das alte Refresh-Token schon ungültig sein.
+const FRIST_MS = 30_000
 
 const OAUTH_STATE_KEY = 'strava_oauth_state'
 // T-259 P-08: gesetzt, wenn Strava den Refresh-Token ablehnt (widerrufen) — Settings zeigt "neu verbinden".
@@ -99,18 +102,20 @@ export function isAuthenticated(): boolean {
 
 async function refreshTokens(refreshToken: string): Promise<StravaTokens> {
   if (!TOKEN_PROXY) throw new Error('VITE_STRAVA_TOKEN_PROXY not configured')
-  const r = await fetch(`${TOKEN_PROXY}/strava/refresh`, {
+  const r = await fetchMitFrist(`${TOKEN_PROXY}/strava/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     // Worker appends client_id + client_secret server-side
     body: JSON.stringify({ refresh_token: refreshToken }),
-  })
+  }, FRIST_MS)
   if (!r.ok) {
     const err = new Error(`Token refresh failed: ${r.status}`) as Error & { status?: number }
     err.status = r.status
     throw err
   }
   const tokens = await r.json()
+  // Inzwischen getrennt oder neu angemeldet: Antwort verwerfen, sonst lebt die alte Verbindung wieder auf.
+  if (loadTokens()?.refresh_token !== refreshToken) throw new Error('Anmeldung hat sich geändert')
   if (!saveTokens(tokens)) {
     // getValidToken()'s caller already treats any refreshTokens() rejection as "not
     // authenticated" (existing behaviour) — the storage_quota marker lets a future caller
@@ -120,35 +125,57 @@ async function refreshTokens(refreshToken: string): Promise<StravaTokens> {
   return tokens
 }
 
+const _abgelaufen = (t: StravaTokens): boolean => t.expires_at < Date.now() / 1000 + 300
+
+// Das Refresh-Token rotiert: zwei gleichzeitige Erneuerungen können die Anmeldung zerstören.
+// Deshalb eine je Seite, und über Tabs hinweg eine Sperre (wo der Browser sie kennt).
+let _erneuerung: Promise<string | null> | null = null
+
 export async function getValidToken(): Promise<string | null> {
-  let tokens = loadTokens()
+  const tokens = loadTokens()
   if (!tokens) return null
-  if (tokens.expires_at < Date.now() / 1000 + 300) {
-    const usedRefresh = tokens.refresh_token
-    try { tokens = await refreshTokens(usedRefresh) }
-    catch (e) {
-      // T-259 P-08: nur 400/401 vom Refresh = Token widerrufen/ungültig -> löschen + Reconnect-Hinweis.
-      // Netzfehler, 5xx, Quota: Tokens bleiben (sonst Zwangs-Logout bei kurzem Offline).
-      const status = (e as { status?: number }).status
-      // Race: hat ein paralleler Refresh bereits neue Tokens gespeichert, nicht löschen.
-      if ((status === 400 || status === 401) && loadTokens()?.refresh_token === usedRefresh) {
-        localStorage.removeItem(TOKEN_KEY)
-        try { localStorage.setItem(STRAVA_REAUTH_KEY, '1') } catch {}
-      }
-      return null
+  if (!_abgelaufen(tokens)) return tokens.access_token
+  _erneuerung ??= _mitSperre(_erneuere).catch(() => null).finally(() => { _erneuerung = null })
+  return _erneuerung
+}
+
+async function _mitSperre(job: () => Promise<string | null>): Promise<string | null> {
+  if (typeof navigator === 'undefined' || !navigator.locks) return job()
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), FRIST_MS + 5_000)
+  try {
+    return await navigator.locks.request('strava-token', { signal: ctl.signal }, () => { clearTimeout(timer); return job() })
+  } finally { clearTimeout(timer) }
+}
+
+async function _erneuere(): Promise<string | null> {
+  const tokens = loadTokens()  // neu lesen: ein anderer Tab kann schon erneuert haben
+  if (!tokens) return null
+  if (!_abgelaufen(tokens)) return tokens.access_token
+  const usedRefresh = tokens.refresh_token
+  try { return (await refreshTokens(usedRefresh)).access_token }
+  catch (e) {
+    const jetzt = loadTokens()
+    if (jetzt && jetzt.refresh_token !== usedRefresh) return _abgelaufen(jetzt) ? null : jetzt.access_token
+    // T-259 P-08: nur 400/401 vom Refresh = Token widerrufen/ungültig -> löschen + Reconnect-Hinweis.
+    // Netzfehler, 5xx, Quota: Tokens bleiben (sonst Zwangs-Logout bei kurzem Offline).
+    const status = (e as { status?: number }).status
+    if (jetzt && (status === 400 || status === 401)) {
+      localStorage.removeItem(TOKEN_KEY)
+      try { localStorage.setItem(STRAVA_REAUTH_KEY, '1') } catch {}
     }
+    return null
   }
-  return tokens.access_token
 }
 
 export async function exchangeCode(code: string): Promise<StravaTokens> {
   if (!TOKEN_PROXY) throw new Error('VITE_STRAVA_TOKEN_PROXY not configured')
-  const r = await fetch(`${TOKEN_PROXY}/strava/token`, {
+  const r = await fetchMitFrist(`${TOKEN_PROXY}/strava/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     // Worker appends client_id + client_secret server-side
     body: JSON.stringify({ code, redirect_uri: REDIRECT_URI }),
-  })
+  }, FRIST_MS)
   if (!r.ok) throw new Error(`Auth failed: ${r.status} ${await r.text()}`)
   const tokens = await r.json()
   if (!saveTokens(tokens)) {
