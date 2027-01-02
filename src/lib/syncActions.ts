@@ -11,9 +11,10 @@
 //   nur doFetchAndPush aufrufen (fetchAndPush/enqueue dort würde sich selbst blockieren).
 // Token-Policy (T-297): ohne Token kein Netz, kein Marker/Overlay; push* liefern dann false.
 // Fehler: push*/pushPlan* reichen jeden Fehler (inkl. SyncAccessError) an den Aufrufer durch —
-//   der entscheidet still vs. UI-Meldung. flushPendingSync ist best-effort und rejectet nie.
+//   der entscheidet still vs. UI-Meldung. flushPendingSync rejectet nie, sein Fehler steht in autoFehler.
 // Regeln: lib-only (keine Komponenten); Desktop bleibt SSoT, Queues sind PWA→Desktop.
 
+import { loeseFehler, meldeFehler } from './autoFehler'
 import { fetchSync, pushSync, hasToken, refreshIfOutdated, SyncAccessError, type SyncData } from './githubSync'
 import {
   appendPendingNoteMutation, loadPendingNoteMutations, mergeNoteMutationQueue,
@@ -64,6 +65,7 @@ async function doFetchAndPush(build: Builder, opts: PushOpts): Promise<PushOutco
   // caller would set markers for a push that never happened. pushSync checks synchronously too.
   if (!hasToken()) return skipped
   await pushSync(build(remote?.data ?? {}), remote?.sha, build)
+  loeseFehler('versand')
   return { sent: true, hadRemote: !!remote }
 }
 
@@ -268,7 +270,7 @@ async function doFlush(data: SyncData, sha: string): Promise<void> {
       if (sameMap(weeks[w].map, raw && typeof raw === 'object' ? raw : {})) clearWeekOverridePending(w, weeks[w].stamp)
       else weekKeys.push(w)
     }
-    if (notes.length === 0 && weekKeys.length === 0 && labels.length === 0 && einst.length === 0) return
+    if (notes.length === 0 && weekKeys.length === 0 && labels.length === 0 && einst.length === 0) { loeseFehler('versand'); return }
     const build: Builder = base => {
       const out: SyncData = { ...base }
       if (notes.length) out.noteMutations = mergeNoteMutationQueue(base.noteMutations, notes)
@@ -286,5 +288,5 @@ async function doFlush(data: SyncData, sha: string): Promise<void> {
     if (notes.length) markNoteMutationsPushed(notes.map(m => m.ts))
     if (einst.length) markSettingsSent(einst.map(m => m.id))
     for (const w of weekKeys) clearWeekOverridePending(w, weeks[w].stamp)
-  } catch { /* best-effort — stays pending */ }
+  } catch (e) { meldeFehler('versand', e) }  // bleibt ausstehend
 }

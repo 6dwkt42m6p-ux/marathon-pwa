@@ -15,7 +15,7 @@
 .mc-korrektur [role='status']:empty { display: none; }
 .mc-korrekturfeld { display: flex; flex-direction: column; gap: 12px; background: var(--mc-accbg); border-radius: var(--mc-r-innen); padding: 14px; }
 .mc-wahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.mc-wahl-fuenf { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.mc-wahl-fuenf { grid-template-columns: repeat(5, minmax(min-content, 1fr)); }
 .mc .mc-wahl button {
   min-height: 46px; border-radius: var(--mc-r-innen); padding: 0 4px; text-align: center; font-size: 15px; font-weight: 600;
   background: var(--mc-soft); color: var(--mc-ink);

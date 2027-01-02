@@ -5,6 +5,7 @@
 // Logik-Kandidaten fuer lib/ (bewusst nicht verschoben, hier ohne Testabdeckung rein): Wochen-Soll/Fortschritt (progressPct/-Color), maxChartKm.
 
 import { useState, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { meldeFehler } from '../lib/autoFehler'
 import {
   getCachedActivities,
   syncActivities,
@@ -77,7 +78,7 @@ export function useAnalysisData({ settings, effectiveVdot, syncedFtp, syncedThre
   // Stale-while-revalidate: show cache immediately, delta-sync in background
   useEffect(() => {
     if (!isAuthenticated() || secsSinceLastSync() < SYNC_MIN_INTERVAL_SEC) return
-    syncActivities(52).catch(() => {})
+    syncActivities(52).catch(e => meldeFehler('strava', e))
   }, [])
 
   const hasStrava   = cached.length > 0

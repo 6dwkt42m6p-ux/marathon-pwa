@@ -26,6 +26,7 @@ html[data-mc-theme='light'] { --mc-z1: #A9BBC6; --mc-z2: #6C9BC4; --mc-z3: #2C68
 .mc-marker { color: var(--mc-acc); display: block; }
 .mc-knoepfe { display: flex; gap: 8px; }
 .mc-knoepfe > * { flex: 1; }
+.mc-rueckfrage { display: grid; gap: 12px; }
 .mc-schritte { list-style: none; margin: 0; padding: 0; counter-reset: s; }
 .mc-schritte li { counter-increment: s; display: flex; gap: 12px; padding: 4px 0; font-size: 15px; }
 .mc-schritte li::before { content: counter(s); font-weight: 700; font-size: 16px; line-height: 1.2; width: 12px; flex: none; color: var(--mc-mut); }

@@ -6,6 +6,7 @@ import {
   isAuthenticated, getAuthUrl, exchangeCode, clearTokens, parseOAuthCallback, STRAVA_REAUTH_KEY,
   syncActivities, loadTokens, getCachedActivities, loadLastSyncTimestamp,
 } from '../lib/strava'
+import { fehlerText } from '../lib/fehlerText'
 
 export function useStravaVerbindung() {
   // Strava state
@@ -47,7 +48,7 @@ export function useStravaVerbindung() {
             setSyncMsg('Aktivitäten synchronisiert ✓')
             setTimeout(() => setSyncMsg(null), 4000)
           } catch (e) {
-            setStravaErr(`Sync fehlgeschlagen: ${String(e)}`)
+            setStravaErr(`Verbunden, aber noch nichts geladen. ${fehlerText(e)}`)
           } finally {
             setSyncing(false)
           }
@@ -65,7 +66,7 @@ export function useStravaVerbindung() {
           else if (msg.includes('400'))
             setStravaErr('Verbindung fehlgeschlagen — Redirect URI stimmt nicht überein.')
           else
-            setStravaErr(`Verbindung fehlgeschlagen: ${msg}`)
+            setStravaErr(`Verbindung fehlgeschlagen. ${fehlerText(e)}`)
         })
     }
   }, [authed])
@@ -86,7 +87,7 @@ export function useStravaVerbindung() {
     setSyncing(true)
     setStravaErr(null)
     const timeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Timeout — Verbindung prüfen und erneut versuchen')), 30_000)
+      setTimeout(() => reject(new DOMException('', 'TimeoutError')), 30_000)
     )
     try {
       const acts = await Promise.race([syncActivities(52), timeout])
@@ -98,7 +99,7 @@ export function useStravaVerbindung() {
       if (!isAuthenticated()) {
         setAuthed(false)
         setStravaErr('Strava-Verbindung abgelaufen oder widerrufen — bitte neu verbinden.')
-      } else setStravaErr(String(e))
+      } else setStravaErr(fehlerText(e))
     } finally {
       setSyncing(false)
     }

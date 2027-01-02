@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { localISODate, type ActivitySummary } from '../lib/strava'
 import { loadNote, saveNote, deleteNote, type ActivityNote, type FuelLog } from '../lib/storage'
 import { pushNoteMutations } from '../lib/syncActions'
+import { fehlerText } from '../lib/fehlerText'
 import { buildSaveNoteMutation, buildDeleteNoteMutation, resolveNote, type SyncedNote } from '../lib/notesSync'
 
 interface Args {
@@ -29,8 +30,10 @@ export function useNotiz({ act, syncedNotes, onNoteSaved }: Args) {
   // T-170: saveNote() can fail on quota-exhaustion — surfaced instead of a false success.
   const [noteSaveError, setNoteSaveError] = useState<string | null>(null)
 
+  const [versandFehler, setVersandFehler] = useState<string | null>(null)
+
   // T-156: enqueue note mutation in pending list + best-effort push to GitHub.
-  // localStorage write (optimistic) happens first; push errors are silent — mutation
+  // localStorage write (optimistic) happens first; push errors only inform — mutation
   // stays in the pending list for the next flush (App.tsx startup or manual sync in Profil).
   // T-170: appendPendingNoteMutation can fail to persist the queue (quota). If so, the
   // mutation is added to the in-memory payload directly so this immediate push attempt still
@@ -40,7 +43,9 @@ export function useNotiz({ act, syncedNotes, onNoteSaved }: Args) {
       // T-282: enqueue (synchronous, before any await) → fetch(force) → push all pending with
       // 409-rebuild (compacted per activity_id, T-260 P-04) → pushed marker on success.
       await pushNoteMutations(mutation)
-    } catch {
+      setVersandFehler(null)
+    } catch (e) {
+      setVersandFehler(fehlerText(e))
       // Offline or conflict — mutation stays in pending list for next flush (if it was queued;
       // if queuing itself failed in pushNoteMutations, it is lost until the user re-saves — the App-level
       // STORAGE_WARNING_KEY banner already fired via safeSetItem).
@@ -96,7 +101,7 @@ export function useNotiz({ act, syncedNotes, onNoteSaved }: Args) {
   }
 
   return {
-    noteText, setNoteText, noteRating, setNoteRating, noteSaved, noteSaveError, canSaveNote, handleSaveNote, handleDeleteNote,
+    noteText, setNoteText, noteRating, setNoteRating, noteSaved, noteSaveError, versandFehler, canSaveNote, handleSaveNote, handleDeleteNote,
     fuelCarbs, setFuelCarbs, fuelGut, setFuelGut,
   }
 }

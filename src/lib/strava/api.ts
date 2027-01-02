@@ -5,7 +5,8 @@
 //   secsSinceLastSync/SYNC_MIN_INTERVAL_SEC, fetchActivityStreams, fetchActivityLaps.
 // Abschnitte: Fehlerklasse · Sync-Zeitstempel · Aktivitaetsliste · Streams/Laps-Fetcher.
 // Intern (fuer bulk, nicht im Index): _fetchStreams429/_fetchLaps429, Fetch*Result.
-// Regeln: importiert ../netz, ./auth, ./cache, ./types. Basis-URL nur hier (STRAVA_API_BASE, T-117).
+// Regeln: importiert ../netz, ../autoFehler, ./auth, ./cache, ./types. Basis-URL nur hier (STRAVA_API_BASE, T-117).
+import { loeseFehler } from '../autoFehler'
 import { fetchMitFrist } from '../netz'
 import { getValidToken } from './auth'
 import { loadCachedActivities, saveCachedActivities, _loadCachedStream, _cacheStream, _loadCachedLaps, _cacheLaps } from './cache'
@@ -123,6 +124,7 @@ async function _syncActivities(weeksBack: number): Promise<StravaActivity[]> {
   const merged = Array.from(idMap.values()).filter(a => activityTs(a) >= cutoffTs)
   saveCachedActivities(merged)
   saveLastSyncTimestamp()
+  loeseFehler('strava')
   return merged
 }
 

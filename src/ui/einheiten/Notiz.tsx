@@ -57,6 +57,7 @@ export default function Notiz({ akt, plan, onGespeichert }: { akt: ActivitySumma
       <div role="status" className="mc-m">
         {n.noteSaved && `Gespeichert am ${new Date(n.noteSaved.savedAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}`}
       </div>
+      {n.versandFehler && <div role="status" className="mc-m">Noch nicht an den Mac gesendet, die App holt es später nach. {n.versandFehler}</div>}
       {n.noteSaveError && <div role="alert" className="mc-hinweis">Nicht gespeichert, der Speicher auf diesem Gerät ist voll.</div>}
     </section>
   )

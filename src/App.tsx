@@ -6,7 +6,8 @@ import NeueAnsicht from './ui/shell/NeueAnsicht'
 import Fehlergrenze from './ui/shell/Fehlergrenze'
 import { hasToken, fetchSync, fetchSyncFresh, ladeSyncKopie, onAppResume, type SyncData } from './lib/githubSync'
 import { flushPendingSync } from './lib/syncActions'
-import { activitiesRevision, subscribeActivities, syncActivities, getValidToken, secsSinceLastSync, SYNC_MIN_INTERVAL_SEC, type SyncedThreshold, getStorageWarning, clearStorageWarning } from './lib/strava'
+import { meldeFehler } from './lib/autoFehler'
+import { activitiesRevision, subscribeActivities, syncActivities, isAuthenticated, STRAVA_REAUTH_KEY, secsSinceLastSync, SYNC_MIN_INTERVAL_SEC, type SyncedThreshold, getStorageWarning, clearStorageWarning } from './lib/strava'
 import { selectEffectiveVdot } from './lib/vdot'
 
 export default function App() {
@@ -37,16 +38,15 @@ export default function App() {
   // (e.g. user switches back to app after completing a run).
   // Uses a 60s TTL so rapid focus flicker doesn't spam the Strava API.
   useEffect(() => {
-    let mounted = true
-
     function trySync() {
       if (!online) return
       if (secsSinceLastSync() < SYNC_MIN_INTERVAL_SEC) return
-      getValidToken().then(token => {
-        if (!token || !mounted) return
-        syncActivities(52)
-          .catch(() => { /* offline or 429 — keep existing cache, no crash */ })
-      }).catch(() => {})
+      if (!isAuthenticated()) {
+        // Nie verbunden ist kein Fehler, eine widerrufene Verbindung schon.
+        if (localStorage.getItem(STRAVA_REAUTH_KEY)) meldeFehler('strava', new Error('Not authenticated'))
+        return
+      }
+      syncActivities(52).catch(e => meldeFehler('strava', e))  // Vorhandenes bleibt stehen
     }
 
     trySync()  // on mount
@@ -56,10 +56,7 @@ export default function App() {
     }
     document.addEventListener('visibilitychange', handleVisibility)
 
-    return () => {
-      mounted = false
-      document.removeEventListener('visibilitychange', handleVisibility)
-    }
+    return () => document.removeEventListener('visibilitychange', handleVisibility)
   }, [online])  // re-register when online state changes so trySync sees current value
 
   // Pull sync data from GitHub and apply — on startup and (T-335) on app resume / back online.
@@ -101,7 +98,7 @@ export default function App() {
         // PUTs on the same sha → 409). Best-effort, fire-and-forget: never rejects, markers only
         // after success; one attempt, no retry, no new timer/poll.
         void flushPendingSync(data, result.sha)
-      }).catch(() => { /* silent — sync is best-effort */ })
+      }).catch(() => { /* steht über syncKopie (Abgleich.fehler) im Banner */ })
     }
     pull(true)
     const unsubscribe = onAppResume(() => pull(false))

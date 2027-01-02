@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import Karte from '../bausteine/Karte'
 import Knopf from '../bausteine/Knopf'
+import Rueckfrage from '../bausteine/Rueckfrage'
 import { Eingabe } from './Formular'
 import { tag } from './texte'
 import type { useGeraeteSync } from '../../hooks/useGeraeteSync'
@@ -71,10 +72,10 @@ export function Strava() {
             {[v.athleteName ? `Verbunden als ${v.athleteName}` : 'Verbunden', v.cachedCount > 0 && `${v.cachedCount} Aktivitäten auf diesem Gerät`,
               v.lastSyncTime && `zuletzt geladen ${v.formatLastSync(v.lastSyncTime)}`].filter(Boolean).join(' · ')}
           </div>
-          <div className="mc-knoepfe">
-            <Knopf zweit onClick={v.handleStravaDisconnect}>Trennen</Knopf>
+          <Rueckfrage knopf="Trennen" ja="Ja, trennen" onJa={v.handleStravaDisconnect}
+            frage="Strava trennen? Die geladenen Aktivitäten werden von diesem Gerät gelöscht, deine Notizen bleiben.">
             <Knopf disabled={v.syncing || !v.online} onClick={() => void v.handleStravaSync()}>{v.syncing ? 'Lädt…' : 'Jetzt laden'}</Knopf>
-          </div>
+          </Rueckfrage>
         </>
       ) : (
         <>
@@ -95,10 +96,10 @@ export function Abgleich({ s }: { s: Sync }) {
       {hasToken() ? (
         <>
           <div className="mc-m">Eingerichtet. Änderungen gehen automatisch an deinen Mac.</div>
-          <div className="mc-knoepfe">
-            <Knopf zweit onClick={s.handleClearToken}>Zugang entfernen</Knopf>
+          <Rueckfrage knopf="Zugang entfernen" ja="Ja, entfernen" onJa={s.handleClearToken}
+            frage="Zugang entfernen? Der Plan vom Mac wird von diesem Gerät gelöscht, und Änderungen werden nicht mehr gesendet. Für den Abgleich brauchst du dann wieder einen GitHub-Token.">
             <Knopf disabled={s.ghSyncing} onClick={() => void s.handleGhSync()}>{s.ghSyncing ? 'Prüft…' : 'Jetzt abgleichen'}</Knopf>
-          </div>
+          </Rueckfrage>
         </>
       ) : (
         <form className="mc-formular" onSubmit={x => { x.preventDefault(); s.handleSaveToken() }}>

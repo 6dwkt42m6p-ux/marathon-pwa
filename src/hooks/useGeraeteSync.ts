@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from 'react'
 import { localISODate } from '../lib/strava'
+import { fehlerText } from '../lib/fehlerText'
 import { getToken, setToken, clearToken, hasToken, fetchSync, ladeSyncKopie, letzterStand, SyncAccessError, type SyncData } from '../lib/githubSync'
 import { pushInjuryMutation, flushPendingSync } from '../lib/syncActions'
 import {
@@ -77,7 +78,7 @@ export function useGeraeteSync() {
         setInjNote('')
       } else setInjErr(INJ_NOT_SENT)
     } catch (e) {
-      setInjErr(String(e))
+      setInjErr(fehlerText(e))
     } finally {
       setInjBusy(false)
     }
@@ -90,7 +91,7 @@ export function useGeraeteSync() {
       if (await pushInjuryMutation(mutation)) setInjuryPending(mutation)
       else setInjErr(INJ_NOT_SENT)
     } catch (e) {
-      setInjErr(String(e))
+      setInjErr(fehlerText(e))
     } finally {
       setInjBusy(false)
     }
@@ -126,7 +127,7 @@ export function useGeraeteSync() {
       } else {
         setGhMsg('Noch keine Sync-Daten vorhanden.')
       }
-    } catch (e) { setGhErr(e instanceof SyncAccessError ? e.message : String(e)) }
+    } catch (e) { setGhErr(fehlerText(e)) }
     finally { setGhSyncing(false) }
   }
 

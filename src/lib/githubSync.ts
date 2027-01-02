@@ -4,9 +4,10 @@
 // Einstieg: fetchSync, fetchSyncFresh + onAppResume (T-335), refreshIfOutdated, pushSync, SyncData, SyncedPlan/SyncedPlanWeek/SyncedPlanSession,
 //   getToken/setToken/clearToken/hasToken (GitHub-PAT).
 //   letzterStand/ladeSyncKopie: nur für die Anzeige (Sitzung bzw. Gerätekopie), nie für Schreibwege.
-// Regeln: importiert ./netz, ./storage (safeSetItem), ./syncKopie und Typen aus ./plan; Write-back-Queues
+// Regeln: importiert ./netz, ./autoFehler, ./storage (safeSetItem), ./syncKopie und Typen aus ./plan; Write-back-Queues
 //   (Injury/Notes/weekOverrides) sind PWA->Desktop, Desktop bleibt SSoT.
 
+import { loeseFehler } from './autoFehler'
 import { fetchMitFrist } from './netz'
 import { safeSetItem } from './storage'
 import { liesKopie, loescheKopie, meldeAlt, meldeFrisch, meldeLaden, sichereKopie, type Kopie } from './syncKopie'
@@ -158,6 +159,7 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_KEY)
   _fetchCache = null
   _letzter = null
+  loeseFehler('versand')
   void loescheKopie()
 }
 export function hasToken()          { return !!localStorage.getItem(TOKEN_KEY) }
