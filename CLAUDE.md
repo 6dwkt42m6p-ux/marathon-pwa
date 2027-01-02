@@ -14,7 +14,7 @@ src/
   hooks/            Zustand mit React (Sync, Analyse, Notiz, Strava, Wochen-Tausch)
   lib/
     strava.ts       Re-Export-Index (T-275) — Importe bleiben `from './strava'`
-    strava/         types · cache (localStorage) · auth (OAuth/Tokens) · api (Sync, Streams/Laps)
+    strava/         types · cache (Aktivitätsliste, localStorage) · verlaufCache (Verläufe/Runden, IndexedDB über lib/ablage) · auth (OAuth/Tokens) · api (Sync, Streams/Laps)
                     · parse (Parsing, Wochen, mondayOf/localISODate) · trend (VDOT/EF, T-194)
                     · load (TSS, ATL/CTL) · bulk (loadAnalyticsStreams) · classify (Workout/Strides, T-171)
                     Graph zyklenfrei; neues öffentliches Symbol → Fachmodul + Eintrag im Index
