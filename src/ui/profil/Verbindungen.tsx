@@ -32,7 +32,7 @@ export function Pause({ s }: { s: Sync }) {
         {!aktiv && !offen && <button type="button" className="mc-link" aria-label="Verletzungspause eintragen" onClick={() => setOffen(true)}>Eintragen</button>}
       </div>
       {s.injuryPending && <div role="status" className="mc-m">Ausstehend. Dein Mac übernimmt die Eingabe, sobald er an ist.</div>}
-      {aktiv && <Knopf zweit disabled={s.injBusy || !hasToken()} onClick={() => void s.handleEndInjuryBreak(aktiv.id)}>{s.injBusy ? 'Wird gesendet…' : 'Wieder fit, Pause beenden'}</Knopf>}
+      {aktiv && <Knopf zweit disabled={s.injBusy || !s.pausenFrisch || !hasToken()} onClick={() => void s.handleEndInjuryBreak(aktiv.id)}>{s.injBusy ? 'Wird gesendet…' : 'Wieder fit, Pause beenden'}</Knopf>}
       {!aktiv && offen && (
         <form className="mc-formular" noValidate onSubmit={x => {
           x.preventDefault()

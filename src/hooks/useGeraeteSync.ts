@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react'
 import { localISODate } from '../lib/strava'
-import { getToken, setToken, clearToken, hasToken, fetchSync, SyncAccessError } from '../lib/githubSync'
+import { getToken, setToken, clearToken, hasToken, fetchSync, ladeSyncKopie, letzterStand, SyncAccessError, type SyncData } from '../lib/githubSync'
 import { pushInjuryMutation, flushPendingSync } from '../lib/syncActions'
 import {
   buildStartMutation, buildEndMutation, loadPendingMutation, clearPendingMutation, resolvePendingMutation,
@@ -22,6 +22,7 @@ export function useGeraeteSync() {
 
   // T-132: Verletzungspausen — synced state + pending optimistic overlay
   const [injuryBreaks,  setInjuryBreaks]  = useState<RawInjuryBreak[]>([])
+  const [pausenFrisch,  setPausenFrisch]  = useState(false)  // false: Anzeige aus der Gerätekopie, kein Beenden
   const [injuryPending, setInjuryPending] = useState<InjuryBreakMutation | null>(loadPendingMutation)
   const [injStart,    setInjStart]    = useState(localISODate(new Date()))
   const [injDays,     setInjDays]     = useState(9)
@@ -34,10 +35,18 @@ export function useGeraeteSync() {
   useEffect(() => {
     if (!hasToken()) return
     let mounted = true
+    let frisch = false
+    const pausen = (data: SyncData) => (data.plan?.injury_breaks ?? []) as RawInjuryBreak[]
+    const sitzung = letzterStand()
+    void (sitzung ? Promise.resolve({ data: sitzung }) : ladeSyncKopie()).then(k => {
+      if (mounted && !frisch && k) setInjuryBreaks(pausen(k.data))
+    })
     fetchSync().then(result => {
       if (!mounted || !result) return
-      const breaks = (result.data.plan?.injury_breaks ?? []) as RawInjuryBreak[]
+      frisch = true
+      const breaks = pausen(result.data)
       setInjuryBreaks(breaks)
+      setPausenFrisch(true)
       const pending = loadPendingMutation()
       if (pending) {
         const resolution = resolvePendingMutation(pending, breaks, result.data)
@@ -92,6 +101,8 @@ export function useGeraeteSync() {
     try {
       const result = await fetchSync(true)  // force: bypass TTL cache on explicit refresh
       if (result) {
+        setInjuryBreaks((result.data.plan?.injury_breaks ?? []) as RawInjuryBreak[])
+        setPausenFrisch(true)
         setGhMsg(`Synced — zuletzt geändert: ${result.data.lastDevice ?? '?'} ${result.data.lastModified ? new Date(result.data.lastModified).toLocaleString('de-DE') : ''}`)
         // T-152: resolve any pending mutation against fresh sync data so a manual
         // sync clears the overlay without requiring an app restart.
@@ -102,11 +113,9 @@ export function useGeraeteSync() {
           if (resolution === 'applied') {
             clearPendingMutation()
             setInjuryPending(null)
-            setInjuryBreaks(breaks)
           } else if (resolution === 'discarded') {
             clearPendingMutation()
             setInjuryPending(null)
-            setInjuryBreaks(breaks)
             setInjMsg('Eingabe vom Desktop verworfen (Pause existierte bereits).')
           }
         }
@@ -140,7 +149,7 @@ export function useGeraeteSync() {
 
   return {
     ghToken, setGhToken, ghSyncing, ghMsg, ghErr, handleGhSync, handleSaveToken, handleClearToken,
-    injuryBreaks, injuryPending, injStart, setInjStart, injDays, setInjDays, injSeverity, setInjSeverity,
+    injuryBreaks, pausenFrisch, injuryPending, injStart, setInjStart, injDays, setInjDays, injSeverity, setInjSeverity,
     injNote, setInjNote, injBusy, injErr, injMsg, handleStartInjuryBreak, handleEndInjuryBreak,
   }
 }

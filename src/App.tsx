@@ -4,7 +4,7 @@ import { loadSettings, saveSettings, isUsingDefaultSettings, mergeRemoteSettings
 import type { AppSettings } from './lib/storage'
 import NeueAnsicht from './ui/shell/NeueAnsicht'
 import Fehlergrenze from './ui/shell/Fehlergrenze'
-import { hasToken, fetchSync, fetchSyncFresh, onAppResume } from './lib/githubSync'
+import { hasToken, fetchSync, fetchSyncFresh, ladeSyncKopie, onAppResume, type SyncData } from './lib/githubSync'
 import { flushPendingSync } from './lib/syncActions'
 import { syncActivities, getValidToken, secsSinceLastSync, SYNC_MIN_INTERVAL_SEC, type SyncedThreshold, getStorageWarning, clearStorageWarning } from './lib/strava'
 import { selectEffectiveVdot } from './lib/vdot'
@@ -68,18 +68,24 @@ export default function App() {
   // Pull sync data from GitHub and apply — on startup and (T-335) on app resume / back online.
   useEffect(() => {
     let mounted = true
+    let frisch = false
+    const uebernimm = ({ plan }: SyncData) => {
+      // T-123: capture desktop-derived VDOT as canonical source
+      if (plan?.vdot) setSyncedVdot(plan.vdot)
+      // T-125: capture FTP from synced plan (null when not set on Desktop)
+      if (plan?.ftp != null && plan.ftp > 0) setSyncedFtp(plan.ftp)
+      // T-138: capture threshold from synced plan for rTSS/hrTSS in PWA
+      setSyncedThreshold((plan?.threshold as SyncedThreshold | undefined) ?? null)
+    }
+    // Aus der Gerätekopie nur Anzeigewerte; Einstellungen, Tausche und Flush brauchen den frischen Stand.
+    void ladeSyncKopie().then(k => { if (mounted && !frisch && k) uebernimm(k.data) })
     const pull = (initial: boolean) => {
       if (!hasToken()) return
       ;(initial ? fetchSync() : fetchSyncFresh()).then(result => {
         if (!mounted || !result) return
         const { data } = result
-        // T-123: capture desktop-derived VDOT as canonical source
-        if (data.plan?.vdot) setSyncedVdot(data.plan.vdot)
-        // T-125: capture FTP from synced plan (null when not set on Desktop)
-        if (data.plan?.ftp != null && data.plan.ftp > 0) setSyncedFtp(data.plan.ftp)
-        // T-138: capture threshold from synced plan for rTSS/hrTSS in PWA
-        if (data.plan?.threshold) setSyncedThreshold(data.plan.threshold as SyncedThreshold)
-        else setSyncedThreshold(null)
+        frisch = true
+        uebernimm(data)
         // Apply remote settings if they exist (remote wins on first load only: a resume must not
         // overwrite settings the user has just changed).
         // T-182 Phase B review fix (Bug 2): mergeRemoteSettings strips null/undefined remote

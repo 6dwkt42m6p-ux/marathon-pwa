@@ -109,7 +109,7 @@ export default function Heute({ settings, activitiesVersion, syncedFtp, syncedTh
         ) : sessions.length ? (
           sessions.map(e => (
             <Heutekarte key={e.key} eintrag={e} tage={tage} onAnsehen={() => oeffne(woche.montag, e.key)}
-              regel={verschiebeRegel(woche, tage, e)}
+              regel={tausch.regel(verschiebeRegel(woche, tage, e))}
               onVerschieben={ziel => tausch.verschiebe(e.session!.original_tag!, ziel)} />
           ))
         ) : !fehler && (

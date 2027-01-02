@@ -8,7 +8,7 @@ import { wochenListe, type Renntermin } from '../../lib/planAnsicht'
 import type { AppSettings } from '../../lib/storage'
 
 export function usePlanDaten(settings: AppSettings, activitiesVersion: number) {
-  const { data, plan, loading, setWeekMap } = useSyncData()
+  const { data, plan, loading, ausKopie, setWeekMap } = useSyncData()
   const temps = data?.activityTemps
   const cached = useMemo(() => getCachedActivities(), [activitiesVersion])  // eslint-disable-line react-hooks/exhaustive-deps
   const acts = useMemo(() => parseAllActivities(cached, temps), [cached, temps])
@@ -19,7 +19,7 @@ export function usePlanDaten(settings: AppSettings, activitiesVersion: number) {
   const rennen: Renntermin[] = [
     { datum: settings.raceDate1, typ: settings.raceType1 }, { datum: settings.raceDate2, typ: settings.raceType2 },
   ]
-  return { rennen, data, plan, loading, setWeekMap, cached, acts, wochen, veraltet }
+  return { rennen, data, plan, loading, ausKopie, setWeekMap, cached, acts, wochen, veraltet }
 }
 
 export type PlanDaten = ReturnType<typeof usePlanDaten>

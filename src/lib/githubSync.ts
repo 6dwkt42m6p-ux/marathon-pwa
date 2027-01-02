@@ -3,10 +3,12 @@
 //   Typen des Desktop-Plans (T-024: PWA rendert verbatim, rechnet nie neu).
 // Einstieg: fetchSync, fetchSyncFresh + onAppResume (T-335), refreshIfOutdated, pushSync, SyncData, SyncedPlan/SyncedPlanWeek/SyncedPlanSession,
 //   getToken/setToken/clearToken/hasToken (GitHub-PAT).
-// Regeln: importiert ./storage (safeSetItem) und Typen aus ./plan; Write-back-Queues
+//   letzterStand/ladeSyncKopie: nur für die Anzeige (Sitzung bzw. Gerätekopie), nie für Schreibwege.
+// Regeln: importiert ./storage (safeSetItem), ./syncKopie und Typen aus ./plan; Write-back-Queues
 //   (Injury/Notes/weekOverrides) sind PWA->Desktop, Desktop bleibt SSoT.
 
 import { safeSetItem } from './storage'
+import { liesKopie, loescheKopie, meldeAlt, meldeFrisch, meldeLaden, sichereKopie, type Kopie } from './syncKopie'
 import type { WorkoutStrukturDaten } from './plan'
 
 // D-061 / T-264: sync.json liegt im PRIVATEN Daten-Repo (Gesundheits-/Strava-Daten) — nie im
@@ -151,7 +153,12 @@ export function getToken()          { return localStorage.getItem(TOKEN_KEY) ?? 
 // persisted (quota); minimum bucket per ticket, the App-level STORAGE_WARNING_KEY banner
 // (T-163) fires automatically via safeSetItem regardless of whether the caller checks this.
 export function setToken(t: string): boolean { return safeSetItem(TOKEN_KEY, t) }
-export function clearToken()        { localStorage.removeItem(TOKEN_KEY) }
+export function clearToken() {
+  localStorage.removeItem(TOKEN_KEY)
+  _fetchCache = null
+  _letzter = null
+  void loescheKopie()
+}
 export function hasToken()          { return !!localStorage.getItem(TOKEN_KEY) }
 
 function headers() {
@@ -192,6 +199,7 @@ async function request(url: string, init: RequestInit = {}): Promise<Response> {
 // redundant GitHub API requests on tab switches within the TTL window.
 const FETCH_TTL_MS = 60_000  // 60 s
 let _fetchCache: { result: { data: SyncData; sha: string } | null; ts: number } | null = null
+let _letzter: SyncData | null = null  // in dieser Sitzung geladen oder geschrieben
 let _fetchInFlight: Promise<{ data: SyncData; sha: string } | null> | null = null
 
 // T-334: zählt (möglicherweise) angekommene Schreibzugriffe; davor gestartete Leseantworten verfallen.
@@ -291,16 +299,36 @@ export function onAppResume(resume: () => void): () => void {
 
 // Wurde während der Anfrage geschrieben, ist die Antwort überholt: Push-Cache nehmen oder neu lesen.
 async function _fetchCurrent(): Promise<{ data: SyncData; sha: string } | null> {
+  meldeLaden()
   for (;;) {
     const gen = _writeGen
-    const result = await _doFetchSync()
+    let result: Awaited<ReturnType<typeof _doFetchSync>>
+    try { result = await _doFetchSync() } catch (e) { meldeAlt(e); throw e }
+    if (!hasToken()) return null  // Zugang während der Anfrage entfernt: nichts mehr behalten
     if (gen === _writeGen) {
-      if (result) _readGen.set(result.data, gen)
+      if (result) { _readGen.set(result.data, gen); _merkeStand(result.data) }
+      else meldeAlt(null)
       _fetchCache = { result, ts: Date.now() }
       return result
     }
     if (_fetchCache) return _fetchCache.result
   }
+}
+
+function _merkeStand(data: SyncData): void {
+  _letzter = data
+  meldeFrisch()
+  void sichereKopie(data)
+}
+
+/** Zuletzt in dieser Sitzung geladener Stand, ohne Anfrage. Nur Anzeige. */
+export const letzterStand = (): SyncData | null => hasToken() ? _letzter : null
+
+/** Stand früherer Sitzungen für die Anzeige beim Start; wirft nie. */
+export async function ladeSyncKopie(): Promise<Kopie | null> {
+  if (!hasToken()) { void loescheKopie(); return null }
+  const kopie = await liesKopie()
+  return hasToken() ? kopie : null
 }
 
 // Wurde seit dem Lesen von `data` geschrieben, den aktuellen Stand liefern, sonst `data` selbst.
@@ -363,5 +391,6 @@ export async function pushSync(
     if (typeof j?.content?.sha === 'string') newSha = j.content.sha
   } catch { /* no/invalid body */ }
   if (newSha) _readGen.set(payload, _writeGen)
+  if (hasToken()) _merkeStand(payload)
   _fetchCache = newSha ? { result: { data: payload, sha: newSha }, ts: Date.now() } : null
 }

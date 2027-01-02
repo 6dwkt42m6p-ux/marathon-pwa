@@ -10,6 +10,8 @@ import Einheiten from '../einheiten/Einheiten'
 import Profil from '../profil/Profil'
 import Fehlergrenze from './Fehlergrenze'
 import { BEREICHE, unterzeile, naechstesRennen, inTagen } from './kopf'
+import Hinweise from './Hinweise'
+import { useAuffrischung } from './useAuffrischung'
 import { useRoute } from './useRoute'
 import { useMedia, AB_BREIT } from './useMedia'
 import { useDarstellung } from './useDarstellung'
@@ -36,6 +38,7 @@ export default function NeueAnsicht(daten: AppDaten) {
   const { bereich } = route
   const titel = BEREICHE.find(b => b.id === bereich)!.text
   const Inhalt = INHALT[bereich]
+  const auffrischung = useAuffrischung()
   const rennen = naechstesRennen(daten.settings)
 
   // Auch beim Wechsel schmal/breit: die Seite ist dann anders aufgebaut, die alte Position passt nicht mehr (T-365).
@@ -68,7 +71,7 @@ export default function NeueAnsicht(daten: AppDaten) {
         <main className={`mc-seite mc-seite-${bereich}`}>
           <header className="mc-kopf">
             <div>
-              <div className="mc-m">{unterzeile(bereich, daten.settings)}</div>
+              <div className="mc-m">{auffrischung ?? unterzeile(bereich, daten.settings)}</div>
               <h1>{titel}</h1>
             </div>
             {!breit && (
@@ -82,7 +85,7 @@ export default function NeueAnsicht(daten: AppDaten) {
             )}
           </header>
 
-          {!daten.online && <div className="mc-hinweis" role="status">Offline. Strava-Sync nicht verfügbar.</div>}
+          <Hinweise online={daten.online} />
           {daten.speicherWarnung && (
             <div className="mc-hinweis" role="alert">
               <span>Speicher voll, Detaildaten aufgeräumt. Bitte Website-Daten bereinigen, falls das Problem anhält.</span>

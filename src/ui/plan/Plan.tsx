@@ -59,7 +59,7 @@ export default function Plan(props: BereichProps) {
   const zeige = (montag: string) => gehe({ bereich: 'plan', detail: isoWoche(montag) }, !uebersicht)
   const oeffne = (k: string) => gehe({ bereich: 'plan', detail: `${isoWoche(woche.montag)}.${k}` }, !!eintrag)
   const zu = () => schliesse('plan')
-  const regel = eintrag ? verschiebeRegel(woche, tage, eintrag) : null
+  const regel = eintrag ? tausch.regel(verschiebeRegel(woche, tage, eintrag)) : null
   const prozent = woche.geplant ? Math.min(100, (woche.gelaufen ?? 0) / woche.geplant * 100) : 0
   const phase = woche.plan ? phaseText(wochenPhase(woche.plan)) : ''
 

@@ -215,6 +215,7 @@ it('Doppeltag: Lauf + Rolle tauschen gemeinsam mit dem Zieltag und zurück', asy
 })
 for (const [name, status] of [['Serverfehler', 500], ['kein Zugriff', 403]] as const)
 it(`sync.json nicht verfügbar (${name}): Heute und Plan zeigen den Leerzustand`, async () => {
+  gs.clearToken(); localStorage.setItem('github_sync_token', 't')  // noch nie etwas geladen
   vi.setSystemTime(new Date('2026-12-20T21:00:00'))  // Zwischenspeicher früherer Fälle ist abgelaufen
   ;(globalThis.fetch as any).mockImplementation(async () => R(status, {}))
   await heute(); expect(c.textContent).toContain('Noch kein Trainingsplan'); expect(c.querySelector('.mc-heutekarte')).toBeNull()
